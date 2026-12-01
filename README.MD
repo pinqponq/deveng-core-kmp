@@ -212,7 +212,7 @@ CustomButton(
 
 - **Actions:** `CustomButton`, `CustomIconButton`, `LabeledSwitch`
 - **Dialogs:** `CustomAlertDialog`, `CustomDialog`, `CustomDialogHeader`, `CustomDialogBody`
-- **Inputs:** `CustomTextField`, `SearchField`, `PickerField`, `CustomDatePicker`, `CustomDateRangePicker`, `OtpView` (a long press on a box opens the platform "Paste" menu and fills the whole code, a keyboard shortcut paste of a whole code replaces the typed digits, `onDone` runs on the keyboard's done action; demo: "OtpView Examples" in the sample app)
+- **Inputs:** `CustomTextField`, `SearchField`, `PickerField`, `CustomDatePicker`, `CustomDateRangePicker`, `OtpView` (a long press on a box opens the platform "Paste" menu and fills the whole code, a keyboard shortcut paste of a whole code replaces the typed digits, `onDone` runs on the keyboard's done action, `OtpViewTheme.containerColor` fills the boxes; demo: "OtpView Examples" in the sample app)
 - **Layout:** `CustomHeader`, `RoundedSurface`, `LabeledSlot`, `Slot`, `ChipItem`
 - **Lists & selection:** `OptionItemList`, `OptionItemLazyListDialog`, `OptionItemMultiSelectLazyListDialog`, `CustomDropDownMenu`
 - **Navigation:** `NavigationMenu` (horizontal, expanded, collapsed, bottom bar, side bar; see [NavigationMenu bar modes](#navigationmenu-bar-modes))

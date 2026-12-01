@@ -75,6 +75,17 @@ class OtpFieldStateTest {
     }
 
     @Test
+    fun acceptClipboard_thenAnOlderEcho_keepsThePastedCode() {
+        val state = OtpFieldState("")
+        state.type("1")
+
+        state.acceptClipboard(clipboardText = "123456", length = 6, allowLetters = false)
+        state.sync("1")
+
+        assertEquals("123456", state.text)
+    }
+
+    @Test
     fun acceptInput_withTheSameText_reportsNothing() {
         val state = OtpFieldState("12")
 

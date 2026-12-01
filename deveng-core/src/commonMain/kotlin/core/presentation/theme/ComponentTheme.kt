@@ -847,7 +847,8 @@ val errorBorderColor: Color = CoreErrorColor,
 val textColor: Color = CoreCustomBlackColor,
 val errorTextColor: Color = CoreErrorColor,
 val dotColor: Color = Color.Gray,
-val dotSize: Dp = 8.dp
+val dotSize: Dp = 8.dp,
+val containerColor: Color = Color.Transparent
 )
 
 /**

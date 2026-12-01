@@ -76,7 +76,7 @@ internal fun OtpDigitBox(
             .alpha(1f)
             .width(otpViewTheme.digitWidth)
             .height(otpViewTheme.digitHeight)
-            .background(Color.Transparent, otpViewTheme.shape)
+            .background(otpViewTheme.containerColor, otpViewTheme.shape)
             .border(otpViewTheme.borderWidth, borderColor, otpViewTheme.shape)
             // No indication: the platform highlight is a square drawn over the rounded box, and it stays on the
             // first box when a full code clears the field's focus.
