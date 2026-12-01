@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -20,8 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -29,10 +32,12 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalTextToolbar
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import core.presentation.component.textfield.CustomTextField
 import core.presentation.theme.AppTheme
 import core.presentation.theme.LocalComponentTheme
 import core.util.EMPTY
@@ -42,11 +47,13 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * @param allowLetters When false (default), only digits are accepted and a numeric keyboard is shown.
  *   When true, only letters and digits ([Char.isLetterOrDigit]) are accepted, a text keyboard is shown,
  *   and letters are normalized to uppercase ([Char.uppercaseChar]) before [onDigitChanged].
- *   Invalid characters are rejected the same way in both modes (callback is not invoked, field stays in sync with [otpDigits]).
+ *   Invalid characters are rejected the same way in both modes (callback is not invoked and the typed code is kept).
  *
  * A long press on a box opens the platform text menu with "Paste". The pasted text replaces the whole code, after
  * leading and trailing white space is removed, and follows the same character and length rules as typing.
- * Where the platform shows no such menu, the keyboard shortcut still pastes into the focused field.
+ * A keyboard shortcut paste of a whole code into the focused field replaces the typed characters in the same way.
+ *
+ * @param onDone Called when the keyboard's done action (or Enter) is used on the focused field.
  */
 // LocalClipboard, the replacement of LocalClipboardManager, cannot read plain text from common code.
 @Suppress("DEPRECATION")
@@ -59,7 +66,8 @@ fun OtpView(
     otpSize: OtpSize = OtpSize.SIX,
     textStyle: TextStyle? = null,
     requestFocusOnFirstDisplay: Boolean = true,
-    allowLetters: Boolean = false
+    allowLetters: Boolean = false,
+    onDone: (() -> Unit)? = null
 ) {
     val componentTheme = LocalComponentTheme.current
     val otpViewTheme = componentTheme.otpView
@@ -79,6 +87,13 @@ fun OtpView(
         }
     }
 
+    // The field keeps its own text while focused, so a late echo of otpDigits cannot undo fast typing.
+    var fieldText by remember { mutableStateOf(otpDigits) }
+    var isFieldFocused by remember { mutableStateOf(false) }
+    if ((!isFieldFocused || otpDigits.isEmpty()) && fieldText != otpDigits) {
+        fieldText = otpDigits
+    }
+
     val textToolbar = LocalTextToolbar.current
     val clipboardManager = LocalClipboardManager.current
     var digitRowBounds by remember { mutableStateOf(Rect.Zero) }
@@ -87,13 +102,14 @@ fun OtpView(
     }
 
     val pasteCode: () -> Unit = {
-        val pastedText = clipboardManager.getText()?.text.orEmpty().trim()
-        val pastedCode = normalizeOtpInput(text = pastedText, maxLength = otpSize.size, allowLetters = allowLetters)
         textToolbar.hide()
-        if (!pastedCode.isNullOrEmpty()) {
-            // A focused field keeps its own text, so it only takes the pasted code after it loses focus.
-            focusManager.clearFocus()
-            onDigitChanged(pastedCode)
+        otpCodeFromClipboard(
+            clipboardText = clipboardManager.getText()?.text,
+            length = otpSize.size,
+            allowLetters = allowLetters
+        )?.let { code ->
+            fieldText = code
+            onDigitChanged(code)
         }
     }
 
@@ -121,28 +137,39 @@ fun OtpView(
             }
         }
 
-        CustomTextField(
-            textFieldModifier = modifier
-                .size(1.dp)
-                .alpha(0f)
-                .focusRequester(focusRequester)
-                .pointerInput(Unit) { detectTapGestures(onTap = {}) },
-            value = otpDigits,
-            onValueChange = { text ->
-                normalizeOtpInput(text = text, maxLength = otpSize.size, allowLetters = allowLetters)?.let { code ->
+        BasicTextField(
+            value = TextFieldValue(text = fieldText, selection = TextRange(fieldText.length)),
+            onValueChange = { newValue ->
+                val code = otpCodeFromInput(
+                    previousText = fieldText,
+                    newText = newValue.text,
+                    length = otpSize.size,
+                    allowLetters = allowLetters
+                )
+                if (code != null && code != fieldText) {
                     textToolbar.hide()
+                    fieldText = code
                     onDigitChanged(code)
                 }
             },
-            containerModifier = Modifier
+            modifier = modifier
                 .size(1.dp)
-                .alpha(0f),
-            keyboardType = if (allowLetters) KeyboardType.Text else KeyboardType.Number,
-            maxLength = otpSize.size,
-            textStyle = textStyle,
-            containerColor = Color.Transparent,
-            disabledContainerColor = Color.Transparent,
-            isBorderActive = false
+                .alpha(0f)
+                .focusRequester(focusRequester)
+                .onFocusChanged { focusState -> isFieldFocused = focusState.isFocused }
+                .pointerInput(Unit) { detectTapGestures(onTap = {}) },
+            textStyle = textStyle ?: TextStyle.Default,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (allowLetters) KeyboardType.Text else KeyboardType.Number,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    focusManager.clearFocus()
+                    onDone?.invoke()
+                }
+            ),
+            singleLine = true
         )
     }
 }
@@ -153,6 +180,19 @@ private fun normalizeOtpInput(text: String, maxLength: Int, allowLetters: Boolea
     if (text.length > maxLength || !text.all(isAllowedCharacter)) return null
 
     return text.map { character -> character.uppercaseChar() }.joinToString(separator = "")
+}
+
+private fun otpCodeFromClipboard(clipboardText: String?, length: Int, allowLetters: Boolean): String? =
+    normalizeOtpInput(text = clipboardText.orEmpty().trim(), maxLength = length, allowLetters = allowLetters)
+        ?.takeIf { code -> code.isNotEmpty() }
+
+// A keyboard shortcut paste inserts the clipboard text after the typed characters; a whole code replaces them.
+private fun otpCodeFromInput(previousText: String, newText: String, length: Int, allowLetters: Boolean): String? {
+    val insertedText = newText.removePrefix(previousText)
+    val insertedCode = otpCodeFromClipboard(clipboardText = insertedText, length = length, allowLetters = allowLetters)
+    if (insertedCode?.length == length) return insertedCode
+
+    return normalizeOtpInput(text = newText, maxLength = length, allowLetters = allowLetters)
 }
 
 @Preview

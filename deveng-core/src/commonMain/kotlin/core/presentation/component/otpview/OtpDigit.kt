@@ -78,7 +78,14 @@ internal fun OtpDigitBox(
             .height(otpViewTheme.digitHeight)
             .background(Color.Transparent, otpViewTheme.shape)
             .border(otpViewTheme.borderWidth, borderColor, otpViewTheme.shape)
-            .combinedClickable(onClick = onDigitClick, onLongClick = onDigitLongClick),
+            // No indication: the platform highlight is a square drawn over the rounded box, and it stays on the
+            // first box when a full code clears the field's focus.
+            .combinedClickable(
+                interactionSource = null,
+                indication = null,
+                onClick = onDigitClick,
+                onLongClick = onDigitLongClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (value.isNotEmpty()) {

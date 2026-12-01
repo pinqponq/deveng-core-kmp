@@ -6,20 +6,28 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -162,7 +170,87 @@ class OtpViewTest {
         assertNull(textToolbar.onPaste)
     }
 
-    private fun ComposeUiTest.showOtpView(allowLetters: Boolean = false) {
+    @Test
+    fun typing_afterARejectedCharacter_keepsTypingAndDeleting() = runDesktopComposeUiTest {
+        showOtpView()
+
+        onNode(hasSetTextAction()).performTextInput("1")
+        onNode(hasSetTextAction()).performTextInput("a")
+        onNode(hasSetTextAction()).performTextInput("2")
+        onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Backspace) }
+
+        assertEquals(listOf("1", "12", "1"), changedCodes)
+    }
+
+    @Test
+    fun shortcutPaste_ofAWholeCodeAfterTypedDigits_replacesThem() = runDesktopComposeUiTest {
+        showOtpView()
+        onNode(hasSetTextAction()).performTextInput("99")
+
+        onNode(hasSetTextAction()).performTextInput(" 123456")
+
+        assertEquals(listOf("99", "123456"), changedCodes)
+    }
+
+    @Test
+    fun shortcutPaste_overAFullCode_replacesIt() = runDesktopComposeUiTest {
+        code = "111111"
+        showOtpView()
+        onBoxes()[0].performClick()
+
+        onNode(hasSetTextAction()).performTextInput("222222")
+
+        assertEquals(listOf("222222"), changedCodes)
+    }
+
+    @Test
+    fun paste_whenLettersAreAllowed_rejectsSymbols() = runDesktopComposeUiTest {
+        showOtpView(allowLetters = true)
+
+        paste("AB-12C")
+
+        assertEquals(emptyList(), changedCodes)
+    }
+
+    @Test
+    fun paste_ofAPartOfTheCode_isTheTextOfTheFocusedField() = runDesktopComposeUiTest {
+        showOtpView()
+        onNode(hasSetTextAction()).performTextInput("9")
+
+        paste("123")
+
+        onNode(hasSetTextAction()).assert(hasEditableText("123"))
+    }
+
+    @Test
+    fun keyboardDone_callsOnDone() = runDesktopComposeUiTest {
+        var doneCount = 0
+        showOtpView(onDone = { doneCount++ })
+
+        onNode(hasSetTextAction()).performImeAction()
+
+        assertEquals(1, doneCount)
+    }
+
+    @Test
+    fun otpDigit_showsItsValueAndCallsOnDigitClick() = runDesktopComposeUiTest {
+        var clickCount = 0
+        setContent {
+            AppTheme(darkTheme = false) {
+                OtpDigit(modifier = Modifier, value = "7", isError = false, isFocused = false, onDigitClick = { clickCount++ })
+            }
+        }
+
+        onNodeWithText("7").performClick()
+
+        assertEquals(1, clickCount)
+    }
+
+    private fun hasEditableText(expected: String) = SemanticsMatcher("editable text is $expected") { node ->
+        node.config.getOrNull(SemanticsProperties.EditableText)?.text == expected
+    }
+
+    private fun ComposeUiTest.showOtpView(allowLetters: Boolean = false, onDone: (() -> Unit)? = null) {
         setContent {
             AppTheme(darkTheme = false) {
                 CompositionLocalProvider(
@@ -176,7 +264,8 @@ class OtpViewTest {
                                 changedCodes += changedCode
                                 code = changedCode
                             },
-                            allowLetters = allowLetters
+                            allowLetters = allowLetters,
+                            onDone = onDone
                         )
                     }
                 }
