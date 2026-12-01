@@ -2368,6 +2368,12 @@ private fun ThemingDemo(
 
                         SectionTitle("OtpView Examples")
 
+                        Text(
+                            text = "OtpView: bir kutuya uzun basınca \"Yapıştır\" menüsü açılır; panodaki kodun tamamı kutulara yazılır",
+                            style = CoreRegularTextStyle().copy(fontSize = 14.sp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
                         OtpView(
                             otpDigits = otpDigits,
                             onDigitChanged = { otpDigits = it },

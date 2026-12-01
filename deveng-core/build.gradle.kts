@@ -138,6 +138,7 @@ kotlin {
                 @OptIn(ExperimentalComposeLibrary::class)
                 implementation(compose.uiTest)
                 implementation(libs.roborazzi.compose.desktop)
+                implementation(compose.desktop.currentOs)
             }
         }
 

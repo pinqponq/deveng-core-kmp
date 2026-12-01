@@ -2,7 +2,7 @@ package core.presentation.component.otpview
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
@@ -33,6 +33,25 @@ fun OtpDigit(
     isFocused: Boolean,
     onDigitClick: () -> Unit = {}
 ) {
+    OtpDigitBox(
+        modifier = modifier,
+        value = value,
+        isError = isError,
+        isFocused = isFocused,
+        onDigitClick = onDigitClick,
+        onDigitLongClick = null
+    )
+}
+
+@Composable
+internal fun OtpDigitBox(
+    modifier: Modifier,
+    value: String,
+    isError: Boolean,
+    isFocused: Boolean,
+    onDigitClick: () -> Unit,
+    onDigitLongClick: (() -> Unit)?
+) {
     val componentTheme = LocalComponentTheme.current
     val otpViewTheme = componentTheme.otpView
 
@@ -59,7 +78,7 @@ fun OtpDigit(
             .height(otpViewTheme.digitHeight)
             .background(Color.Transparent, otpViewTheme.shape)
             .border(otpViewTheme.borderWidth, borderColor, otpViewTheme.shape)
-            .clickable { onDigitClick() },
+            .combinedClickable(onClick = onDigitClick, onLongClick = onDigitLongClick),
         contentAlignment = Alignment.Center
     ) {
         if (value.isNotEmpty()) {
