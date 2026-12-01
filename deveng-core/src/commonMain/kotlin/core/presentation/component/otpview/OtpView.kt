@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -87,12 +86,8 @@ fun OtpView(
         }
     }
 
-    // The field keeps its own text while focused, so a late echo of otpDigits cannot undo fast typing.
-    var fieldText by remember { mutableStateOf(otpDigits) }
-    var isFieldFocused by remember { mutableStateOf(false) }
-    if ((!isFieldFocused || otpDigits.isEmpty()) && fieldText != otpDigits) {
-        fieldText = otpDigits
-    }
+    val fieldState = remember { OtpFieldState(otpDigits) }
+    fieldState.sync(otpDigits)
 
     val textToolbar = LocalTextToolbar.current
     val clipboardManager = LocalClipboardManager.current
@@ -103,14 +98,11 @@ fun OtpView(
 
     val pasteCode: () -> Unit = {
         textToolbar.hide()
-        otpCodeFromClipboard(
+        fieldState.acceptClipboard(
             clipboardText = clipboardManager.getText()?.text,
             length = otpSize.size,
             allowLetters = allowLetters
-        )?.let { code ->
-            fieldText = code
-            onDigitChanged(code)
-        }
+        )?.let(onDigitChanged)
     }
 
     Column {
@@ -138,17 +130,14 @@ fun OtpView(
         }
 
         BasicTextField(
-            value = TextFieldValue(text = fieldText, selection = TextRange(fieldText.length)),
+            value = TextFieldValue(text = fieldState.text, selection = TextRange(fieldState.text.length)),
             onValueChange = { newValue ->
-                val code = otpCodeFromInput(
-                    previousText = fieldText,
+                fieldState.acceptInput(
                     newText = newValue.text,
                     length = otpSize.size,
                     allowLetters = allowLetters
-                )
-                if (code != null && code != fieldText) {
+                )?.let { code ->
                     textToolbar.hide()
-                    fieldText = code
                     onDigitChanged(code)
                 }
             },
@@ -156,7 +145,6 @@ fun OtpView(
                 .size(1.dp)
                 .alpha(0f)
                 .focusRequester(focusRequester)
-                .onFocusChanged { focusState -> isFieldFocused = focusState.isFocused }
                 .pointerInput(Unit) { detectTapGestures(onTap = {}) },
             textStyle = textStyle ?: TextStyle.Default,
             keyboardOptions = KeyboardOptions(
@@ -172,27 +160,6 @@ fun OtpView(
             singleLine = true
         )
     }
-}
-
-private fun normalizeOtpInput(text: String, maxLength: Int, allowLetters: Boolean): String? {
-    val isAllowedCharacter: (Char) -> Boolean =
-        if (allowLetters) Char::isLetterOrDigit else Char::isDigit
-    if (text.length > maxLength || !text.all(isAllowedCharacter)) return null
-
-    return text.map { character -> character.uppercaseChar() }.joinToString(separator = "")
-}
-
-private fun otpCodeFromClipboard(clipboardText: String?, length: Int, allowLetters: Boolean): String? =
-    normalizeOtpInput(text = clipboardText.orEmpty().trim(), maxLength = length, allowLetters = allowLetters)
-        ?.takeIf { code -> code.isNotEmpty() }
-
-// A keyboard shortcut paste inserts the clipboard text after the typed characters; a whole code replaces them.
-private fun otpCodeFromInput(previousText: String, newText: String, length: Int, allowLetters: Boolean): String? {
-    val insertedText = newText.removePrefix(previousText)
-    val insertedCode = otpCodeFromClipboard(clipboardText = insertedText, length = length, allowLetters = allowLetters)
-    if (insertedCode?.length == length) return insertedCode
-
-    return normalizeOtpInput(text = newText, maxLength = length, allowLetters = allowLetters)
 }
 
 @Preview

@@ -20,6 +20,8 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.longClick
@@ -230,6 +232,29 @@ class OtpViewTest {
         onNode(hasSetTextAction()).performImeAction()
 
         assertEquals(1, doneCount)
+    }
+
+    @Test
+    fun keyboardDone_leavesTheField() = runDesktopComposeUiTest {
+        showOtpView()
+        onBoxes()[0].performClick()
+        onNode(hasSetTextAction()).assertIsFocused()
+
+        onNode(hasSetTextAction()).performImeAction()
+
+        onNode(hasSetTextAction()).assertIsNotFocused()
+    }
+
+    @Test
+    fun changeByTheCaller_whileTheFieldIsFocused_isTypedOnFrom() = runDesktopComposeUiTest {
+        showOtpView()
+        onNode(hasSetTextAction()).performTextInput("1")
+
+        code = "987"
+        waitForIdle()
+        onNode(hasSetTextAction()).performTextInput("6")
+
+        assertEquals(listOf("1", "9876"), changedCodes)
     }
 
     @Test

@@ -2374,11 +2374,20 @@ private fun ThemingDemo(
                             modifier = Modifier.fillMaxWidth()
                         )
 
+                        var otpDoneCount by remember { mutableStateOf(0) }
+
                         OtpView(
                             otpDigits = otpDigits,
                             onDigitChanged = { otpDigits = it },
                             otpSize = OtpSize.SIX,
-                            requestFocusOnFirstDisplay = false
+                            requestFocusOnFirstDisplay = false,
+                            onDone = { otpDoneCount++ }
+                        )
+
+                        Text(
+                            text = "OtpView — onDone (klavyede \"Bitti\"): $otpDoneCount kez",
+                            style = CoreRegularTextStyle().copy(fontSize = 14.sp),
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                         OtpView(
