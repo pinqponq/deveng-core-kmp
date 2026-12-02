@@ -10,40 +10,40 @@ class OtpFieldStateTest {
     @Test
     fun sync_withTheOldValueAfterTheFirstCharacter_keepsTheTypedText() {
         val state = OtpFieldState("")
-        state.type("1")
+        state.type(FIRST_DIGIT)
 
         state.sync("")
 
-        assertEquals("1", state.text)
+        assertEquals(FIRST_DIGIT, state.text)
     }
 
     @Test
     fun sync_withALateEcho_keepsTheNewerText() {
         val state = OtpFieldState("")
-        state.type("1")
-        state.type("12")
+        state.type(FIRST_DIGIT)
+        state.type(FIRST_TWO_DIGITS)
 
-        state.sync("1")
+        state.sync(FIRST_DIGIT)
 
-        assertEquals("12", state.text)
+        assertEquals(FIRST_TWO_DIGITS, state.text)
     }
 
     @Test
     fun sync_withTheCallersOwnValue_replacesTheText() {
         val state = OtpFieldState("")
-        state.type("1")
-        state.sync("1")
+        state.type(FIRST_DIGIT)
+        state.sync(FIRST_DIGIT)
 
-        state.sync("987")
+        state.sync(CALLER_CODE)
 
-        assertEquals("987", state.text)
+        assertEquals(CALLER_CODE, state.text)
     }
 
     @Test
     fun sync_whenTheCallerClearsTheCode_clearsTheText() {
         val state = OtpFieldState("")
-        state.type("1")
-        state.sync("1")
+        state.type(FIRST_DIGIT)
+        state.sync(FIRST_DIGIT)
 
         state.sync("")
 
@@ -53,44 +53,44 @@ class OtpFieldStateTest {
     @Test
     fun sync_whenTheCallerShortensTheCodeAfterItsEcho_replacesTheText() {
         val state = OtpFieldState("")
-        state.type("1")
-        state.type("12")
-        state.sync("1")
-        state.sync("12")
+        state.type(FIRST_DIGIT)
+        state.type(FIRST_TWO_DIGITS)
+        state.sync(FIRST_DIGIT)
+        state.sync(FIRST_TWO_DIGITS)
 
-        state.sync("1")
+        state.sync(FIRST_DIGIT)
 
-        assertEquals("1", state.text)
+        assertEquals(FIRST_DIGIT, state.text)
     }
 
     @Test
     fun sync_afterConflatedEchoes_stillTakesTheCallersOwnValue() {
         val state = OtpFieldState("")
-        state.type("1")
-        state.type("12")
-        state.sync("12")
+        state.type(FIRST_DIGIT)
+        state.type(FIRST_TWO_DIGITS)
+        state.sync(FIRST_TWO_DIGITS)
 
-        state.sync("1")
+        state.sync(FIRST_DIGIT)
 
-        assertEquals("1", state.text)
+        assertEquals(FIRST_DIGIT, state.text)
     }
 
     @Test
     fun acceptClipboard_thenAnOlderEcho_keepsThePastedCode() {
         val state = OtpFieldState("")
-        state.type("1")
+        state.type(FIRST_DIGIT)
 
         state.acceptClipboard(clipboardText = FULL_CODE, length = CODE_LENGTH, allowLetters = false)
-        state.sync("1")
+        state.sync(FIRST_DIGIT)
 
         assertEquals(FULL_CODE, state.text)
     }
 
     @Test
     fun acceptInput_withTheSameText_reportsNothing() {
-        val state = OtpFieldState("12")
+        val state = OtpFieldState(FIRST_TWO_DIGITS)
 
-        assertNull(state.type("12"))
+        assertNull(state.type(FIRST_TWO_DIGITS))
     }
 
     @Test
@@ -128,9 +128,9 @@ class OtpFieldStateTest {
         state.type("A", composition = TextRange(0, 1), allowLetters = true)
         state.sync("A")
 
-        state.sync("987")
+        state.sync(CALLER_CODE)
 
-        assertEquals("987", state.text)
+        assertEquals(CALLER_CODE, state.text)
         assertNull(state.composition)
     }
 
@@ -143,5 +143,8 @@ class OtpFieldStateTest {
     private companion object {
         const val FULL_CODE = "123456"
         const val CODE_LENGTH = 6
+        const val FIRST_DIGIT = "1"
+        const val FIRST_TWO_DIGITS = "12"
+        const val CALLER_CODE = "987"
     }
 }

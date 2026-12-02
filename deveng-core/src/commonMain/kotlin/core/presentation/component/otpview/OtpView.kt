@@ -43,7 +43,6 @@ import core.presentation.theme.LocalComponentTheme
 import core.util.EMPTY
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
-// LocalClipboard, the replacement of LocalClipboardManager, cannot read plain text from common code.
 /**
  * A code input with one box per character.
  *
@@ -99,6 +98,7 @@ fun OtpView(
     SideEffect { fieldState.sync(otpDigits) }
 
     val textToolbar = LocalTextToolbar.current
+    // LocalClipboard, the replacement of LocalClipboardManager, cannot read plain text from common code.
     val clipboardManager = LocalClipboardManager.current
     var digitRowBounds by remember { mutableStateOf(Rect.Zero) }
     DisposableEffect(textToolbar) {
