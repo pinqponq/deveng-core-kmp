@@ -80,13 +80,13 @@ class OtpViewTest {
 
     @Test
     fun paste_withAnEmptyClipboard_keepsTheTypedDigits() = runDesktopComposeUiTest {
-        code = "12"
+        code = FIRST_TWO_DIGITS
         val robot = showOtpView()
 
         robot.paste(null)
 
         assertEquals(emptyList(), changedCodes)
-        assertEquals("12", code)
+        assertEquals(FIRST_TWO_DIGITS, code)
     }
 
     @Test
@@ -110,23 +110,23 @@ class OtpViewTest {
     @Test
     fun paste_ofAPartOfTheCode_becomesTheTextOfTheField() = runDesktopComposeUiTest {
         val robot = showOtpView()
-        robot.type("9")
+        robot.type(TYPED_DIGIT)
 
-        robot.paste("123")
+        robot.paste(PARTIAL_CODE)
 
-        robot.assertFieldText("123")
+        robot.assertFieldText(PARTIAL_CODE)
     }
 
     @Test
     fun typing_afterPastingAPartOfTheCode_continuesFromThePastedText() = runDesktopComposeUiTest {
         val robot = showOtpView()
-        robot.type("9")
-        robot.paste("123")
+        robot.type(TYPED_DIGIT)
+        robot.paste(PARTIAL_CODE)
         robot.clickFirstBox()
 
-        robot.type("4")
+        robot.type(NEXT_DIGIT)
 
-        assertEquals(listOf("9", "123", "1234"), changedCodes)
+        assertEquals(listOf(TYPED_DIGIT, PARTIAL_CODE, PARTIAL_CODE + NEXT_DIGIT), changedCodes)
     }
 
     @Test
@@ -143,7 +143,7 @@ class OtpViewTest {
         val robot = showOtpView()
         robot.longPressFirstBox()
 
-        robot.type("1")
+        robot.type(FIRST_DIGIT)
         waitForIdle()
 
         assertNull(textToolbar.onPaste)
@@ -153,12 +153,12 @@ class OtpViewTest {
     fun typing_afterARejectedCharacter_keepsTypingAndDeleting() = runDesktopComposeUiTest {
         val robot = showOtpView()
 
-        robot.type("1")
+        robot.type(FIRST_DIGIT)
         robot.type("a")
-        robot.type("2")
+        robot.type(SECOND_DIGIT)
         robot.pressBackspace()
 
-        assertEquals(listOf("1", "12", "1"), changedCodes)
+        assertEquals(listOf(FIRST_DIGIT, FIRST_TWO_DIGITS, FIRST_DIGIT), changedCodes)
     }
 
     @Test
@@ -185,11 +185,11 @@ class OtpViewTest {
     @Test
     fun shortcutPaste_ofAWholeCodeAfterTypedDigits_replacesThem() = runDesktopComposeUiTest {
         val robot = showOtpView()
-        robot.type("99")
+        robot.type(TYPED_DIGIT + TYPED_DIGIT)
 
         robot.type(" $FULL_CODE")
 
-        assertEquals(listOf("99", FULL_CODE), changedCodes)
+        assertEquals(listOf(TYPED_DIGIT + TYPED_DIGIT, FULL_CODE), changedCodes)
     }
 
     @Test
@@ -227,13 +227,13 @@ class OtpViewTest {
     @Test
     fun callerChange_whileTheFieldIsFocused_isTypedOnFrom() = runDesktopComposeUiTest {
         val robot = showOtpView()
-        robot.type("1")
+        robot.type(FIRST_DIGIT)
 
-        code = "987"
+        code = CALLER_CODE
         waitForIdle()
-        robot.type("6")
+        robot.type(LAST_DIGIT)
 
-        assertEquals(listOf("1", "9876"), changedCodes)
+        assertEquals(listOf(FIRST_DIGIT, CALLER_CODE + LAST_DIGIT), changedCodes)
     }
 
     private fun ComposeUiTest.showOtpView(allowLetters: Boolean = false, onDone: (() -> Unit)? = null): OtpViewRobot {
@@ -262,5 +262,13 @@ class OtpViewTest {
 
     private companion object {
         const val FULL_CODE = "123456"
+        const val PARTIAL_CODE = "123"
+        const val TYPED_DIGIT = "9"
+        const val NEXT_DIGIT = "4"
+        const val FIRST_DIGIT = "1"
+        const val SECOND_DIGIT = "2"
+        const val FIRST_TWO_DIGITS = "12"
+        const val CALLER_CODE = "987"
+        const val LAST_DIGIT = "6"
     }
 }

@@ -221,7 +221,7 @@ CustomButton(
 - **Scrolling:** `PaginatedListView`, `ScrollbarWithScrollState`, `ScrollbarWithLazyListState`, `ScrollToEdgeButton` (optional `unreadCount` badge: hidden at 0, shows `999+` above 999; badge colors and size in `scrollToEdgeButton` theme; demo: "Scroll To Edge" in the sample app)
 - **Cards and content dialogs:** `PromoTwoButtonCard`, `NotificationPermissionDialog`, `ScrollableContentDialog`, `EmailDisplayField`, `MediaViewerHeader` (see [Layout values in component themes](#layout-values-in-component-themes))
 
-**OtpView.** A long press on a box opens the platform "Paste" menu, and the pasted code replaces the typed code. A keyboard shortcut paste of a whole code replaces the typed digits. `onDone` runs on the keyboard's done action. `OtpViewTheme.containerColor` fills the boxes. The demo is "OtpView Examples" in the sample app.
+**OtpView.** A long press on a box opens the platform "Paste" menu. When the clipboard holds a valid code (allowed characters, no longer than the boxes), it replaces the typed code; other clipboard text changes nothing. A keyboard shortcut paste of a whole code replaces the typed characters. `onDone` runs on the keyboard's done action. `OtpViewTheme.containerColor` fills the boxes. The demo is "OtpView Examples" in the sample app.
 
 ### Layout values in component themes
 

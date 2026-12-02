@@ -97,25 +97,25 @@ class OtpFieldStateTest {
     fun acceptInput_withAComposingLetter_keepsTheComposition() {
         val state = OtpFieldState("")
 
-        state.type("A", composition = TextRange(0, 1), allowLetters = true)
+        state.type(COMPOSING_LETTER, composition = COMPOSING_RANGE, allowLetters = true)
 
-        assertEquals(TextRange(0, 1), state.composition)
+        assertEquals(COMPOSING_RANGE, state.composition)
     }
 
     @Test
     fun acceptInput_whenTheTextIsNormalized_dropsTheComposition() {
         val state = OtpFieldState("")
 
-        state.type("a", composition = TextRange(0, 1), allowLetters = true)
+        state.type(COMPOSING_LETTER.lowercase(), composition = COMPOSING_RANGE, allowLetters = true)
 
-        assertEquals("A", state.text)
+        assertEquals(COMPOSING_LETTER, state.text)
         assertNull(state.composition)
     }
 
     @Test
     fun acceptClipboard_afterComposing_dropsTheComposition() {
         val state = OtpFieldState("")
-        state.type("A", composition = TextRange(0, 1), allowLetters = true)
+        state.type(COMPOSING_LETTER, composition = COMPOSING_RANGE, allowLetters = true)
 
         state.acceptClipboard(clipboardText = FULL_CODE, length = CODE_LENGTH, allowLetters = true)
 
@@ -125,8 +125,8 @@ class OtpFieldStateTest {
     @Test
     fun sync_withTheCallersOwnValueWhileComposing_dropsTheComposition() {
         val state = OtpFieldState("")
-        state.type("A", composition = TextRange(0, 1), allowLetters = true)
-        state.sync("A")
+        state.type(COMPOSING_LETTER, composition = COMPOSING_RANGE, allowLetters = true)
+        state.sync(COMPOSING_LETTER)
 
         state.sync(CALLER_CODE)
 
@@ -146,5 +146,7 @@ class OtpFieldStateTest {
         const val FIRST_DIGIT = "1"
         const val FIRST_TWO_DIGITS = "12"
         const val CALLER_CODE = "987"
+        const val COMPOSING_LETTER = "A"
+        val COMPOSING_RANGE = TextRange(0, 1)
     }
 }

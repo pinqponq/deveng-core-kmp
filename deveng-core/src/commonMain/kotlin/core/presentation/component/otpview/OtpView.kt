@@ -105,7 +105,7 @@ fun OtpView(
         onDispose { textToolbar.hide() }
     }
 
-    val pasteCode: () -> Unit = {
+    val onPasteRequested: () -> Unit = {
         textToolbar.hide()
         fieldState.acceptClipboard(
             clipboardText = clipboardManager.getText()?.text,
@@ -132,7 +132,7 @@ fun OtpView(
                         keyboardController?.show()
                     },
                     onDigitLongClick = {
-                        textToolbar.showMenu(rect = digitRowBounds, onPasteRequested = pasteCode)
+                        textToolbar.showMenu(rect = digitRowBounds, onPasteRequested = onPasteRequested)
                     }
                 )
             }
