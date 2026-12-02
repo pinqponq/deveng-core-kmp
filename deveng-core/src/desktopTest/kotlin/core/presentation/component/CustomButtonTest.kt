@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.onNodeWithText
@@ -37,15 +38,17 @@ class CustomButtonTest {
     }
 
     @Test
-    fun setContent_whileLoading_showsTheProgressInsteadOfTheText() = runDesktopComposeUiTest {
+    fun setContent_whileLoading_showsTheProgressBeforeTheText() = runDesktopComposeUiTest {
         setContent {
             AppTheme(darkTheme = false) {
                 CustomButton(text = BUTTON_TEXT, isLoading = true, onClick = {})
             }
         }
 
-        onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertExists()
-        onNodeWithText(BUTTON_TEXT).assertDoesNotExist()
+        val progressRight = onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().right
+        val textLeft = onNodeWithText(BUTTON_TEXT, useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        assertTrue(progressRight < textLeft, "The progress ends at $progressRight, after the text starts at $textLeft")
     }
 
     @Test
@@ -106,7 +109,7 @@ class CustomButtonTest {
     }
 
     private fun ComposeUiTest.findProgressColors(): List<Color> {
-        val pixelMap = onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).captureToImage().toPixelMap()
+        val pixelMap = onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true).captureToImage().toPixelMap()
         return (0 until pixelMap.width).flatMap { x -> (0 until pixelMap.height).map { y -> pixelMap[x, y] } }
     }
 

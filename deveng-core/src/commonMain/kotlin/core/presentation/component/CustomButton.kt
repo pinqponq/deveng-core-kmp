@@ -55,7 +55,7 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * @param contentPadding Space between the button's edge and its content. Default is Material's ButtonDefaults.ContentPadding
  * (24.dp horizontal, 8.dp vertical). Pass a smaller value so the label fits on a narrow or short button.
  * @param isLoading Whether a request started by the button is running. While true, the button keeps its enabled colors,
- * shows a progress indicator in the content color instead of its icons and texts, and ignores clicks.
+ * shows a progress indicator in the content color in place of the leading icon, keeps its texts, and ignores clicks.
  * @param onClick Callback invoked when the button is clicked.
  */
 @Composable
@@ -116,20 +116,19 @@ fun CustomButton(
         contentPadding = contentPadding,
         onClick = clickIgnoredWhileLoading(isLoading = isLoading, onClick = onClick)
     ) {
-        if (isLoading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(LOADING_INDICATOR_SIZE.dp),
-                color = if (enabled) finalContentColor else finalDisabledContentColor,
-                strokeWidth = LOADING_INDICATOR_STROKE_WIDTH.dp
-            )
-            return@Button
-        }
-
         Row(
             horizontalArrangement = contentArrangement,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            leadingIcon?.let {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(LOADING_INDICATOR_SIZE.dp),
+                    color = if (enabled) finalContentColor else finalDisabledContentColor,
+                    strokeWidth = LOADING_INDICATOR_STROKE_WIDTH.dp
+                )
+
+                Spacer(modifier = Modifier.width(LOADING_INDICATOR_SPACING.dp))
+            } else leadingIcon?.let {
                 Icon(
                     modifier = leadingIconModifier,
                     painter = painterResource(leadingIcon),
@@ -240,7 +239,8 @@ private fun clickIgnoredWhileLoading(isLoading: Boolean, onClick: () -> Unit): (
     if (!isLoading) onClick()
 }
 
-private const val LOADING_INDICATOR_SIZE = 24
+private const val LOADING_INDICATOR_SIZE = 20
+private const val LOADING_INDICATOR_SPACING = 12
 private const val LOADING_INDICATOR_STROKE_WIDTH = 2
 
 @Preview

@@ -208,7 +208,7 @@ CustomButton(
 )
 ```
 
-Pass `isLoading = true` while a request the button started is running. The button keeps its colors, shows a progress indicator in its content color instead of its texts and icons, and ignores clicks. Launch the request with `notifyProgress = false` so `StateLayout` does not draw its own indicator over the screen (sample: BaseViewModel demo, "Load inside the button"):
+Pass `isLoading = true` while a request the button started is running. The button keeps its colors and texts, shows a progress indicator in its content color in place of the leading icon, and ignores clicks. Launch the request with `notifyProgress = false` so `StateLayout` does not draw its own indicator over the screen (sample: BaseViewModel demo, "Load inside the button"):
 
 ```kotlin
 CustomButton(
