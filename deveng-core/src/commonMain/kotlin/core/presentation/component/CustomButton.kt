@@ -55,7 +55,7 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * @param contentPadding Space between the button's edge and its content. Default is Material's ButtonDefaults.ContentPadding
  * (24.dp horizontal, 8.dp vertical). Pass a smaller value so the label fits on a narrow or short button.
  * @param isLoading Whether a request started by the button is running. While true, the button keeps its enabled colors,
- * shows a progress indicator in the content color in place of the leading icon, keeps its texts, and ignores clicks.
+ * shows a progress indicator (a faint ring with a moving arc, both in the content color) in place of the leading icon, keeps its texts, and ignores clicks.
  * @param onClick Callback invoked when the button is clicked.
  */
 @Composable
@@ -121,9 +121,11 @@ fun CustomButton(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isLoading) {
+                val loadingIndicatorColor = if (enabled) finalContentColor else finalDisabledContentColor
                 CircularProgressIndicator(
                     modifier = Modifier.size(LOADING_INDICATOR_SIZE.dp),
-                    color = if (enabled) finalContentColor else finalDisabledContentColor,
+                    color = loadingIndicatorColor,
+                    trackColor = loadingIndicatorColor.copy(alpha = LOADING_INDICATOR_TRACK_ALPHA),
                     strokeWidth = LOADING_INDICATOR_STROKE_WIDTH.dp
                 )
 
@@ -241,7 +243,8 @@ private fun clickIgnoredWhileLoading(isLoading: Boolean, onClick: () -> Unit): (
 
 private const val LOADING_INDICATOR_SIZE = 20
 private const val LOADING_INDICATOR_SPACING = 12
-private const val LOADING_INDICATOR_STROKE_WIDTH = 2
+private const val LOADING_INDICATOR_STROKE_WIDTH = 2.5f
+private const val LOADING_INDICATOR_TRACK_ALPHA = 0.3f
 
 @Preview
 @Composable
