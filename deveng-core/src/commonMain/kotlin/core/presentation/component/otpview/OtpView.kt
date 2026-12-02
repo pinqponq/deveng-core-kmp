@@ -51,6 +51,13 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * leading and trailing white space is removed, and follows the same character and length rules as typing.
  * A keyboard shortcut paste of a whole code into the focused field replaces the typed characters in the same way.
  *
+ * @param modifier Modifier for the hidden text field that receives the keyboard input.
+ * @param otpDigits The code typed so far, shown one character per box.
+ * @param isError When true, the boxes use the error border and text colors.
+ * @param onDigitChanged Called with the whole new code after typing, deleting or pasting.
+ * @param otpSize Number of boxes.
+ * @param textStyle Text style of the hidden text field. It has no visible effect; the boxes use [OtpViewTheme.textStyle].
+ * @param requestFocusOnFirstDisplay When true, the field takes focus and opens the keyboard when first shown.
  * @param allowLetters When false (default), only digits are accepted and a numeric keyboard is shown.
  *   When true, only letters and digits ([Char.isLetterOrDigit]) are accepted, a text keyboard is shown,
  *   and letters are normalized to uppercase ([Char.uppercaseChar]) before [onDigitChanged].
@@ -153,7 +160,6 @@ fun OtpView(
                 .alpha(0f)
                 .focusRequester(focusRequester)
                 .pointerInput(Unit) { detectTapGestures(onTap = {}) },
-            // The field is hidden, so the style only matters to the keyboard; as on master, it is not shown.
             textStyle = textStyle ?: TextStyle.Default,
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (allowLetters) KeyboardType.Text else KeyboardType.Number,

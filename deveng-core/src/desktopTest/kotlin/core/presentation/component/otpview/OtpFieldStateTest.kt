@@ -80,10 +80,10 @@ class OtpFieldStateTest {
         val state = OtpFieldState("")
         state.type("1")
 
-        state.acceptClipboard(clipboardText = "123456", length = 6, allowLetters = false)
+        state.acceptClipboard(clipboardText = FULL_CODE, length = CODE_LENGTH, allowLetters = false)
         state.sync("1")
 
-        assertEquals("123456", state.text)
+        assertEquals(FULL_CODE, state.text)
     }
 
     @Test
@@ -117,8 +117,20 @@ class OtpFieldStateTest {
         val state = OtpFieldState("")
         state.type("A", composition = TextRange(0, 1), allowLetters = true)
 
-        state.acceptClipboard(clipboardText = "123456", length = 6, allowLetters = true)
+        state.acceptClipboard(clipboardText = FULL_CODE, length = CODE_LENGTH, allowLetters = true)
 
+        assertNull(state.composition)
+    }
+
+    @Test
+    fun sync_withTheCallersOwnValueWhileComposing_dropsTheComposition() {
+        val state = OtpFieldState("")
+        state.type("A", composition = TextRange(0, 1), allowLetters = true)
+        state.sync("A")
+
+        state.sync("987")
+
+        assertEquals("987", state.text)
         assertNull(state.composition)
     }
 
@@ -126,5 +138,10 @@ class OtpFieldStateTest {
         newText: String,
         composition: TextRange? = null,
         allowLetters: Boolean = false
-    ): String? = acceptInput(newText = newText, newComposition = composition, length = 6, allowLetters = allowLetters)
+    ): String? = acceptInput(newText = newText, newComposition = composition, length = CODE_LENGTH, allowLetters = allowLetters)
+
+    private companion object {
+        const val FULL_CODE = "123456"
+        const val CODE_LENGTH = 6
+    }
 }

@@ -23,7 +23,7 @@ import core.presentation.component.otpview.fake.FakeClipboardManager
 import core.presentation.component.otpview.fake.FakeTextToolbar
 import kotlin.test.assertNotNull
 
-// deveng-core has no shared ScreenRobot base class; this follows ServerDrivenScreenRobot.
+// deveng-core's own tests cannot use core.testing.ScreenRobot, because deveng-core-testing depends on deveng-core.
 @OptIn(ExperimentalTestApi::class)
 class OtpViewRobot(
     private val composeUiTest: ComposeUiTest,
@@ -38,36 +38,36 @@ class OtpViewRobot(
             hasClickAction() and SemanticsMatcher("takes no text") { node -> !hasSetTextAction().matches(node) }
         )[0]
 
-    fun type(text: String) {
+    fun type(text: String) = apply {
         field.performTextInput(text)
     }
 
-    fun pressBackspace() {
+    fun pressBackspace() = apply {
         field.performKeyInput { pressKey(Key.Backspace) }
     }
 
-    fun pressDone() {
+    fun pressDone() = apply {
         field.performImeAction()
     }
 
-    fun clickFirstBox() {
+    fun clickFirstBox() = apply {
         firstBox.performClick()
         composeUiTest.waitForIdle()
     }
 
-    fun longPressFirstBox() {
+    fun longPressFirstBox() = apply {
         firstBox.performTouchInput { longClick() }
         composeUiTest.waitForIdle()
     }
 
-    fun paste(clipboardText: String?) {
+    fun paste(clipboardText: String?) = apply {
         clipboardManager.content = clipboardText?.let(::AnnotatedString)
         longPressFirstBox()
         composeUiTest.runOnUiThread { assertNotNull(textToolbar.onPaste).invoke() }
         composeUiTest.waitForIdle()
     }
 
-    fun assertFieldText(expected: String) {
+    fun assertFieldText(expected: String) = apply {
         field.assert(
             SemanticsMatcher("editable text is $expected") { node ->
                 node.config.getOrNull(SemanticsProperties.EditableText)?.text == expected
@@ -75,11 +75,11 @@ class OtpViewRobot(
         )
     }
 
-    fun assertFieldFocused() {
+    fun assertFieldFocused() = apply {
         field.assertIsFocused()
     }
 
-    fun assertFieldNotFocused() {
+    fun assertFieldNotFocused() = apply {
         field.assertIsNotFocused()
     }
 }
