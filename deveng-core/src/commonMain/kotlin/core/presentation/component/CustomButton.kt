@@ -114,7 +114,7 @@ fun CustomButton(
         shape = shape,
         border = border,
         contentPadding = contentPadding,
-        onClick = { if (!isLoading) onClick() }
+        onClick = clickIgnoredWhileLoading(isLoading = isLoading, onClick = onClick)
     ) {
         if (isLoading) {
             CircularProgressIndicator(
@@ -234,6 +234,10 @@ fun CustomButton(
         isLoading = false,
         onClick = onClick
     )
+}
+
+private fun clickIgnoredWhileLoading(isLoading: Boolean, onClick: () -> Unit): () -> Unit = {
+    if (!isLoading) onClick()
 }
 
 private const val LOADING_INDICATOR_SIZE = 24
