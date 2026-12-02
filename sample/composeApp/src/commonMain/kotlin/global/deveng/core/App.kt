@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -102,6 +103,7 @@ import core.presentation.component.lazyswipecards.SwipeCards
 import core.presentation.component.lazyswipecards.rememberSwipeCardsState
 import core.presentation.component.reviewstack.ReviewStack
 import core.presentation.component.reviewstack.rememberReviewStackState
+import core.presentation.theme.LocalComponentTheme
 import core.util.markdown.MarkdownContentParser
 import core.presentation.component.navigationmenu.MenuMode
 import core.presentation.component.navigationmenu.NavigationMenu
@@ -2368,19 +2370,47 @@ private fun ThemingDemo(
 
                         SectionTitle("OtpView Examples")
 
+                        Text(
+                            text = "OtpView: long press a box to open the \"Paste\" menu. The whole code on the clipboard fills the boxes.",
+                            style = CoreRegularTextStyle().copy(fontSize = 14.sp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        var otpDoneCount by remember { mutableStateOf(0) }
+
                         OtpView(
                             otpDigits = otpDigits,
                             onDigitChanged = { otpDigits = it },
                             otpSize = OtpSize.SIX,
-                            requestFocusOnFirstDisplay = false
+                            requestFocusOnFirstDisplay = false,
+                            onDone = { otpDoneCount++ }
                         )
 
-                        OtpView(
-                            otpDigits = otpDigits4,
-                            onDigitChanged = { otpDigits4 = it },
-                            otpSize = OtpSize.FOUR,
-                            requestFocusOnFirstDisplay = false
+                        Text(
+                            text = "OtpView onDone (the keyboard's done action) ran $otpDoneCount times",
+                            style = CoreRegularTextStyle().copy(fontSize = 14.sp),
+                            modifier = Modifier.fillMaxWidth()
                         )
+
+                        Text(
+                            text = "OtpView with OtpViewTheme.containerColor filling the boxes",
+                            style = CoreRegularTextStyle().copy(fontSize = 14.sp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        val componentTheme = LocalComponentTheme.current
+                        CompositionLocalProvider(
+                            LocalComponentTheme provides componentTheme.copy(
+                                otpView = componentTheme.otpView.copy(containerColor = Color(0xFFE3F2FD))
+                            )
+                        ) {
+                            OtpView(
+                                otpDigits = otpDigits4,
+                                onDigitChanged = { otpDigits4 = it },
+                                otpSize = OtpSize.FOUR,
+                                requestFocusOnFirstDisplay = false
+                            )
+                        }
 
                         Text(
                             text = "OtpView — allowLetters = true (harf+rakam, harfler büyük; geçersiz karakter reddedilir)",
