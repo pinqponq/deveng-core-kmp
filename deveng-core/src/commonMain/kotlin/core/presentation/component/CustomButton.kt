@@ -54,8 +54,9 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * @param contentArrangement Horizontal arrangement of button content (icons and text). Default is Center.
  * @param contentPadding Space between the button's edge and its content. Default is Material's ButtonDefaults.ContentPadding
  * (24.dp horizontal, 8.dp vertical). Pass a smaller value so the label fits on a narrow or short button.
- * @param isLoading Whether a request started by the button is running. While true, the button keeps its enabled colors,
- * shows a progress indicator (a faint ring with a moving arc, both in the content color) in place of the leading icon, keeps its texts, and ignores clicks.
+ * @param isLoading Whether a request started by the button is running. While true, the button keeps its texts and colors,
+ * shows a progress indicator (a faint ring with a moving arc) in place of the leading icon, and ignores clicks.
+ * The indicator uses the content color, or the disabled content color when [enabled] is false.
  * @param onClick Callback invoked when the button is clicked.
  */
 @Composable
