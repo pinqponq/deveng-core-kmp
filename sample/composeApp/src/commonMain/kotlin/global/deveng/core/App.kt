@@ -2369,7 +2369,7 @@ private fun ThemingDemo(
                         SectionTitle("OtpView Examples")
 
                         Text(
-                            text = "OtpView: bir kutuya uzun basınca \"Yapıştır\" menüsü açılır; panodaki kodun tamamı kutulara yazılır",
+                            text = "OtpView: long press a box to open the \"Paste\" menu. The whole code on the clipboard fills the boxes.",
                             style = CoreRegularTextStyle().copy(fontSize = 14.sp),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -2385,7 +2385,7 @@ private fun ThemingDemo(
                         )
 
                         Text(
-                            text = "OtpView — onDone (klavyede \"Bitti\"): $otpDoneCount kez",
+                            text = "OtpView onDone (the keyboard's done action) ran $otpDoneCount times",
                             style = CoreRegularTextStyle().copy(fontSize = 14.sp),
                             modifier = Modifier.fillMaxWidth()
                         )

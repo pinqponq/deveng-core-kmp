@@ -212,7 +212,7 @@ CustomButton(
 
 - **Actions:** `CustomButton`, `CustomIconButton`, `LabeledSwitch`
 - **Dialogs:** `CustomAlertDialog`, `CustomDialog`, `CustomDialogHeader`, `CustomDialogBody`
-- **Inputs:** `CustomTextField`, `SearchField`, `PickerField`, `CustomDatePicker`, `CustomDateRangePicker`, `OtpView` (a long press on a box opens the platform "Paste" menu and fills the whole code, a keyboard shortcut paste of a whole code replaces the typed digits, `onDone` runs on the keyboard's done action, `OtpViewTheme.containerColor` fills the boxes; demo: "OtpView Examples" in the sample app)
+- **Inputs:** `CustomTextField`, `SearchField`, `PickerField`, `CustomDatePicker`, `CustomDateRangePicker`, `OtpView` (see "OtpView" below the list)
 - **Layout:** `CustomHeader`, `RoundedSurface`, `LabeledSlot`, `Slot`, `ChipItem`
 - **Lists & selection:** `OptionItemList`, `OptionItemLazyListDialog`, `OptionItemMultiSelectLazyListDialog`, `CustomDropDownMenu`
 - **Navigation:** `NavigationMenu` (horizontal, expanded, collapsed, bottom bar, side bar; see [NavigationMenu bar modes](#navigationmenu-bar-modes))
@@ -220,6 +220,8 @@ CustomButton(
 - **Swipe stack:** `SwipeCards`, `SwipeCardsState`, `rememberSwipeCardsState`, `SwipeCardsScope`; optional left/right/revert icon buttons; use `pendingRevertKey` when the list updates so the revert button stays visible (see [SwipeCards](#swipecards))
 - **Scrolling:** `PaginatedListView`, `ScrollbarWithScrollState`, `ScrollbarWithLazyListState`, `ScrollToEdgeButton` (optional `unreadCount` badge: hidden at 0, shows `999+` above 999; badge colors and size in `scrollToEdgeButton` theme; demo: "Scroll To Edge" in the sample app)
 - **Cards and content dialogs:** `PromoTwoButtonCard`, `NotificationPermissionDialog`, `ScrollableContentDialog`, `EmailDisplayField`, `MediaViewerHeader` (see [Layout values in component themes](#layout-values-in-component-themes))
+
+**OtpView.** A long press on a box opens the platform "Paste" menu and fills the whole code. A keyboard shortcut paste of a whole code replaces the typed digits. `onDone` runs on the keyboard's done action. `OtpViewTheme.containerColor` fills the boxes. The demo is "OtpView Examples" in the sample app.
 
 ### Layout values in component themes
 

@@ -3,6 +3,7 @@ package core.presentation.component.otpview
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
 import core.util.EMPTY
 
 /**
@@ -13,6 +14,10 @@ import core.util.EMPTY
 internal class OtpFieldState(initialDigits: String) {
 
     var text by mutableStateOf(initialDigits)
+        private set
+
+    // The keyboard's composing range, kept so a predictive keyboard does not repeat or lose letters.
+    var composition by mutableStateOf<TextRange?>(null)
         private set
 
     private var lastSeenDigits = initialDigits
@@ -28,21 +33,25 @@ internal class OtpFieldState(initialDigits: String) {
         } else {
             awaitedEchoes.clear()
             text = otpDigits
+            composition = null
         }
     }
 
-    /** Returns the code to report, or null when the input is rejected or changes nothing. */
-    fun acceptInput(newText: String, length: Int, allowLetters: Boolean): String? {
+    fun acceptInput(newText: String, newComposition: TextRange?, length: Int, allowLetters: Boolean): String? {
         // A keyboard shortcut paste inserts the clipboard text after the typed characters.
         val insertedCode = codeFromClipboard(newText.removePrefix(text), length, allowLetters)
         val code = if (insertedCode?.length == length) insertedCode else normalize(newText, length, allowLetters)
+        val changedCode = code?.takeIf { it != text }
 
-        return code?.takeIf { it != text }?.also(::report)
+        composition = newComposition?.takeIf { (changedCode ?: text) == newText }
+        return changedCode?.also(::report)
     }
 
-    /** Returns the pasted code to report, or null when the clipboard does not hold a valid code. */
     fun acceptClipboard(clipboardText: String?, length: Int, allowLetters: Boolean): String? =
-        codeFromClipboard(clipboardText, length, allowLetters)?.also(::report)
+        codeFromClipboard(clipboardText, length, allowLetters)?.also { code ->
+            composition = null
+            report(code)
+        }
 
     private fun report(code: String) {
         text = code

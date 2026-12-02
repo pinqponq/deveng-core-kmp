@@ -1,5 +1,6 @@
 package core.presentation.component.otpview
 
+import androidx.compose.ui.text.TextRange
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -92,6 +93,38 @@ class OtpFieldStateTest {
         assertNull(state.type("12"))
     }
 
-    private fun OtpFieldState.type(newText: String): String? =
-        acceptInput(newText = newText, length = 6, allowLetters = false)
+    @Test
+    fun acceptInput_withAComposingLetter_keepsTheComposition() {
+        val state = OtpFieldState("")
+
+        state.type("A", composition = TextRange(0, 1), allowLetters = true)
+
+        assertEquals(TextRange(0, 1), state.composition)
+    }
+
+    @Test
+    fun acceptInput_whenTheTextIsNormalized_dropsTheComposition() {
+        val state = OtpFieldState("")
+
+        state.type("a", composition = TextRange(0, 1), allowLetters = true)
+
+        assertEquals("A", state.text)
+        assertNull(state.composition)
+    }
+
+    @Test
+    fun acceptClipboard_afterComposing_dropsTheComposition() {
+        val state = OtpFieldState("")
+        state.type("A", composition = TextRange(0, 1), allowLetters = true)
+
+        state.acceptClipboard(clipboardText = "123456", length = 6, allowLetters = true)
+
+        assertNull(state.composition)
+    }
+
+    private fun OtpFieldState.type(
+        newText: String,
+        composition: TextRange? = null,
+        allowLetters: Boolean = false
+    ): String? = acceptInput(newText = newText, newComposition = composition, length = 6, allowLetters = allowLetters)
 }

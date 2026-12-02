@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,19 +43,20 @@ import core.presentation.theme.LocalComponentTheme
 import core.util.EMPTY
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
+// LocalClipboard, the replacement of LocalClipboardManager, cannot read plain text from common code.
 /**
- * @param allowLetters When false (default), only digits are accepted and a numeric keyboard is shown.
- *   When true, only letters and digits ([Char.isLetterOrDigit]) are accepted, a text keyboard is shown,
- *   and letters are normalized to uppercase ([Char.uppercaseChar]) before [onDigitChanged].
- *   Invalid characters are rejected the same way in both modes (callback is not invoked and the typed code is kept).
+ * A code input with one box per character.
  *
  * A long press on a box opens the platform text menu with "Paste". The pasted text replaces the whole code, after
  * leading and trailing white space is removed, and follows the same character and length rules as typing.
  * A keyboard shortcut paste of a whole code into the focused field replaces the typed characters in the same way.
  *
+ * @param allowLetters When false (default), only digits are accepted and a numeric keyboard is shown.
+ *   When true, only letters and digits ([Char.isLetterOrDigit]) are accepted, a text keyboard is shown,
+ *   and letters are normalized to uppercase ([Char.uppercaseChar]) before [onDigitChanged].
+ *   Invalid characters are rejected the same way in both modes (callback is not invoked and the typed code is kept).
  * @param onDone Called when the keyboard's done action (or Enter) is used on the focused field.
  */
-// LocalClipboard, the replacement of LocalClipboardManager, cannot read plain text from common code.
 @Suppress("DEPRECATION")
 @Composable
 fun OtpView(
@@ -87,7 +89,7 @@ fun OtpView(
     }
 
     val fieldState = remember { OtpFieldState(otpDigits) }
-    fieldState.sync(otpDigits)
+    SideEffect { fieldState.sync(otpDigits) }
 
     val textToolbar = LocalTextToolbar.current
     val clipboardManager = LocalClipboardManager.current
@@ -130,10 +132,15 @@ fun OtpView(
         }
 
         BasicTextField(
-            value = TextFieldValue(text = fieldState.text, selection = TextRange(fieldState.text.length)),
+            value = TextFieldValue(
+                text = fieldState.text,
+                selection = TextRange(fieldState.text.length),
+                composition = fieldState.composition
+            ),
             onValueChange = { newValue ->
                 fieldState.acceptInput(
                     newText = newValue.text,
+                    newComposition = newValue.composition,
                     length = otpSize.size,
                     allowLetters = allowLetters
                 )?.let { code ->
@@ -146,6 +153,7 @@ fun OtpView(
                 .alpha(0f)
                 .focusRequester(focusRequester)
                 .pointerInput(Unit) { detectTapGestures(onTap = {}) },
+            // The field is hidden, so the style only matters to the keyboard; as on master, it is not shown.
             textStyle = textStyle ?: TextStyle.Default,
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (allowLetters) KeyboardType.Text else KeyboardType.Number,
