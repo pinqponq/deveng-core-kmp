@@ -25,10 +25,6 @@ import core.presentation.pagination.model.PaginatedListState
 
 private val DEMO_ITEMS = (1..20).map { index -> "Item $index" }
 
-/**
- * Playground for the empty and first-page error slots of [PaginatedListView]: switch between a loaded list, an empty
- * list and a failed first page. The slots show a message with a button; without slots the list shows its texts.
- */
 @Composable
 internal fun PaginatedListStatesDemoScreen(onBack: () -> Unit) {
     var listState by remember { mutableStateOf(PaginatedListState(items = DEMO_ITEMS, hasLoadedBefore = true)) }

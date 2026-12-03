@@ -44,6 +44,55 @@ import kotlin.math.abs
 
 
 /**
+ * Keeps the signature that existed before [emptySlot] and [firstPageErrorSlot] were added, so libraries compiled against
+ * an older version (for example a chat SDK) still find this method at runtime. New code calls the overload with slots.
+ */
+@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
+@Composable
+fun <T> PaginatedListView(
+    state: PaginatedListState<T>,
+    listState: LazyListState = rememberLazyListState(),
+    onScrollReachNextPageThreshold: () -> Unit,
+    onSwipeAtListsEnd: () -> Unit,
+    itemSlot: @Composable (T) -> Unit,
+    spaceBetweenItems: Int = 12,
+    horizontalPadding: Int = 13,
+    listBottomPadding: Int = 5,
+    modifier: Modifier = Modifier,
+    prefetchThreshold: Int = 10,
+    isReverseLayout: Boolean = false,
+    itemKey: ((T) -> Any)? = null,
+    textStyle: TextStyle = CoreMediumTextStyle().copy(
+        fontSize = 16.sp,
+        color = CoreCustomBlackColor
+    ),
+    emptyListText: String? = null,
+    errorText: String? = null,
+    pullToRetryText: String? = null
+) {
+    PaginatedListView(
+        state = state,
+        listState = listState,
+        onScrollReachNextPageThreshold = onScrollReachNextPageThreshold,
+        onSwipeAtListsEnd = onSwipeAtListsEnd,
+        itemSlot = itemSlot,
+        spaceBetweenItems = spaceBetweenItems,
+        horizontalPadding = horizontalPadding,
+        listBottomPadding = listBottomPadding,
+        modifier = modifier,
+        prefetchThreshold = prefetchThreshold,
+        isReverseLayout = isReverseLayout,
+        itemKey = itemKey,
+        textStyle = textStyle,
+        emptyListText = emptyListText,
+        errorText = errorText,
+        pullToRetryText = pullToRetryText,
+        emptySlot = null,
+        firstPageErrorSlot = null
+    )
+}
+
+/**
  * A cross-platform, pagination-aware list component for Compose Multiplatform.
  *
  * It supports:
