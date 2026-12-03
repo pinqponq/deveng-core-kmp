@@ -1,0 +1,128 @@
+package core.presentation.component
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import core.presentation.theme.AppTheme
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class CustomButtonTest {
+
+    @Test
+    fun clickButton_whenNotLoading_sendsTheClick() = runDesktopComposeUiTest {
+        var clickCount = 0
+        setContent {
+            AppTheme(darkTheme = false) {
+                CustomButton(text = BUTTON_TEXT, onClick = { clickCount++ })
+            }
+        }
+
+        onNodeWithText(BUTTON_TEXT).performClick()
+
+        assertEquals(1, clickCount)
+        onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
+    }
+
+    @Test
+    fun setContent_whileLoading_showsTheProgressBeforeTheText() = runDesktopComposeUiTest {
+        setContent {
+            AppTheme(darkTheme = false) {
+                CustomButton(text = BUTTON_TEXT, isLoading = true, onClick = {})
+            }
+        }
+
+        val progressRight = onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().right
+        val textLeft = onNodeWithText(BUTTON_TEXT, useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        assertTrue(progressRight < textLeft, "The progress ends at $progressRight, after the text starts at $textLeft")
+    }
+
+    @Test
+    fun clickButton_whileLoading_sendsNothing() = runDesktopComposeUiTest {
+        var clickCount = 0
+        setContent {
+            AppTheme(darkTheme = false) {
+                CustomButton(text = BUTTON_TEXT, isLoading = true, onClick = { clickCount++ })
+            }
+        }
+
+        onNode(hasClickAction()).performClick()
+
+        assertEquals(0, clickCount)
+    }
+
+    @Test
+    fun setContent_whileLoadingAndEnabled_drawsTheProgressInTheContentColor() = runDesktopComposeUiTest {
+        setContent {
+            AppTheme(darkTheme = false) {
+                CustomButton(
+                    text = BUTTON_TEXT,
+                    isLoading = true,
+                    contentColor = CONTENT_COLOR,
+                    disabledContentColor = DISABLED_CONTENT_COLOR,
+                    onClick = {}
+                )
+            }
+        }
+        mainClock.advanceTimeBy(PROGRESS_ANIMATION_MILLIS)
+
+        val progressColors = findProgressColors()
+
+        assertTrue(progressColors.any { it.isCloseTo(CONTENT_COLOR) })
+        assertFalse(progressColors.any { it.isCloseTo(DISABLED_CONTENT_COLOR) })
+    }
+
+    @Test
+    fun setContent_whileLoadingAndDisabled_drawsTheProgressInTheDisabledContentColor() = runDesktopComposeUiTest {
+        setContent {
+            AppTheme(darkTheme = false) {
+                CustomButton(
+                    text = BUTTON_TEXT,
+                    enabled = false,
+                    isLoading = true,
+                    contentColor = CONTENT_COLOR,
+                    disabledContentColor = DISABLED_CONTENT_COLOR,
+                    onClick = {}
+                )
+            }
+        }
+        mainClock.advanceTimeBy(PROGRESS_ANIMATION_MILLIS)
+
+        val progressColors = findProgressColors()
+
+        assertTrue(progressColors.any { it.isCloseTo(DISABLED_CONTENT_COLOR) })
+        assertFalse(progressColors.any { it.isCloseTo(CONTENT_COLOR) })
+    }
+
+    private fun ComposeUiTest.findProgressColors(): List<Color> {
+        val pixelMap = onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true).captureToImage().toPixelMap()
+        return (0 until pixelMap.width).flatMap { x -> (0 until pixelMap.height).map { y -> pixelMap[x, y] } }
+    }
+
+    private fun Color.isCloseTo(expected: Color): Boolean =
+        abs(red - expected.red) < COLOR_TOLERANCE &&
+            abs(green - expected.green) < COLOR_TOLERANCE &&
+            abs(blue - expected.blue) < COLOR_TOLERANCE
+
+    private companion object {
+        const val BUTTON_TEXT = "Send code"
+        const val PROGRESS_ANIMATION_MILLIS = 400L
+        const val COLOR_TOLERANCE = 0.1f
+        val CONTENT_COLOR = Color.Red
+        val DISABLED_CONTENT_COLOR = Color.Blue
+    }
+}

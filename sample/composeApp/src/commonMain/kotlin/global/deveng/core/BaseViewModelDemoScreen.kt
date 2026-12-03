@@ -44,12 +44,14 @@ private const val MAX_VISIBLE_LOG_LINES = 8
 
 private data class BaseViewModelDemoUiState(
     val counterValue: Int = 0,
-    val initialLoadCount: Int = 0
+    val initialLoadCount: Int = 0,
+    val isButtonLoadInProgress: Boolean = false
 ) : UiState
 
 private sealed interface BaseViewModelDemoEvent : ViewEvent {
     data object IncreaseCounter : BaseViewModelDemoEvent
     data object Load : BaseViewModelDemoEvent
+    data object LoadInsideTheButton : BaseViewModelDemoEvent
     data object FailWithDialog : BaseViewModelDemoEvent
     data object FailSilently : BaseViewModelDemoEvent
     data object LoadInitialData : BaseViewModelDemoEvent
@@ -67,6 +69,17 @@ private class BaseViewModelDemoViewModel :
             BaseViewModelDemoEvent.IncreaseCounter -> setState { copy(counterValue = counterValue + 1) }
             BaseViewModelDemoEvent.Load -> launch(dispatcher = Dispatchers.Default) {
                 delay(LOAD_DURATION_MILLIS)
+            }
+
+            BaseViewModelDemoEvent.LoadInsideTheButton -> {
+                setState { copy(isButtonLoadInProgress = true) }
+                launch(
+                    dispatcher = Dispatchers.Default,
+                    notifyProgress = false,
+                    onCompleted = { setState { copy(isButtonLoadInProgress = false) } }
+                ) {
+                    delay(LOAD_DURATION_MILLIS)
+                }
             }
 
             BaseViewModelDemoEvent.FailWithDialog -> launch(dispatcher = Dispatchers.Default) {
@@ -143,6 +156,11 @@ internal fun BaseViewModelDemoScreen(onBack: () -> Unit) {
             CustomButton(
                 text = "Load for 1.5 s",
                 onClick = { viewModel.setEvent(BaseViewModelDemoEvent.Load) }
+            )
+            CustomButton(
+                text = "Load inside the button",
+                isLoading = state.uiState.isButtonLoadInProgress,
+                onClick = { viewModel.setEvent(BaseViewModelDemoEvent.LoadInsideTheButton) }
             )
             CustomButton(
                 text = "Fail with dialog",

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonElevation
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +54,9 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * @param contentArrangement Horizontal arrangement of button content (icons and text). Default is Center.
  * @param contentPadding Space between the button's edge and its content. Default is Material's ButtonDefaults.ContentPadding
  * (24.dp horizontal, 8.dp vertical). Pass a smaller value so the label fits on a narrow or short button.
+ * @param isLoading Whether a request started by the button is running. While true, the button keeps its texts and colors,
+ * shows a progress indicator (a faint ring with a moving arc) in place of the leading icon, and ignores clicks.
+ * The indicator uses the content color, or the disabled content color when [enabled] is false.
  * @param onClick Callback invoked when the button is clicked.
  */
 @Composable
@@ -83,6 +88,7 @@ fun CustomButton(
     leadingIconContentDescription: String? = null,
     contentArrangement: Arrangement.Horizontal = Arrangement.Center,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    isLoading: Boolean = false,
     onClick: () -> Unit
 ) {
     val componentTheme = LocalComponentTheme.current
@@ -109,13 +115,23 @@ fun CustomButton(
         shape = shape,
         border = border,
         contentPadding = contentPadding,
-        onClick = onClick
+        onClick = clickIgnoredWhileLoading(isLoading = isLoading, onClick = onClick)
     ) {
         Row(
             horizontalArrangement = contentArrangement,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            leadingIcon?.let {
+            if (isLoading) {
+                val loadingIndicatorColor = if (enabled) finalContentColor else finalDisabledContentColor
+                CircularProgressIndicator(
+                    modifier = Modifier.size(LOADING_INDICATOR_SIZE.dp),
+                    color = loadingIndicatorColor,
+                    trackColor = loadingIndicatorColor.copy(alpha = LOADING_INDICATOR_TRACK_ALPHA),
+                    strokeWidth = LOADING_INDICATOR_STROKE_WIDTH.dp
+                )
+
+                Spacer(modifier = Modifier.width(LOADING_INDICATOR_SPACING.dp))
+            } else leadingIcon?.let {
                 Icon(
                     modifier = leadingIconModifier,
                     painter = painterResource(leadingIcon),
@@ -157,6 +173,79 @@ fun CustomButton(
         }
     }
 }
+
+// Keeps the signature without isLoading for libraries compiled against an older core version, which call it directly.
+@Deprecated("Use the CustomButton overload with isLoading.", level = DeprecationLevel.HIDDEN)
+@Composable
+fun CustomButton(
+    modifier: Modifier = Modifier
+        .height(50.dp)
+        .width(200.dp),
+    text: String? = null,
+    textStyle: TextStyle? = null,
+    secondaryText: String? = null,
+    secondaryTextStyle: TextStyle? = null,
+    secondaryTextModifier: Modifier = Modifier,
+    textModifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: CornerBasedShape = RoundedCornerShape(8.dp),
+    border: BorderStroke? = null,
+    containerColor: Color? = null,
+    disabledContainerColor: Color? = null,
+    disabledContentColor: Color? = null,
+    contentColor: Color? = null,
+    elevation: ButtonElevation = ButtonDefaults.buttonElevation(defaultElevation = 1.dp),
+    trailingIconModifier: Modifier = Modifier,
+    trailingIcon: DrawableResource? = null,
+    trailingIconTint: Color = Color.Black,
+    trailingIconContentDescription: String? = null,
+    leadingIconModifier: Modifier = Modifier,
+    leadingIcon: DrawableResource? = null,
+    leadingIconTint: Color = Color.Black,
+    leadingIconContentDescription: String? = null,
+    contentArrangement: Arrangement.Horizontal = Arrangement.Center,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    onClick: () -> Unit
+) {
+    CustomButton(
+        modifier = modifier,
+        text = text,
+        textStyle = textStyle,
+        secondaryText = secondaryText,
+        secondaryTextStyle = secondaryTextStyle,
+        secondaryTextModifier = secondaryTextModifier,
+        textModifier = textModifier,
+        enabled = enabled,
+        shape = shape,
+        border = border,
+        containerColor = containerColor,
+        disabledContainerColor = disabledContainerColor,
+        disabledContentColor = disabledContentColor,
+        contentColor = contentColor,
+        elevation = elevation,
+        trailingIconModifier = trailingIconModifier,
+        trailingIcon = trailingIcon,
+        trailingIconTint = trailingIconTint,
+        trailingIconContentDescription = trailingIconContentDescription,
+        leadingIconModifier = leadingIconModifier,
+        leadingIcon = leadingIcon,
+        leadingIconTint = leadingIconTint,
+        leadingIconContentDescription = leadingIconContentDescription,
+        contentArrangement = contentArrangement,
+        contentPadding = contentPadding,
+        isLoading = false,
+        onClick = onClick
+    )
+}
+
+private fun clickIgnoredWhileLoading(isLoading: Boolean, onClick: () -> Unit): () -> Unit = {
+    if (!isLoading) onClick()
+}
+
+private const val LOADING_INDICATOR_SIZE = 20
+private const val LOADING_INDICATOR_SPACING = 12
+private const val LOADING_INDICATOR_STROKE_WIDTH = 2.5f
+private const val LOADING_INDICATOR_TRACK_ALPHA = 0.3f
 
 @Preview
 @Composable
