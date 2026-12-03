@@ -77,6 +77,10 @@ import kotlin.math.abs
  * @param emptyListText Text to display when the list is empty. If null, nothing is shown.
  * @param errorText Text hint for error gesture. If null, nothing is shown.
  * @param pullToRetryText Text hint for pull-to-retry gesture. If null, nothing is shown.
+ * @param emptySlot Content shown when the loaded list is empty, in place of [emptyListText]. If null, [emptyListText] is used.
+ * @param firstPageErrorSlot Content shown when the first page failed and no item is loaded, in place of [errorText] and
+ * [pullToRetryText], for example a message with a retry button. If null, the texts are used. A failed later page always
+ * shows the texts under the loaded items.
  */
 @Composable
 fun <T> PaginatedListView(
@@ -98,7 +102,9 @@ fun <T> PaginatedListView(
     ),
     emptyListText: String? = null,
     errorText: String? = null,
-    pullToRetryText: String? = null
+    pullToRetryText: String? = null,
+    emptySlot: (@Composable () -> Unit)? = null,
+    firstPageErrorSlot: (@Composable () -> Unit)? = null
 ) {
     // The LazyColumn renders more than [state.items]: reverse mode prepends a status
     // item (loading spinner / empty / error) and every layout appends a trailing Spacer.
@@ -332,19 +338,25 @@ fun <T> PaginatedListView(
                     !state.isInitialLoad &&
                     !state.isError &&
                     state.hasLoadedBefore &&
-                    emptyListText != null
+                    (emptySlot != null || emptyListText != null)
                 ) {
                     item {
-                        Text(
-                            modifier = Modifier.padding(horizontal = 75.dp),
-                            text = emptyListText,
-                            style = textStyle,
-                            textAlign = TextAlign.Center
-                        )
+                        if (emptySlot != null) {
+                            emptySlot()
+                        } else if (emptyListText != null) {
+                            Text(
+                                modifier = Modifier.padding(horizontal = 75.dp),
+                                text = emptyListText,
+                                style = textStyle,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
 
-                if (state.isError) {
+                if (state.isError && state.items.isEmpty() && firstPageErrorSlot != null) {
+                    item { firstPageErrorSlot() }
+                } else if (state.isError) {
                     item {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
