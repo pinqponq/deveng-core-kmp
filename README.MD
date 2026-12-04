@@ -223,6 +223,7 @@ CustomButton(
 - **Actions:** `CustomButton`, `CustomIconButton`, `LabeledSwitch`
 - **Dialogs:** `CustomAlertDialog`, `CustomDialog`, `CustomDialogHeader`, `CustomDialogBody`
 - **Inputs:** `CustomTextField`, `SearchField`, `PickerField`, `CustomDatePicker`, `CustomDateRangePicker`, `OtpView` (see "OtpView" below the list)
+  - `CustomTextField(isErrorSpaceReserved = true)` keeps the space of a one-line error message while `errorMessage` is null, so a centered form or the button below does not move when the error appears. Demo: "Reserved Error Space" in the sample's CustomTextField examples.
 - **Layout:** `CustomHeader`, `RoundedSurface`, `LabeledSlot`, `Slot`, `ChipItem`
 - **Lists & selection:** `OptionItemList`, `OptionItemLazyListDialog`, `OptionItemMultiSelectLazyListDialog`, `CustomDropDownMenu`
 - **Navigation:** `NavigationMenu` (horizontal, expanded, collapsed, bottom bar, side bar; see [NavigationMenu bar modes](#navigationmenu-bar-modes))

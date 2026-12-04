@@ -810,6 +810,7 @@ private fun ThemingDemo(
     var labeledSwitchEnabled by remember { mutableStateOf(true) }
     var labeledSwitchCustom by remember { mutableStateOf(false) }
     var textFieldValue by remember { mutableStateOf("") }
+    var reservedErrorSpaceValue by remember { mutableStateOf("") }
     var passwordValue by remember { mutableStateOf("") }
     var isPasswordVisible by remember { mutableStateOf(false) }
     var pickerSelection by remember { mutableStateOf<String?>(null) }
@@ -1809,6 +1810,18 @@ private fun ThemingDemo(
                             isTextCharCountVisible = true,
                             errorMessage = if (shouldShowNameError) "Minimum 3 characters" else null,
                             onValueChange = { textFieldValue = it }
+                        )
+
+                        val shouldShowReservedSpaceError =
+                            reservedErrorSpaceValue.isNotEmpty() && reservedErrorSpaceValue.length < 3
+
+                        CustomTextField(
+                            title = "Reserved Error Space",
+                            value = reservedErrorSpaceValue,
+                            hint = "Enter at least 3 characters",
+                            errorMessage = if (shouldShowReservedSpaceError) "Minimum 3 characters" else null,
+                            isErrorSpaceReserved = true,
+                            onValueChange = { reservedErrorSpaceValue = it }
                         )
 
                         CustomTextField(
