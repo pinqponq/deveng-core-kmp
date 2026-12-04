@@ -7,12 +7,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import core.presentation.component.otpview.fake.FakeClipboardManager
+import core.presentation.component.otpview.fake.FakeSoftwareKeyboardController
 import core.presentation.component.otpview.fake.FakeTextToolbar
 import core.presentation.theme.AppTheme
 import kotlin.test.Test
@@ -26,6 +28,7 @@ class OtpViewTest {
 
     private val textToolbar = FakeTextToolbar()
     private val clipboardManager = FakeClipboardManager()
+    private val keyboardController = FakeSoftwareKeyboardController()
     private val changedCodes = mutableListOf<String>()
     private var code by mutableStateOf("")
     private var isShown by mutableStateOf(true)
@@ -235,6 +238,26 @@ class OtpViewTest {
     }
 
     @Test
+    fun typing_theWholeCode_hidesTheKeyboard() = runDesktopComposeUiTest {
+        val robot = showOtpView()
+
+        robot.type(FULL_CODE)
+        waitForIdle()
+
+        assertEquals(1, keyboardController.hideCount)
+    }
+
+    @Test
+    fun typing_aPartOfTheCode_keepsTheKeyboard() = runDesktopComposeUiTest {
+        val robot = showOtpView()
+
+        robot.type(PARTIAL_CODE)
+        waitForIdle()
+
+        assertEquals(0, keyboardController.hideCount)
+    }
+
+    @Test
     fun callerChange_whileTheFieldIsFocused_isTypedOnFrom() = runDesktopComposeUiTest {
         val robot = showOtpView()
         robot.type(FIRST_DIGIT)
@@ -251,7 +274,8 @@ class OtpViewTest {
             AppTheme(darkTheme = false) {
                 CompositionLocalProvider(
                     LocalTextToolbar provides textToolbar,
-                    LocalClipboardManager provides clipboardManager
+                    LocalClipboardManager provides clipboardManager,
+                    LocalSoftwareKeyboardController provides keyboardController
                 ) {
                     if (isShown) {
                         OtpView(
