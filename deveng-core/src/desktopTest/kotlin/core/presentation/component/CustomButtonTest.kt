@@ -1,5 +1,8 @@
 package core.presentation.component
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -162,7 +165,7 @@ class CustomButtonTest {
                 darkTheme = false,
                 componentTheme = createComponentTheme(ButtonTheme(loadingIndicatorSize = INDICATOR_SIZE, isTextCenteredWhileLoading = true))
             ) {
-                CustomButton(text = BUTTON_TEXT, isLoading = true, onClick = {})
+                CustomButton(modifier = wideButtonModifier, text = BUTTON_TEXT, isLoading = true, onClick = {})
             }
         }
 
@@ -226,5 +229,6 @@ class CustomButtonTest {
         val TRACK_COLOR = Color.Green
         const val CENTER_TOLERANCE_DP = 1f
         val INDICATOR_SIZE = 28.dp
+        val wideButtonModifier = Modifier.width(320.dp).height(50.dp)
     }
 }
