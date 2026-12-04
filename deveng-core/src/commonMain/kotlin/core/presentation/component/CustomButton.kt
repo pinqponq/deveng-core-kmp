@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import core.presentation.theme.CoreSemiBoldTextStyle
@@ -55,8 +56,9 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * @param contentPadding Space between the button's edge and its content. Default is Material's ButtonDefaults.ContentPadding
  * (24.dp horizontal, 8.dp vertical). Pass a smaller value so the label fits on a narrow or short button.
  * @param isLoading Whether a request started by the button is running. While true, the button keeps its texts and colors,
- * shows a progress indicator (a faint ring with a moving arc) in place of the leading icon, and ignores clicks.
- * The indicator uses the content color, or the disabled content color when [enabled] is false.
+ * shows a progress indicator (a ring with a moving arc) in place of the leading icon, and ignores clicks.
+ * The arc uses the content color, or the disabled content color when [enabled] is false. The ring color, the stroke
+ * width and whether the text stays at the button's center come from the theme's ButtonTheme.
  * @param onClick Callback invoked when the button is clicked.
  */
 @Composable
@@ -123,11 +125,14 @@ fun CustomButton(
         ) {
             if (isLoading) {
                 val loadingIndicatorColor = if (enabled) finalContentColor else finalDisabledContentColor
+                val loadingIndicatorTrackColor = buttonTheme.loadingIndicatorTrackColor.takeOrElse {
+                    loadingIndicatorColor.copy(alpha = LOADING_INDICATOR_TRACK_ALPHA)
+                }
                 CircularProgressIndicator(
                     modifier = Modifier.size(LOADING_INDICATOR_SIZE.dp),
                     color = loadingIndicatorColor,
-                    trackColor = loadingIndicatorColor.copy(alpha = LOADING_INDICATOR_TRACK_ALPHA),
-                    strokeWidth = LOADING_INDICATOR_STROKE_WIDTH.dp
+                    trackColor = loadingIndicatorTrackColor,
+                    strokeWidth = buttonTheme.loadingIndicatorStrokeWidth
                 )
 
                 Spacer(modifier = Modifier.width(LOADING_INDICATOR_SPACING.dp))
@@ -169,6 +174,10 @@ fun CustomButton(
                     contentDescription = trailingIconContentDescription,
                     tint = trailingIconTint
                 )
+            }
+
+            if (isLoading && buttonTheme.isTextCenteredWhileLoading) {
+                Spacer(modifier = Modifier.width((LOADING_INDICATOR_SIZE + LOADING_INDICATOR_SPACING).dp))
             }
         }
     }
@@ -244,7 +253,6 @@ private fun clickIgnoredWhileLoading(isLoading: Boolean, onClick: () -> Unit): (
 
 private const val LOADING_INDICATOR_SIZE = 20
 private const val LOADING_INDICATOR_SPACING = 12
-private const val LOADING_INDICATOR_STROKE_WIDTH = 2.5f
 private const val LOADING_INDICATOR_TRACK_ALPHA = 0.3f
 
 @Preview

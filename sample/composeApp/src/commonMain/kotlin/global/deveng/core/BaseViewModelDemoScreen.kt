@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -32,7 +33,9 @@ import core.presentation.baseviewmodel.ViewSideEffect
 import core.presentation.baseviewmodel.launch
 import core.presentation.component.CustomButton
 import core.presentation.component.CustomIconButton
+import core.presentation.theme.ComponentTheme
 import core.presentation.theme.CoreMediumTextStyle
+import core.presentation.theme.LocalComponentTheme
 import core.presentation.theme.CoreRegularTextStyle
 import deveng_core_kmp.sample.composeapp.generated.resources.Res
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_arrow_left
@@ -41,6 +44,7 @@ import kotlinx.coroutines.delay
 
 private const val LOAD_DURATION_MILLIS = 1_500L
 private const val MAX_VISIBLE_LOG_LINES = 8
+private val THEMED_LOADING_INDICATOR_STROKE_WIDTH = 3.dp
 
 private data class BaseViewModelDemoUiState(
     val counterValue: Int = 0,
@@ -162,6 +166,13 @@ internal fun BaseViewModelDemoScreen(onBack: () -> Unit) {
                 isLoading = state.uiState.isButtonLoadInProgress,
                 onClick = { viewModel.setEvent(BaseViewModelDemoEvent.LoadInsideTheButton) }
             )
+            CompositionLocalProvider(LocalComponentTheme provides themeWithCenteredLoadingText(LocalComponentTheme.current)) {
+                CustomButton(
+                    text = "Load with a themed indicator",
+                    isLoading = state.uiState.isButtonLoadInProgress,
+                    onClick = { viewModel.setEvent(BaseViewModelDemoEvent.LoadInsideTheButton) }
+                )
+            }
             CustomButton(
                 text = "Fail with dialog",
                 onClick = { viewModel.setEvent(BaseViewModelDemoEvent.FailWithDialog) }
@@ -187,3 +198,11 @@ internal fun BaseViewModelDemoScreen(onBack: () -> Unit) {
         )
     }
 }
+
+private fun themeWithCenteredLoadingText(componentTheme: ComponentTheme): ComponentTheme = componentTheme.copy(
+    button = componentTheme.button.copy(
+        loadingIndicatorTrackColor = Color.Transparent,
+        loadingIndicatorStrokeWidth = THEMED_LOADING_INDICATOR_STROKE_WIDTH,
+        isTextCenteredWhileLoading = true
+    )
+)
