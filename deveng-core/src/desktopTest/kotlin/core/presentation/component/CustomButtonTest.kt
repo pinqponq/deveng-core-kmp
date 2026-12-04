@@ -115,7 +115,7 @@ class CustomButtonTest {
     @Test
     fun setContent_whileLoadingWithAThemeTrackColor_drawsTheRingInThatColor() = runDesktopComposeUiTest {
         setContent {
-            AppTheme(darkTheme = false, componentTheme = themeWithButton(ButtonTheme(loadingIndicatorTrackColor = TRACK_COLOR))) {
+            AppTheme(darkTheme = false, componentTheme = createComponentTheme(ButtonTheme(loadingIndicatorTrackColor = TRACK_COLOR))) {
                 CustomButton(text = BUTTON_TEXT, isLoading = true, contentColor = CONTENT_COLOR, onClick = {})
             }
         }
@@ -143,8 +143,21 @@ class CustomButtonTest {
     @Test
     fun setContent_whileLoadingWithTheTextCenteredByTheTheme_keepsTheTextAtTheButtonCenter() = runDesktopComposeUiTest {
         setContent {
-            AppTheme(darkTheme = false, componentTheme = themeWithButton(ButtonTheme(isTextCenteredWhileLoading = true))) {
+            AppTheme(darkTheme = false, componentTheme = createComponentTheme(ButtonTheme(isTextCenteredWhileLoading = true))) {
                 CustomButton(text = BUTTON_TEXT, isLoading = true, onClick = {})
+            }
+        }
+
+        val offset = findTextOffsetFromTheButtonCenter()
+
+        assertTrue(abs(offset.value) < CENTER_TOLERANCE_DP, "The text center is $offset away from the button center")
+    }
+
+    @Test
+    fun setContent_notLoadingWithTheTextCenteredByTheTheme_keepsTheTextAtTheButtonCenter() = runDesktopComposeUiTest {
+        setContent {
+            AppTheme(darkTheme = false, componentTheme = createComponentTheme(ButtonTheme(isTextCenteredWhileLoading = true))) {
+                CustomButton(text = BUTTON_TEXT, onClick = {})
             }
         }
 
@@ -174,7 +187,7 @@ class CustomButtonTest {
         return textCenter - buttonCenter
     }
 
-    private fun themeWithButton(buttonTheme: ButtonTheme): ComponentTheme = DefaultComponentTheme.copy(button = buttonTheme)
+    private fun createComponentTheme(buttonTheme: ButtonTheme): ComponentTheme = DefaultComponentTheme.copy(button = buttonTheme)
 
     private fun ComposeUiTest.findProgressColors(): List<Color> {
         val pixelMap = onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true).captureToImage().toPixelMap()

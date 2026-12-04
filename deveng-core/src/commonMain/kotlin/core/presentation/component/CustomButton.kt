@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import core.presentation.theme.ButtonTheme
 import core.presentation.theme.CoreSemiBoldTextStyle
 import core.presentation.theme.LocalComponentTheme
 import org.jetbrains.compose.resources.DrawableResource
@@ -57,8 +58,9 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * (24.dp horizontal, 8.dp vertical). Pass a smaller value so the label fits on a narrow or short button.
  * @param isLoading Whether a request started by the button is running. While true, the button keeps its texts and colors,
  * shows a progress indicator (a ring with a moving arc) in place of the leading icon, and ignores clicks.
- * The arc uses the content color, or the disabled content color when [enabled] is false. The ring color, the stroke
- * width and whether the text stays at the button's center come from the theme's ButtonTheme.
+ * The arc uses the content color, or the disabled content color when [enabled] is false. The theme's ButtonTheme sets
+ * the ring color (by default the arc color at 30% opacity), the stroke width and whether the text stays at the
+ * button's center.
  * @param onClick Callback invoked when the button is clicked.
  */
 @Composable
@@ -125,13 +127,10 @@ fun CustomButton(
         ) {
             if (isLoading) {
                 val loadingIndicatorColor = if (enabled) finalContentColor else finalDisabledContentColor
-                val loadingIndicatorTrackColor = buttonTheme.loadingIndicatorTrackColor.takeOrElse {
-                    loadingIndicatorColor.copy(alpha = LOADING_INDICATOR_TRACK_ALPHA)
-                }
                 CircularProgressIndicator(
                     modifier = Modifier.size(LOADING_INDICATOR_SIZE.dp),
                     color = loadingIndicatorColor,
-                    trackColor = loadingIndicatorTrackColor,
+                    trackColor = resolveLoadingIndicatorTrackColor(buttonTheme, loadingIndicatorColor),
                     strokeWidth = buttonTheme.loadingIndicatorStrokeWidth
                 )
 
@@ -246,6 +245,9 @@ fun CustomButton(
         onClick = onClick
     )
 }
+
+private fun resolveLoadingIndicatorTrackColor(buttonTheme: ButtonTheme, loadingIndicatorColor: Color): Color =
+    buttonTheme.loadingIndicatorTrackColor.takeOrElse { loadingIndicatorColor.copy(alpha = LOADING_INDICATOR_TRACK_ALPHA) }
 
 private fun clickIgnoredWhileLoading(isLoading: Boolean, onClick: () -> Unit): () -> Unit = {
     if (!isLoading) onClick()
