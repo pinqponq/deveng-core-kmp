@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -15,6 +16,9 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import core.presentation.theme.AppTheme
+import core.presentation.theme.ButtonTheme
+import core.presentation.theme.ComponentTheme
+import core.presentation.theme.DefaultComponentTheme
 import core.testing.SCREENSHOT_DENSITY
 import core.testing.screenshotPath
 import io.github.takahirom.roborazzi.captureRoboImage
@@ -44,11 +48,27 @@ class CustomButtonScreenshotTest {
         }
     }
 
-    private fun ComposeUiTest.captureButton(name: String, button: @Composable () -> Unit) {
+    @Test
+    fun customButton_whileLoadingWithAThemedIndicator_matchesBaseline() = runDesktopComposeUiTest(width = CANVAS_WIDTH_PX, height = CANVAS_HEIGHT_PX) {
+        val buttonTheme = ButtonTheme(
+            loadingIndicatorTrackColor = Color.Transparent,
+            loadingIndicatorStrokeWidth = THEMED_STROKE_WIDTH,
+            isTextCenteredWhileLoading = true
+        )
+        captureButton(name = "custom_button_loading_themed", componentTheme = DefaultComponentTheme.copy(button = buttonTheme)) {
+            CustomButton(modifier = buttonModifier, text = BUTTON_TEXT, isLoading = true, onClick = {})
+        }
+    }
+
+    private fun ComposeUiTest.captureButton(
+        name: String,
+        componentTheme: ComponentTheme = DefaultComponentTheme,
+        button: @Composable () -> Unit
+    ) {
         mainClock.autoAdvance = false
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(density = SCREENSHOT_DENSITY)) {
-                AppTheme(darkTheme = false) {
+                AppTheme(darkTheme = false, componentTheme = componentTheme) {
                     Box(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                         button()
                     }
@@ -65,6 +85,7 @@ class CustomButtonScreenshotTest {
         const val CANVAS_HEIGHT_PX = 240
         const val PROGRESS_ANIMATION_MILLIS = 400L
         const val BUTTON_TEXT = "Send code"
+        val THEMED_STROKE_WIDTH = 3.dp
         val buttonModifier = Modifier.fillMaxWidth().height(52.dp)
     }
 }

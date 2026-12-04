@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -32,8 +33,10 @@ import core.presentation.baseviewmodel.ViewSideEffect
 import core.presentation.baseviewmodel.launch
 import core.presentation.component.CustomButton
 import core.presentation.component.CustomIconButton
+import core.presentation.theme.ButtonTheme
 import core.presentation.theme.CoreMediumTextStyle
 import core.presentation.theme.CoreRegularTextStyle
+import core.presentation.theme.LocalComponentTheme
 import deveng_core_kmp.sample.composeapp.generated.resources.Res
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_arrow_left
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +44,12 @@ import kotlinx.coroutines.delay
 
 private const val LOAD_DURATION_MILLIS = 1_500L
 private const val MAX_VISIBLE_LOG_LINES = 8
+private val ThemedLoadingIndicatorButtonTheme = ButtonTheme(
+    loadingIndicatorTrackColor = Color.Transparent,
+    loadingIndicatorSize = 24.dp,
+    loadingIndicatorStrokeWidth = 3.dp,
+    isTextCenteredWhileLoading = true
+)
 
 private data class BaseViewModelDemoUiState(
     val counterValue: Int = 0,
@@ -162,6 +171,14 @@ internal fun BaseViewModelDemoScreen(onBack: () -> Unit) {
                 isLoading = state.uiState.isButtonLoadInProgress,
                 onClick = { viewModel.setEvent(BaseViewModelDemoEvent.LoadInsideTheButton) }
             )
+            val themedLoadingIndicatorComponentTheme = LocalComponentTheme.current.copy(button = ThemedLoadingIndicatorButtonTheme)
+            CompositionLocalProvider(LocalComponentTheme provides themedLoadingIndicatorComponentTheme) {
+                CustomButton(
+                    text = "Load with a themed indicator",
+                    isLoading = state.uiState.isButtonLoadInProgress,
+                    onClick = { viewModel.setEvent(BaseViewModelDemoEvent.LoadInsideTheButton) }
+                )
+            }
             CustomButton(
                 text = "Fail with dialog",
                 onClick = { viewModel.setEvent(BaseViewModelDemoEvent.FailWithDialog) }

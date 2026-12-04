@@ -218,6 +218,21 @@ CustomButton(
 )
 ```
 
+`ButtonTheme` sets how the indicator looks for every `CustomButton` under the theme. `loadingIndicatorTrackColor` is the ring's color; by default it is the indicator's arc color at 30% opacity, and `Color.Transparent` shows only the moving arc. `loadingIndicatorSize` is the indicator's width and height (20 dp by default). `loadingIndicatorStrokeWidth` is the width of the ring and the arc (2.5 dp by default). With `isTextCenteredWhileLoading = true`, the text stays at the button's center while the indicator shows next to it; by default the indicator and the text are centered together, so the text moves right when loading starts (sample: BaseViewModel demo, "Load with a themed indicator"):
+
+```kotlin
+AppTheme(
+    componentTheme = DefaultComponentTheme.copy(
+        button = DefaultComponentTheme.button.copy(
+            loadingIndicatorTrackColor = Color.Transparent,
+            loadingIndicatorSize = 24.dp,
+            loadingIndicatorStrokeWidth = 3.dp,
+            isTextCenteredWhileLoading = true
+        )
+    )
+) { /* content */ }
+```
+
 ### Components (overview)
 
 - **Actions:** `CustomButton`, `CustomIconButton`, `LabeledSwitch`
@@ -231,6 +246,8 @@ CustomButton(
 - **Swipe stack:** `SwipeCards`, `SwipeCardsState`, `rememberSwipeCardsState`, `SwipeCardsScope`; optional left/right/revert icon buttons; use `pendingRevertKey` when the list updates so the revert button stays visible (see [SwipeCards](#swipecards))
 - **Scrolling:** `PaginatedListView`, `ScrollbarWithScrollState`, `ScrollbarWithLazyListState`, `ScrollToEdgeButton` (optional `unreadCount` badge: hidden at 0, shows `999+` above 999; badge colors and size in `scrollToEdgeButton` theme; demo: "Scroll To Edge" in the sample app)
 - **Cards and content dialogs:** `PromoTwoButtonCard`, `NotificationPermissionDialog`, `ScrollableContentDialog`, `EmailDisplayField`, `MediaViewerHeader` (see [Layout values in component themes](#layout-values-in-component-themes))
+
+**CustomTextField error border.** Set `CustomTextFieldTheme.errorBorderStroke` to draw that border around every `CustomTextField` while it shows an `errorMessage`. It is `null` by default, so fields keep their normal border. The sample app's theme sets a red border; the demo is the "Name" field in "CustomTextField Examples" (type one or two characters).
 
 **OtpView.** A long press on a box opens the platform "Paste" menu. When the clipboard holds a valid code (allowed characters, no longer than the boxes), it replaces the typed code; other clipboard text changes nothing. A keyboard shortcut paste of a whole code replaces the typed characters. `onDone` runs on the keyboard's done action. `OtpViewTheme.containerColor` fills the boxes. The demo is "OtpView Examples" in the sample app.
 

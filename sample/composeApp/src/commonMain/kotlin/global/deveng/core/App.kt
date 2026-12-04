@@ -178,6 +178,9 @@ private val launcherButtonModifier = Modifier
     .width(200.dp)
     .heightIn(min = 50.dp)
 
+private val SAMPLE_FIELD_ERROR_BORDER_WIDTH = 2.dp
+private val SAMPLE_FIELD_ERROR_COLOR = Color(0xFFD32F2F)
+
 @Preview
 @Composable
 internal fun App() {
@@ -272,7 +275,8 @@ internal fun App() {
                 fontSize = 16.sp,
                 color = Color(0xFF94A3B8)
             ),
-            cursorColor = Color(0xFF1976D2)
+            cursorColor = Color(0xFF1976D2),
+            errorBorderStroke = BorderStroke(SAMPLE_FIELD_ERROR_BORDER_WIDTH, SAMPLE_FIELD_ERROR_COLOR)
         ),
         datePicker = DatePickerTheme(
             trailingIconTint = Color(0xFF1976D2),

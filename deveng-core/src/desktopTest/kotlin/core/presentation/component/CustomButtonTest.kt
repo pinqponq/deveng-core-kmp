@@ -1,5 +1,8 @@
 package core.presentation.component
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -12,7 +15,12 @@ import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import core.presentation.theme.AppTheme
+import core.presentation.theme.ButtonTheme
+import core.presentation.theme.ComponentTheme
+import core.presentation.theme.DefaultComponentTheme
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -108,6 +116,86 @@ class CustomButtonTest {
         assertFalse(progressColors.any { it.isCloseTo(CONTENT_COLOR) })
     }
 
+    @Test
+    fun setContent_whileLoadingWithAThemeTrackColor_drawsTheRingInThatColor() = runDesktopComposeUiTest {
+        setContent {
+            AppTheme(darkTheme = false, componentTheme = createComponentTheme(ButtonTheme(loadingIndicatorTrackColor = TRACK_COLOR))) {
+                CustomButton(text = BUTTON_TEXT, isLoading = true, contentColor = CONTENT_COLOR, onClick = {})
+            }
+        }
+        mainClock.advanceTimeBy(PROGRESS_ANIMATION_MILLIS)
+
+        val progressColors = findProgressColors()
+
+        assertTrue(progressColors.any { it.isCloseTo(TRACK_COLOR) })
+    }
+
+    @Test
+    fun setContent_whileLoadingWithAThemeIndicatorSize_drawsTheIndicatorAtThatSize() = runDesktopComposeUiTest {
+        setContent {
+            AppTheme(darkTheme = false, componentTheme = createComponentTheme(ButtonTheme(loadingIndicatorSize = INDICATOR_SIZE))) {
+                CustomButton(text = BUTTON_TEXT, isLoading = true, onClick = {})
+            }
+        }
+
+        val progressBounds = onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+
+        assertEquals(INDICATOR_SIZE, progressBounds.right - progressBounds.left)
+    }
+
+    @Test
+    fun setContent_whileLoadingWithTheTextCenteredByTheTheme_keepsTheTextAtTheButtonCenter() = runDesktopComposeUiTest {
+        setContent {
+            AppTheme(
+                darkTheme = false,
+                componentTheme = createComponentTheme(ButtonTheme(loadingIndicatorSize = INDICATOR_SIZE, isTextCenteredWhileLoading = true))
+            ) {
+                CustomButton(modifier = wideButtonModifier, text = BUTTON_TEXT, isLoading = true, onClick = {})
+            }
+        }
+
+        val offset = findTextOffsetFromTheButtonCenter()
+
+        assertTrue(abs(offset.value) < CENTER_TOLERANCE_DP, "The text center is $offset away from the button center")
+    }
+
+    @Test
+    fun setContent_notLoadingWithTheTextCenteredByTheTheme_keepsTheTextAtTheButtonCenter() = runDesktopComposeUiTest {
+        setContent {
+            AppTheme(darkTheme = false, componentTheme = createComponentTheme(ButtonTheme(isTextCenteredWhileLoading = true))) {
+                CustomButton(text = BUTTON_TEXT, onClick = {})
+            }
+        }
+
+        val offset = findTextOffsetFromTheButtonCenter()
+
+        assertTrue(abs(offset.value) < CENTER_TOLERANCE_DP, "The text center is $offset away from the button center")
+    }
+
+    @Test
+    fun setContent_whileLoadingByDefault_movesTheTextRightOfTheButtonCenter() = runDesktopComposeUiTest {
+        setContent {
+            AppTheme(darkTheme = false) {
+                CustomButton(text = BUTTON_TEXT, isLoading = true, onClick = {})
+            }
+        }
+
+        val offset = findTextOffsetFromTheButtonCenter()
+
+        assertTrue(offset.value > CENTER_TOLERANCE_DP, "The text center is only $offset right of the button center")
+    }
+
+    private fun ComposeUiTest.findTextOffsetFromTheButtonCenter(): Dp {
+        val buttonBounds = onNode(hasClickAction()).getUnclippedBoundsInRoot()
+        val textBounds = onNodeWithText(BUTTON_TEXT, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val buttonCenter = (buttonBounds.left + buttonBounds.right) / 2
+        val textCenter = (textBounds.left + textBounds.right) / 2
+        return textCenter - buttonCenter
+    }
+
+    private fun createComponentTheme(buttonTheme: ButtonTheme): ComponentTheme = DefaultComponentTheme.copy(button = buttonTheme)
+
     private fun ComposeUiTest.findProgressColors(): List<Color> {
         val pixelMap = onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true).captureToImage().toPixelMap()
         return (0 until pixelMap.width).flatMap { x -> (0 until pixelMap.height).map { y -> pixelMap[x, y] } }
@@ -124,5 +212,9 @@ class CustomButtonTest {
         const val COLOR_TOLERANCE = 0.1f
         val CONTENT_COLOR = Color.Red
         val DISABLED_CONTENT_COLOR = Color.Blue
+        val TRACK_COLOR = Color.Green
+        const val CENTER_TOLERANCE_DP = 1f
+        val INDICATOR_SIZE = 28.dp
+        val wideButtonModifier = Modifier.width(320.dp).height(50.dp)
     }
 }
