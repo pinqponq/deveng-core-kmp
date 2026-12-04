@@ -218,7 +218,7 @@ CustomButton(
 )
 ```
 
-`ButtonTheme` sets how the indicator looks for every `CustomButton` under the theme. `loadingIndicatorTrackColor` is the ring's color; by default it is the content color at 30% opacity, and `Color.Transparent` shows only the moving arc. `loadingIndicatorStrokeWidth` is the width of the ring and the arc (2.5 dp by default). With `isTextCenteredWhileLoading = true`, the text stays at the button's center while the indicator shows next to it; by default the indicator and the text are centered together, so the text moves right when loading starts (sample: BaseViewModel demo, "Load with a themed indicator"):
+`ButtonTheme` sets how the indicator looks for every `CustomButton` under the theme. `loadingIndicatorTrackColor` is the ring's color; by default it is the indicator's arc color at 30% opacity, and `Color.Transparent` shows only the moving arc. `loadingIndicatorStrokeWidth` is the width of the ring and the arc (2.5 dp by default). With `isTextCenteredWhileLoading = true`, the text stays at the button's center while the indicator shows next to it; by default the indicator and the text are centered together, so the text moves right when loading starts (sample: BaseViewModel demo, "Load with a themed indicator"):
 
 ```kotlin
 AppTheme(
