@@ -59,7 +59,7 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * @param isLoading Whether a request started by the button is running. While true, the button keeps its texts and colors,
  * shows a progress indicator (a ring with a moving arc) in place of the leading icon, and ignores clicks.
  * The arc uses the content color, or the disabled content color when [enabled] is false. The theme's ButtonTheme sets
- * the ring color (by default the arc color at 30% opacity), the stroke width and whether the text stays at the
+ * the ring color (by default the arc color at 30% opacity), the indicator size, the stroke width and whether the text stays at the
  * button's center.
  * @param onClick Callback invoked when the button is clicked.
  */
@@ -128,7 +128,7 @@ fun CustomButton(
             if (isLoading) {
                 val loadingIndicatorColor = if (enabled) finalContentColor else finalDisabledContentColor
                 CircularProgressIndicator(
-                    modifier = Modifier.size(LOADING_INDICATOR_SIZE.dp),
+                    modifier = Modifier.size(buttonTheme.loadingIndicatorSize),
                     color = loadingIndicatorColor,
                     trackColor = resolveLoadingIndicatorTrackColor(buttonTheme, loadingIndicatorColor),
                     strokeWidth = buttonTheme.loadingIndicatorStrokeWidth
@@ -176,7 +176,7 @@ fun CustomButton(
             }
 
             if (isLoading && buttonTheme.isTextCenteredWhileLoading) {
-                Spacer(modifier = Modifier.width((LOADING_INDICATOR_SIZE + LOADING_INDICATOR_SPACING).dp))
+                Spacer(modifier = Modifier.width(buttonTheme.loadingIndicatorSize + LOADING_INDICATOR_SPACING.dp))
             }
         }
     }
@@ -253,7 +253,6 @@ private fun clickIgnoredWhileLoading(isLoading: Boolean, onClick: () -> Unit): (
     if (!isLoading) onClick()
 }
 
-private const val LOADING_INDICATOR_SIZE = 20
 private const val LOADING_INDICATOR_SPACING = 12
 private const val LOADING_INDICATOR_TRACK_ALPHA = 0.3f
 

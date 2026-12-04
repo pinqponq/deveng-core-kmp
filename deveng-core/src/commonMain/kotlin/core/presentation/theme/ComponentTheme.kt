@@ -39,6 +39,7 @@ data class ButtonTheme(
         textAlign = androidx.compose.ui.text.style.TextAlign.Center
     ),
     val loadingIndicatorTrackColor: Color = Color.Unspecified,
+    val loadingIndicatorSize: Dp = 20.dp,
     val loadingIndicatorStrokeWidth: Dp = 2.5.dp,
     val isTextCenteredWhileLoading: Boolean = false
 )
@@ -286,7 +287,8 @@ val textColor: Color = CoreCustomBlackColor,
 val disabledTextColor: Color = CoreCustomGrayHintColor,
 val readOnlyTextColor: Color = CoreCustomGrayHintColor,
 val cursorColor: Color = CoreCustomBlackColor,
-val isBorderActive: Boolean = true
+val isBorderActive: Boolean = true,
+val errorBorderStroke: BorderStroke? = null
 )
 
 /**

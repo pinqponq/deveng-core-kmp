@@ -46,6 +46,7 @@ private const val LOAD_DURATION_MILLIS = 1_500L
 private const val MAX_VISIBLE_LOG_LINES = 8
 private val ThemedLoadingIndicatorButtonTheme = ButtonTheme(
     loadingIndicatorTrackColor = Color.Transparent,
+    loadingIndicatorSize = 24.dp,
     loadingIndicatorStrokeWidth = 3.dp,
     isTextCenteredWhileLoading = true
 )

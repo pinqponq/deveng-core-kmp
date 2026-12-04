@@ -87,7 +87,8 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * @param isPasswordVisible Current password visibility state. Default is false.
  * @param onPasswordToggleClick Callback invoked when password toggle is clicked, receives new visibility state.
  * @param inlineSuffix Optional inline suffix text displayed at the end of the input text.
- * @param errorMessage Optional error message displayed below the field.
+ * @param errorMessage Optional error message displayed below the field. While it is shown, the field's border is the
+ * theme's CustomTextFieldTheme.errorBorderStroke when the theme sets one.
  * @param isErrorSpaceReserved Whether the field keeps the space of a one-line error message while [errorMessage] is null,
  * so the content around it does not move when an error appears or goes away. Default is false.
  * @param title Optional title text displayed above the field.
@@ -273,7 +274,9 @@ fun CustomTextField(
         width = unfocusedBorderWidth ?: finalBorderStroke.width,
         brush = unfocusedBorderBrushOverride ?: finalBorderStroke.brush
     )
+    val errorBorderStroke = customTextFieldTheme.errorBorderStroke
     val appliedBorderStroke = when {
+        errorMessage != null && errorBorderStroke != null -> errorBorderStroke
         !borderEnabled -> BorderStroke(0.dp, Color.Transparent)
         isFocused -> focusedStroke
         else -> unfocusedStroke

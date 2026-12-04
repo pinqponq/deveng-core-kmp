@@ -272,7 +272,8 @@ internal fun App() {
                 fontSize = 16.sp,
                 color = Color(0xFF94A3B8)
             ),
-            cursorColor = Color(0xFF1976D2)
+            cursorColor = Color(0xFF1976D2),
+            errorBorderStroke = BorderStroke(2.dp, Color(0xFFD32F2F))
         ),
         datePicker = DatePickerTheme(
             trailingIconTint = Color(0xFF1976D2),

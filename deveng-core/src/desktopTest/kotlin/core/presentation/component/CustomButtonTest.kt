@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import core.presentation.theme.AppTheme
 import core.presentation.theme.ButtonTheme
 import core.presentation.theme.ComponentTheme
@@ -141,9 +142,26 @@ class CustomButtonTest {
     }
 
     @Test
+    fun setContent_whileLoadingWithAThemeIndicatorSize_drawsTheIndicatorAtThatSize() = runDesktopComposeUiTest {
+        setContent {
+            AppTheme(darkTheme = false, componentTheme = createComponentTheme(ButtonTheme(loadingIndicatorSize = INDICATOR_SIZE))) {
+                CustomButton(text = BUTTON_TEXT, isLoading = true, onClick = {})
+            }
+        }
+
+        val progressBounds = onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+
+        assertEquals(INDICATOR_SIZE, progressBounds.right - progressBounds.left)
+    }
+
+    @Test
     fun setContent_whileLoadingWithTheTextCenteredByTheTheme_keepsTheTextAtTheButtonCenter() = runDesktopComposeUiTest {
         setContent {
-            AppTheme(darkTheme = false, componentTheme = createComponentTheme(ButtonTheme(isTextCenteredWhileLoading = true))) {
+            AppTheme(
+                darkTheme = false,
+                componentTheme = createComponentTheme(ButtonTheme(loadingIndicatorSize = INDICATOR_SIZE, isTextCenteredWhileLoading = true))
+            ) {
                 CustomButton(text = BUTTON_TEXT, isLoading = true, onClick = {})
             }
         }
@@ -207,5 +225,6 @@ class CustomButtonTest {
         val DISABLED_CONTENT_COLOR = Color.Blue
         val TRACK_COLOR = Color.Green
         const val CENTER_TOLERANCE_DP = 1f
+        val INDICATOR_SIZE = 28.dp
     }
 }
