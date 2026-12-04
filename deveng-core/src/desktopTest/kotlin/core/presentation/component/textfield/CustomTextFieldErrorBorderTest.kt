@@ -6,7 +6,9 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import core.presentation.theme.AppTheme
@@ -23,6 +25,22 @@ class CustomTextFieldErrorBorderTest {
     @Test
     fun setContent_withAnErrorAndAThemeErrorBorder_drawsTheErrorBorder() = runDesktopComposeUiTest {
         showTextField(componentTheme = createComponentThemeWithAnErrorBorder(), errorMessage = ERROR_MESSAGE)
+
+        assertTrue(findColors().any { it.isCloseTo(ERROR_BORDER_COLOR) })
+    }
+
+    @Test
+    fun focusTheField_withAnErrorAndAThemeErrorBorder_keepsTheErrorBorder() = runDesktopComposeUiTest {
+        showTextField(componentTheme = createComponentThemeWithAnErrorBorder(), errorMessage = ERROR_MESSAGE)
+
+        onNode(hasSetTextAction()).requestFocus()
+
+        assertTrue(findColors().any { it.isCloseTo(ERROR_BORDER_COLOR) })
+    }
+
+    @Test
+    fun setContent_withAnErrorAndTheNormalBorderTurnedOff_drawsTheErrorBorder() = runDesktopComposeUiTest {
+        showTextField(componentTheme = createComponentThemeWithAnErrorBorder(isBorderActive = false), errorMessage = ERROR_MESSAGE)
 
         assertTrue(findColors().any { it.isCloseTo(ERROR_BORDER_COLOR) })
     }
@@ -49,8 +67,9 @@ class CustomTextFieldErrorBorderTest {
         }
     }
 
-    private fun createComponentThemeWithAnErrorBorder(): ComponentTheme = DefaultComponentTheme.copy(
+    private fun createComponentThemeWithAnErrorBorder(isBorderActive: Boolean = true): ComponentTheme = DefaultComponentTheme.copy(
         customTextField = DefaultComponentTheme.customTextField.copy(
+            isBorderActive = isBorderActive,
             errorBorderStroke = BorderStroke(ERROR_BORDER_WIDTH, ERROR_BORDER_COLOR)
         )
     )
