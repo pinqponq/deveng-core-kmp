@@ -5,7 +5,7 @@ import kotlin.test.assertTrue
 
 class CustomTextFieldBinaryCompatibilityTest {
     @Test
-    fun customTextField_keepsTheMethodThatOlderLibrariesCall() {
+    fun loadCustomTextFieldClass_withIsErrorSpaceReservedOverload_keepsThe1_7_136Method() {
         val customTextFieldClass = Class.forName("core.presentation.component.textfield.CustomTextFieldKt")
         val methodNames = customTextFieldClass.methods.map { method -> method.name }
 

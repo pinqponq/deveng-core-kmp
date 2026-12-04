@@ -28,9 +28,18 @@ class CustomTextFieldErrorSpaceTest {
         waitForIdle()
         onNodeWithText(ERROR_MESSAGE).assertExists()
         assertEquals(belowTopWithoutError, findBelowTop())
+    }
+
+    @Test
+    fun hideError_withTheErrorSpaceReserved_keepsTheContentBelowInPlace() = runDesktopComposeUiTest {
+        val record = setFieldAboveText(isErrorSpaceReserved = true)
+        val belowTopWithoutError = findBelowTop()
+        record.errorMessage = ERROR_MESSAGE
+        waitForIdle()
 
         record.errorMessage = null
         waitForIdle()
+
         assertEquals(belowTopWithoutError, findBelowTop())
     }
 

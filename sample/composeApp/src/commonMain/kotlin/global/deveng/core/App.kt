@@ -1812,11 +1812,14 @@ private fun ThemingDemo(
                             onValueChange = { textFieldValue = it }
                         )
 
+                        val shouldShowReservedSpaceError =
+                            reservedErrorSpaceValue.isNotEmpty() && reservedErrorSpaceValue.length < 3
+
                         CustomTextField(
                             title = "Reserved Error Space",
                             value = reservedErrorSpaceValue,
                             hint = "Enter at least 3 characters",
-                            errorMessage = if (reservedErrorSpaceValue.isNotEmpty() && reservedErrorSpaceValue.length < 3) "Minimum 3 characters" else null,
+                            errorMessage = if (shouldShowReservedSpaceError) "Minimum 3 characters" else null,
                             isErrorSpaceReserved = true,
                             onValueChange = { reservedErrorSpaceValue = it }
                         )
