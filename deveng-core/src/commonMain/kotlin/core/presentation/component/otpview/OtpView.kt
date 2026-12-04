@@ -87,12 +87,15 @@ fun OtpView(
         }
     }
 
-    val focusManager = LocalFocusManager.current
     LaunchedEffect(otpDigits) {
         if (otpDigits.length == otpSize.size) {
-            focusManager.clearFocus()
+            // Clearing the focus here would move it to the first focusable element of the screen on Android when
+            // the keyboard is in hardware-key mode, so a following Enter would press that element instead of onDone.
+            keyboardController?.hide()
         }
     }
+
+    val focusManager = LocalFocusManager.current
 
     val fieldState = remember { OtpFieldState(otpDigits) }
     SideEffect { fieldState.sync(otpDigits) }
