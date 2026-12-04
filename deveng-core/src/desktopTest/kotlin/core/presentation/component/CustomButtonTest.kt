@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.captureToImage
@@ -131,17 +132,17 @@ class CustomButtonTest {
     }
 
     @Test
-    fun setContent_whileLoadingWithoutAThemeTrackColor_drawsNoRingInTheTrackColor() = runDesktopComposeUiTest {
+    fun setContent_whileLoadingWithoutAThemeTrackColor_drawsTheRingInTheArcColorAtThirtyPercent() = runDesktopComposeUiTest {
         setContent {
             AppTheme(darkTheme = false) {
-                CustomButton(text = BUTTON_TEXT, isLoading = true, contentColor = CONTENT_COLOR, onClick = {})
+                CustomButton(text = BUTTON_TEXT, isLoading = true, containerColor = Color.White, contentColor = CONTENT_COLOR, onClick = {})
             }
         }
         mainClock.advanceTimeBy(PROGRESS_ANIMATION_MILLIS)
 
         val progressColors = findProgressColors()
 
-        assertFalse(progressColors.any { it.isCloseTo(TRACK_COLOR) })
+        assertTrue(progressColors.any { it.isCloseTo(DEFAULT_TRACK_COLOR_OVER_WHITE) })
     }
 
     @Test
@@ -227,6 +228,7 @@ class CustomButtonTest {
         val CONTENT_COLOR = Color.Red
         val DISABLED_CONTENT_COLOR = Color.Blue
         val TRACK_COLOR = Color.Green
+        val DEFAULT_TRACK_COLOR_OVER_WHITE = CONTENT_COLOR.copy(alpha = 0.3f).compositeOver(Color.White)
         const val CENTER_TOLERANCE_DP = 1f
         val INDICATOR_SIZE = 28.dp
         val wideButtonModifier = Modifier.width(320.dp).height(50.dp)
