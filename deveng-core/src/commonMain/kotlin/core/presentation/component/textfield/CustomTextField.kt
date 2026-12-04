@@ -88,6 +88,8 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * @param onPasswordToggleClick Callback invoked when password toggle is clicked, receives new visibility state.
  * @param inlineSuffix Optional inline suffix text displayed at the end of the input text.
  * @param errorMessage Optional error message displayed below the field.
+ * @param isErrorSpaceReserved Whether the field keeps the space of a one-line error message while [errorMessage] is null,
+ * so the content around it does not move when an error appears or goes away. Default is false.
  * @param title Optional title text displayed above the field.
  * @param titleColor Color of the title text. If null, uses theme default.
  * @param titleTextStyle Text style for the title. If null, uses theme default.
@@ -140,6 +142,7 @@ fun CustomTextField(
     onPasswordToggleClick: (Boolean) -> Unit = {},
     inlineSuffix: String? = null,
     errorMessage: String? = null,
+    isErrorSpaceReserved: Boolean = false,
     title: String? = null,
     titleColor: Color? = null,
     titleTextStyle: TextStyle? = null,
@@ -384,15 +387,121 @@ fun CustomTextField(
             }
         }
 
-        errorMessage?.let {
+        if (errorMessage != null || isErrorSpaceReserved) {
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = it,
+                text = errorMessage.orEmpty(),
                 style = finalErrorStyle
             )
         }
     }
+}
+
+// Keeps the signature without isErrorSpaceReserved for libraries compiled against an older core version, which call it directly.
+@Deprecated("Use the CustomTextField overload with isErrorSpaceReserved.", level = DeprecationLevel.HIDDEN)
+@Composable
+fun CustomTextField(
+    textFieldModifier: Modifier = Modifier,
+    value: String,
+    hint: String = String.EMPTY,
+    containerModifier: Modifier = Modifier,
+    leadingSlot: Slot? = null,
+    trailingSlot: Slot? = null,
+    suffixSlot: Slot? = null,
+    titleTrailingSlot: Slot? = null,
+    textStyle: TextStyle? = null,
+    isBorderActive: Boolean? = null,
+    shape: CornerBasedShape? = null,
+    borderStroke: BorderStroke? = null,
+    focusedBorderWidth: Dp? = null,
+    unfocusedBorderWidth: Dp? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    singleLine: Boolean = true,
+    isEditable: Boolean = true,
+    readOnly: Boolean = false,
+    maxLength: Int = 254,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(
+        keyboardType = keyboardType, imeAction = ImeAction.Done
+    ),
+    isPasswordToggleDisplayed: Boolean = keyboardType == KeyboardType.Password,
+    isPasswordVisible: Boolean = false,
+    onPasswordToggleClick: (Boolean) -> Unit = {},
+    inlineSuffix: String? = null,
+    errorMessage: String? = null,
+    title: String? = null,
+    titleColor: Color? = null,
+    titleTextStyle: TextStyle? = null,
+    charCountTextStyle: TextStyle? = null,
+    isTextCharCountVisible: Boolean = false,
+    onDone: (() -> Unit)? = null,
+    onFocusCleared: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    requestFocus: Boolean = false,
+    containerColor: Color? = null,
+    disabledContainerColor: Color? = null,
+    textColor: Color? = null,
+    disabledTextColor: Color? = null,
+    readOnlyTextColor: Color? = null,
+    hintTextStyle: TextStyle? = null,
+    errorTextStyle: TextStyle? = null,
+    focusedBorderColor: Color? = null,
+    unfocusedBorderColor: Color? = null,
+    cursorColor: Color? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    onValueChange: (String) -> Unit,
+) {
+    CustomTextField(
+        textFieldModifier = textFieldModifier,
+        value = value,
+        hint = hint,
+        containerModifier = containerModifier,
+        leadingSlot = leadingSlot,
+        trailingSlot = trailingSlot,
+        suffixSlot = suffixSlot,
+        titleTrailingSlot = titleTrailingSlot,
+        textStyle = textStyle,
+        isBorderActive = isBorderActive,
+        shape = shape,
+        borderStroke = borderStroke,
+        focusedBorderWidth = focusedBorderWidth,
+        unfocusedBorderWidth = unfocusedBorderWidth,
+        maxLines = maxLines,
+        singleLine = singleLine,
+        isEditable = isEditable,
+        readOnly = readOnly,
+        maxLength = maxLength,
+        keyboardType = keyboardType,
+        keyboardOptions = keyboardOptions,
+        isPasswordToggleDisplayed = isPasswordToggleDisplayed,
+        isPasswordVisible = isPasswordVisible,
+        onPasswordToggleClick = onPasswordToggleClick,
+        inlineSuffix = inlineSuffix,
+        errorMessage = errorMessage,
+        title = title,
+        titleColor = titleColor,
+        titleTextStyle = titleTextStyle,
+        charCountTextStyle = charCountTextStyle,
+        isTextCharCountVisible = isTextCharCountVisible,
+        onDone = onDone,
+        onFocusCleared = onFocusCleared,
+        enabled = enabled,
+        requestFocus = requestFocus,
+        containerColor = containerColor,
+        disabledContainerColor = disabledContainerColor,
+        textColor = textColor,
+        disabledTextColor = disabledTextColor,
+        readOnlyTextColor = readOnlyTextColor,
+        hintTextStyle = hintTextStyle,
+        errorTextStyle = errorTextStyle,
+        focusedBorderColor = focusedBorderColor,
+        unfocusedBorderColor = unfocusedBorderColor,
+        cursorColor = cursorColor,
+        visualTransformation = visualTransformation,
+        isErrorSpaceReserved = false,
+        onValueChange = onValueChange
+    )
 }
 
 @Preview
