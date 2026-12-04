@@ -225,6 +225,16 @@ class OtpViewTest {
     }
 
     @Test
+    fun typing_theWholeCode_keepsTheFieldFocused() = runDesktopComposeUiTest {
+        val robot = showOtpView()
+        robot.clickFirstBox()
+
+        robot.type(FULL_CODE)
+
+        robot.assertFieldFocused()
+    }
+
+    @Test
     fun callerChange_whileTheFieldIsFocused_isTypedOnFrom() = runDesktopComposeUiTest {
         val robot = showOtpView()
         robot.type(FIRST_DIGIT)
