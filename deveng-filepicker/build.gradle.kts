@@ -1,5 +1,4 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-import com.vanniktech.maven.publish.SonatypeHost
 
 plugins {
     alias(libs.plugins.multiplatform)
@@ -74,11 +73,18 @@ android {
     }
 }
 
+publishing {
+    repositories {
+        maven {
+            name = "nexus"
+            val targetRepository = if (version.toString().endsWith("-SNAPSHOT")) "maven-snapshots" else "maven-releases"
+            url = uri("https://nexus.pinqponq.io/repository/$targetRepository/")
+            credentials(PasswordCredentials::class)
+        }
+    }
+}
+
 mavenPublishing {
-    publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL)
-
-    signAllPublications()
-
     coordinates(
         group.toString(),
         "filepicker-kmp",
