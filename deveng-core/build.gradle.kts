@@ -1,7 +1,6 @@
 import org.jetbrains.compose.ExperimentalComposeLibrary
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpackConfig
-import com.vanniktech.maven.publish.SonatypeHost
 
 plugins {
     alias(libs.plugins.multiplatform)
@@ -182,11 +181,18 @@ dependencies {
     androidTestImplementation(kotlin("test-junit"))
 }
 
+publishing {
+    repositories {
+        maven {
+            name = "nexus"
+            val targetRepository = if (version.toString().endsWith("-SNAPSHOT")) "maven-snapshots" else "maven-releases"
+            url = uri("https://nexus.pinqponq.io/repository/$targetRepository/")
+            credentials(PasswordCredentials::class)
+        }
+    }
+}
+
 mavenPublishing {
-    publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL)
-
-    signAllPublications()
-
     coordinates(
         group.toString(),
         "core-kmp",
