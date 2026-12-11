@@ -936,7 +936,7 @@ PaginatedListView(
 loader.updatePageSource(newKey, newPageSource, reload = true)
 ```
 
-The list shows `emptyListText`, `errorText` and `pullToRetryText` by default. Pass `emptySlot` to draw your own empty view, and `firstPageErrorSlot` to draw your own view when the first page failed and nothing is loaded, for example a message with a retry button. A failed later page still shows the texts under the loaded items. Demo: "Paginated List States" in the sample app.
+The list shows `emptyListText`, `errorText` and `pullToRetryText` by default. Pass `emptySlot` to draw your own empty view, and `firstPageErrorSlot` to draw your own view when the first page failed and nothing is loaded, for example a message with a retry button. Pass `firstPageLoadingSlot` to draw your own view while the first page loads, for example a spinner with a label; it is centered in the whole height of the list. A failed later page still shows the texts under the loaded items, and a later page still loads with the plain spinner. Demo: "Paginated List States" in the sample app.
 
 ```kotlin
 PaginatedListView(
@@ -945,7 +945,8 @@ PaginatedListView(
     onSwipeAtListsEnd = { loader.loadNextPage() },
     itemSlot = { item -> ItemRow(item) },
     emptySlot = { EmptyView(message = "No items yet.") },
-    firstPageErrorSlot = { ErrorBox(message = "The items could not be loaded.", onRetryClick = { loader.reset() }) }
+    firstPageErrorSlot = { ErrorBox(message = "The items could not be loaded.", onRetryClick = { loader.reset() }) },
+    firstPageLoadingSlot = { LoadingView(label = "Loading items…") }
 )
 ```
 
