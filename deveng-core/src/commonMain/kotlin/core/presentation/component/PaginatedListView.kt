@@ -212,12 +212,16 @@ fun <T> PaginatedListView(
     firstPageLoadingSlot: (@Composable () -> Unit)? = null
 ) {
     // The LazyColumn renders more than [state.items]: reverse mode prepends a status
-    // item (loading spinner / empty / error) and every layout appends a trailing Spacer.
+    // item (loading spinner / empty / error) and every layout appends a trailing Spacer, except while the first page
+    // loading slot fills the list.
     // So the last LAZY index is NOT state.items.lastIndex. Targeting state.items.size + 1
     // (one past the newest message) lands on that trailing Spacer - clamped by the list
     // to the real last index - which reliably pins the viewport to the true bottom
     // regardless of how many status items are present.
     val bottomScrollTargetIndex = state.items.size + 1
+    val isFirstPageLoading = state.isInitialLoad && state.items.isEmpty()
+    // The slot fills the whole list height, so the trailing Spacer is left out and the list cannot scroll.
+    val isFirstPageLoadingSlotShown = isFirstPageLoading && firstPageLoadingSlot != null
 
     // True while the newest item is (about to be) at the bottom of the viewport.
     val isAtBottom by remember {
@@ -415,7 +419,7 @@ fun <T> PaginatedListView(
         ) {
             // Helper function to add status items (loading, error, empty)
             fun addStatusItems() {
-                if (state.isInitialLoad && state.items.isEmpty() && firstPageLoadingSlot != null) {
+                if (isFirstPageLoadingSlotShown && firstPageLoadingSlot != null) {
                     item {
                         Box(
                             modifier = Modifier.fillParentMaxSize(),
@@ -424,7 +428,7 @@ fun <T> PaginatedListView(
                             firstPageLoadingSlot()
                         }
                     }
-                } else if (state.isInitialLoad && state.items.isEmpty()) {
+                } else if (isFirstPageLoading) {
                     item {
                         Box(
                             modifier = Modifier.fillMaxWidth(),
@@ -522,8 +526,10 @@ fun <T> PaginatedListView(
                 addStatusItems()
             }
 
-            item {
-                Spacer(modifier = Modifier.height(listBottomPadding.dp))
+            if (!isFirstPageLoadingSlotShown) {
+                item {
+                    Spacer(modifier = Modifier.height(listBottomPadding.dp))
+                }
             }
         }
     }

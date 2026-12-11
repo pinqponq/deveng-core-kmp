@@ -6,10 +6,7 @@ import kotlin.test.assertTrue
 class PaginatedListViewBinaryCompatibilityTest {
     @Test
     fun paginatedListView_keepsTheSignatureWithoutStateSlots() {
-        val paginatedListViewClass = Class.forName("core.presentation.component.PaginatedListViewKt")
-        val parameterTypeLists = paginatedListViewClass.methods
-            .filter { method -> method.name == "PaginatedListView" }
-            .map { method -> method.parameterTypes.map { parameterType -> parameterType.name } }
+        val parameterTypeLists = paginatedListViewParameterTypeLists()
 
         val slotParameterCount = 2
         val isSignatureWithoutSlotsPresent = parameterTypeLists.any { parameterTypes ->
@@ -22,19 +19,21 @@ class PaginatedListViewBinaryCompatibilityTest {
     }
 
     @Test
-    fun paginatedListView_keepsTheSignatureWithoutTheFirstPageLoadingSlot() {
-        val paginatedListViewClass = Class.forName("core.presentation.component.PaginatedListViewKt")
-        val parameterTypeLists = paginatedListViewClass.methods
+    fun paginatedListView_keepsTheSignatureWithStateSlotsWithoutTheFirstPageLoadingSlot() {
+        val parameterTypeLists = paginatedListViewParameterTypeLists()
+        val newestParameterTypes = parameterTypeLists.maxBy { parameterTypes -> parameterTypes.size }
+        val firstPageLoadingSlotIndex = newestParameterTypes.lastIndexOf(COMPOSABLE_SLOT_TYPE)
+        val previousParameterTypes = newestParameterTypes.filterIndexed { index, _ -> index != firstPageLoadingSlotIndex }
+
+        assertTrue(previousParameterTypes in parameterTypeLists, "Methods found: $parameterTypeLists")
+    }
+
+    private fun paginatedListViewParameterTypeLists(): List<List<String>> =
+        Class.forName("core.presentation.component.PaginatedListViewKt").methods
             .filter { method -> method.name == "PaginatedListView" }
             .map { method -> method.parameterTypes.map { parameterType -> parameterType.name } }
 
-        val loadingSlotParameterCount = 1
-        val isSignatureWithoutLoadingSlotPresent = parameterTypeLists.any { parameterTypes ->
-            parameterTypeLists.any { otherParameterTypes ->
-                otherParameterTypes.size - parameterTypes.size == loadingSlotParameterCount
-            }
-        }
-
-        assertTrue(isSignatureWithoutLoadingSlotPresent, "Methods found: $parameterTypeLists")
+    private companion object {
+        const val COMPOSABLE_SLOT_TYPE = "kotlin.jvm.functions.Function2"
     }
 }

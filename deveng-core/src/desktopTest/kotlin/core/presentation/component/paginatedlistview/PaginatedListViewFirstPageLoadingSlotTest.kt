@@ -51,6 +51,17 @@ class PaginatedListViewFirstPageLoadingSlotTest {
     }
 
     @Test
+    fun setContent_whileTheFirstPageLoadsInANormalList_centersTheSlotInTheListHeight() = runDesktopComposeUiTest {
+        setContent { ListView(state = PaginatedListState(isInitialLoad = true), isReverseLayout = false, isSlotGiven = true) }
+
+        val slotBounds = onNodeWithText(LOADING_SLOT_TEXT).getBoundsInRoot()
+        val slotCenter = (slotBounds.top + slotBounds.bottom) / 2
+        val listCenter = LIST_HEIGHT / 2
+
+        assertTrue(abs((slotCenter - listCenter).value) <= CENTER_TOLERANCE, "slot centre was $slotCenter")
+    }
+
+    @Test
     fun setContent_whileALaterPageLoadsWithALoadingSlot_showsTheItemsAndThePlainSpinner() = runDesktopComposeUiTest {
         setContent {
             ListView(
