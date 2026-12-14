@@ -208,6 +208,17 @@ CustomButton(
 )
 ```
 
+`leadingIconSpacing` sets the space between `leadingIcon` and the text (15.dp by default) (sample: "CustomButton Examples", "Leading icon, 8.dp spacing"):
+
+```kotlin
+CustomButton(
+    text = "Get the bundle",
+    leadingIcon = Res.drawable.ic_coin,
+    leadingIconSpacing = 8.dp,
+    onClick = { }
+)
+```
+
 Pass `isLoading = true` while a request the button started is running. The button keeps its colors and texts, shows a progress indicator in place of the leading icon (in its content color, or its disabled content color when `enabled = false`), and ignores clicks. Launch the request with `notifyProgress = false` so `StateLayout` does not draw its own indicator over the screen (sample: BaseViewModel demo, "Load inside the button"):
 
 ```kotlin

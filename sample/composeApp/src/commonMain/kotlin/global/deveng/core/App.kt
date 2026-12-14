@@ -1481,6 +1481,14 @@ private fun ThemingDemo(
                             onClick = { }
                         )
 
+                        CustomButton(
+                            text = "Leading icon, 8.dp spacing",
+                            leadingIcon = Res.drawable.ic_cyclone,
+                            leadingIconModifier = Modifier.size(22.dp),
+                            leadingIconSpacing = 8.dp,
+                            onClick = { }
+                        )
+
                         SectionTitle("RoundedSurface Examples")
 
                         RoundedSurface(
