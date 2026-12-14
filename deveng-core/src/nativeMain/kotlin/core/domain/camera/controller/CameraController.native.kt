@@ -133,6 +133,9 @@ actual class CameraController(
     private val pendingCaptures = atomic(0)
     private val maxConcurrentCaptures = 3
 
+    actual val isAcceptingPhotoCapture: Boolean
+        get() = !isCapturing.value && pendingCaptures.value < maxConcurrentCaptures
+
     /**
      * Single vs double tap: UIKit's [requireGestureRecognizerToFail] keeps single-tap focus correct
      * but delays one-tap focus by the system double-tap timeout (~350ms). We use one 1-tap
@@ -593,6 +596,14 @@ actual class CameraController(
             return@suspendCancellableCoroutine
         }
 
+        val completion = PhotoCaptureCompletion(
+            continuation = continuation,
+            onCaptureFinished = {
+                isCapturing.value = false
+                pendingCaptures.decrementAndGet()
+            },
+        )
+
         val captureHandler = object {
             var completed = false
 
@@ -627,22 +638,16 @@ actual class CameraController(
                                     ImageCaptureResult.Error(e)
                                 }
 
-                                isCapturing.value = false
-                                pendingCaptures.decrementAndGet()
-                                continuation.resume(
+                                completion.complete(
                                     result ?: ImageCaptureResult.Error(Exception("Unsupported image format")),
                                 )
                             }
                         } catch (e: Exception) {
-                            isCapturing.value = false
-                            pendingCaptures.decrementAndGet()
-                            continuation.resume(ImageCaptureResult.Error(e))
+                            completion.complete(ImageCaptureResult.Error(e))
                         }
                     }
                 } else {
-                    isCapturing.value = false
-                    pendingCaptures.decrementAndGet()
-                    continuation.resume(ImageCaptureResult.Error(Exception(error ?: "Capture failed")))
+                    completion.complete(ImageCaptureResult.Error(Exception(error ?: "Capture failed")))
                 }
             }
         }
@@ -653,12 +658,6 @@ actual class CameraController(
 
         customCameraController.onError = { error ->
             captureHandler.process(null, error.toString())
-        }
-
-        continuation.invokeOnCancellation {
-            isCapturing.value = false
-            pendingCaptures.decrementAndGet()
-            captureHandler.process(null, "Capture cancelled")
         }
 
         customCameraController.captureImage(quality = 1.0)

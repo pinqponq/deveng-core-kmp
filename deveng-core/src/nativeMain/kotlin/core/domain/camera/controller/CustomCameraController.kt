@@ -60,6 +60,8 @@ class CustomCameraController(
     var cameraPreviewLayer: AVCaptureVideoPreviewLayer? = null
     private var isUsingFrontCamera = false
 
+    private var lastRequestedPhotoId: Long? = null
+
     var onPhotoCapture: ((NSData?) -> Unit)? = null
     var onError: ((CameraException) -> Unit)? = null
     var onSessionReady: (() -> Unit)? = null
@@ -898,6 +900,7 @@ class CustomCameraController(
             }
         }
 
+        lastRequestedPhotoId = settings.uniqueID
         photoOutput?.capturePhotoWithSettings(settings, delegate = this)
     }
 
@@ -1135,6 +1138,9 @@ class CustomCameraController(
         didFinishProcessingPhoto: AVCapturePhoto,
         error: NSError?,
     ) {
+        // A photo of a capture that already timed out or was cancelled must not answer the capture after it.
+        if (didFinishProcessingPhoto.resolvedSettings.uniqueID != lastRequestedPhotoId) return
+
         if (error != null) {
             onError?.invoke(CameraException.CaptureError(error.localizedDescription))
             return

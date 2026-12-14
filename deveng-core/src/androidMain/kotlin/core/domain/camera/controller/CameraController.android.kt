@@ -157,6 +157,9 @@ actual class CameraController(
     private val pendingCaptures = atomic(0)
     private val maxConcurrentCaptures = 3
 
+    actual val isAcceptingPhotoCapture: Boolean
+        get() = pendingCaptures.value < maxConcurrentCaptures
+
     private val imageProcessingExecutor = Executors.newFixedThreadPool(2)
 
     fun bindCamera(previewView: PreviewView, onCameraReady: () -> Unit = {}) {
@@ -993,11 +996,11 @@ actual class CameraController(
             return@suspendCancellableCoroutine
         }
 
-        performCaptureToFile(cont)
-
-        cont.invokeOnCancellation {
-            pendingCaptures.decrementAndGet()
-        }
+        val completion = PhotoCaptureCompletion(
+            continuation = cont,
+            onCaptureFinished = { pendingCaptures.decrementAndGet() },
+        )
+        performCaptureToFile(completion)
     }
 
     /**
@@ -1005,7 +1008,7 @@ actual class CameraController(
      * Writes to a cache file, then returns bytes + bitmap and deletes the cache file.
      * Use [core.util.image.PhotoSaveUtils.savePhoto] to save after optionally adding location via [core.util.image.PhotoSaveUtils.addLocationExif].
      */
-    private fun performCaptureToFile(continuation: CancellableContinuation<ImageCaptureResult>) {
+    private fun performCaptureToFile(completion: PhotoCaptureCompletion) {
         val cacheFile = java.io.File.createTempFile("capture_", ".${imageFormat.extension}", context.cacheDir)
         val isFront = cameraLens == CameraLens.FRONT
         val metadata = ImageCapture.Metadata().apply { isReversedHorizontal = isFront }
@@ -1030,8 +1033,7 @@ actual class CameraController(
                         } catch (e: Exception) {
                             cacheFile.delete()
                             Handler(Looper.getMainLooper()).post {
-                                pendingCaptures.decrementAndGet()
-                                continuation.resume(ImageCaptureResult.Error(e))
+                                completion.complete(ImageCaptureResult.Error(e))
                             }
                             return@execute
                         }
@@ -1046,23 +1048,20 @@ actual class CameraController(
                         }
                         cacheFile.delete()
                         Handler(Looper.getMainLooper()).post {
-                            pendingCaptures.decrementAndGet()
-                            continuation.resume(ImageCaptureResult.Success(byteArray, bitmap))
+                            completion.complete(ImageCaptureResult.Success(byteArray, bitmap))
                         }
                     }
                 }
 
                 override fun onError(exc: ImageCaptureException) {
                     Log.e("CameraK", "Image capture failed: ${exc.message}", exc)
-                    pendingCaptures.decrementAndGet()
                     cacheFile.delete()
-                    continuation.resume(ImageCaptureResult.Error(exc))
+                    completion.complete(ImageCaptureResult.Error(exc))
                 }
             },
         ) ?: run {
-            pendingCaptures.decrementAndGet()
             cacheFile.delete()
-            continuation.resume(ImageCaptureResult.Error(Exception("ImageCapture use case is not initialized.")))
+            completion.complete(ImageCaptureResult.Error(Exception("ImageCapture use case is not initialized.")))
         }
     }
 

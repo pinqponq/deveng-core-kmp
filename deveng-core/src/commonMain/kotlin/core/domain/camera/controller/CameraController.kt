@@ -24,6 +24,12 @@ expect class CameraController {
     val usesPhotoCaptureForVideoThumbnail: Boolean
 
     /**
+     * False while the camera would refuse a new photo because earlier ones are not finished: iOS takes one
+     * photo at a time, Android queues a few. Always true on desktop and web.
+     */
+    val isAcceptingPhotoCapture: Boolean
+
+    /**
      * Captures an image and returns it as a ByteArray.
      *
      * @return The result of the image capture operation with ByteArray.
