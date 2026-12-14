@@ -49,6 +49,8 @@ actual class CameraController(
 ) {
     actual val usesPhotoCaptureForVideoThumbnail: Boolean = false
 
+    actual val isAcceptingPhotoCapture: Boolean = true
+
     private var cameraGrabber: CameraGrabber? = null
     private val frameChannel = Channel<BufferedImage>(Channel.CONFLATED)
 

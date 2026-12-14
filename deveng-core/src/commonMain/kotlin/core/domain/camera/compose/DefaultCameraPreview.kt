@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.State
@@ -77,6 +78,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import core.domain.camera.controller.CameraController
+import core.domain.camera.controller.takePictureToFile
+import core.domain.camera.controller.takeQueuedPicture
 import core.domain.camera.state.CameraKEvent
 import core.domain.camera.state.CameraKStateHolder
 import core.domain.camera.state.CameraUIState
@@ -319,7 +322,8 @@ private fun formatRecordingProgress(elapsedMs: Long, maxDurationMs: Long): Strin
  * @param showTapToFocusExclusionDebugOverlay When true, draws a very faint red overlay on regions where tap-to-focus is suppressed (for tuning/debug).
  * @param hostPlatform Host OS for tap-to-focus exposure slider placement: [Platform.IOS] or [Platform.NATIVE] places the slider to the right of the reticle; [Platform.ANDROID] keeps it below the ring (also used for [Platform.WEB] and [Platform.DESKTOP]). The app must pass the correct value; core does not detect the platform.
  * @param thumbnailSaveInProgress When true, shows a progress indicator on the last-capture thumbnail and blocks thumbnail taps (e.g. while persisting to disk). Thumbnail is also blocked for the in-flight interval from shutter until [onImageCaptured] returns.
- * @param onPhotoCaptureEngaged Invoked after the still-capture request is queued (before [onImageCaptured]) — use to flip app-level “saving” UI and avoid thumbnail races.
+ * @param onPhotoCaptureEngaged Invoked right after a shutter press queues a still capture, before the camera answers — use to flip app-level “saving” UI and avoid thumbnail races. No other callback follows when the preview leaves the screen before the camera answers.
+ * @param photoCaptureTimeout How long a still capture may stay without an answer from the camera. After that [onImageCaptured] receives an [ImageCaptureResult.Error] with a [core.domain.camera.result.PhotoCaptureTimeoutException]. Null (default) waits without a limit.
  * @param onPhotoCaptureFailed Invoked with the thrown error when still capture throws before [onImageCaptured] runs; pair with [onPhotoCaptureEngaged] to clear app state. A capture cancelled because the preview left the screen is not reported.
  * @param showLastCaptureThumbnail When false, the last-capture thumbnail (and the gallery-icon fallback shown when no thumbnail exists yet) is not rendered — for capture flows where reviewing/re-opening a previous frame doesn't apply (e.g. single-shot / view-once capture).
  * @param singleCaptureModeEnabled When true, only one capture — a photo OR a video recording — is allowed per composition: the shutter is disabled after a photo is taken or a recording starts (an in-progress recording can still be stopped), and Photo/Video mode switching is disabled once that slot is claimed. To reset, recompose with a fresh key/controller (e.g. leaving and re-entering the camera screen).
@@ -341,6 +345,7 @@ fun DefaultCameraPreview(
     thumbnailSaveInProgress: Boolean = false,
     onPhotoCaptureEngaged: () -> Unit = {},
     onPhotoCaptureFailed: (Throwable) -> Unit = {},
+    photoCaptureTimeout: Duration? = null,
     thumbnailTopEndContent: @Composable () -> Unit = {},
     showLastCaptureThumbnail: Boolean = true,
     singleCaptureModeEnabled: Boolean = false,
@@ -596,6 +601,7 @@ fun DefaultCameraPreview(
         // the disabled-shutter recomposition ever lands. Setting the flag synchronously here
         // (not after the capture resolves) closes that race down to a single Compose frame.
         if (!isShutterUsable(isShutterEnabled, singleCaptureModeEnabled, hasClaimedSingleCapture)) return@capturePhoto
+        if (!controller.isAcceptingPhotoCapture) return@capturePhoto
         if (singleCaptureModeEnabled) hasClaimedSingleCapture = true
         awaitingThumbnailUnlockAfterCapture = true
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -609,8 +615,10 @@ fun DefaultCameraPreview(
                 }
                 // Queue CameraX capture before engagement callbacks / recomposition so the frame
                 // matches the tap instant (Android ZSL + no main-queue deferral).
-                val result = controller.takePictureToFile()
-                onPhotoCaptureEngaged()
+                val result = takeQueuedPicture(
+                    onCaptureQueued = onPhotoCaptureEngaged,
+                    takePicture = { controller.takePictureToFile(timeout = photoCaptureTimeout) },
+                )
                 if (result is ImageCaptureResult.Success) {
                     lastCapturedBitmap = result.bitmap
                     lastCapturedWithFrontLens = currentCameraLens == CameraLens.FRONT

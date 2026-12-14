@@ -72,6 +72,8 @@ actual class CameraController internal constructor(
 ) {
     actual val usesPhotoCaptureForVideoThumbnail: Boolean = false
 
+    actual val isAcceptingPhotoCapture: Boolean = true
+
     private var currentLens: CameraLens = initialLens
     private var mediaStream: JsAny? = null
 
