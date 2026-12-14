@@ -93,6 +93,58 @@ fun <T> PaginatedListView(
 }
 
 /**
+ * Keeps the signature that existed before [firstPageLoadingSlot] was added, so libraries compiled against an older
+ * version still find this method at runtime. New code calls the overload with [firstPageLoadingSlot].
+ */
+@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
+@Composable
+fun <T> PaginatedListView(
+    state: PaginatedListState<T>,
+    listState: LazyListState = rememberLazyListState(),
+    onScrollReachNextPageThreshold: () -> Unit,
+    onSwipeAtListsEnd: () -> Unit,
+    itemSlot: @Composable (T) -> Unit,
+    spaceBetweenItems: Int = 12,
+    horizontalPadding: Int = 13,
+    listBottomPadding: Int = 5,
+    modifier: Modifier = Modifier,
+    prefetchThreshold: Int = 10,
+    isReverseLayout: Boolean = false,
+    itemKey: ((T) -> Any)? = null,
+    textStyle: TextStyle = CoreMediumTextStyle().copy(
+        fontSize = 16.sp,
+        color = CoreCustomBlackColor
+    ),
+    emptyListText: String? = null,
+    errorText: String? = null,
+    pullToRetryText: String? = null,
+    emptySlot: (@Composable () -> Unit)? = null,
+    firstPageErrorSlot: (@Composable () -> Unit)? = null
+) {
+    PaginatedListView(
+        state = state,
+        listState = listState,
+        onScrollReachNextPageThreshold = onScrollReachNextPageThreshold,
+        onSwipeAtListsEnd = onSwipeAtListsEnd,
+        itemSlot = itemSlot,
+        spaceBetweenItems = spaceBetweenItems,
+        horizontalPadding = horizontalPadding,
+        listBottomPadding = listBottomPadding,
+        modifier = modifier,
+        prefetchThreshold = prefetchThreshold,
+        isReverseLayout = isReverseLayout,
+        itemKey = itemKey,
+        textStyle = textStyle,
+        emptyListText = emptyListText,
+        errorText = errorText,
+        pullToRetryText = pullToRetryText,
+        emptySlot = emptySlot,
+        firstPageErrorSlot = firstPageErrorSlot,
+        firstPageLoadingSlot = null
+    )
+}
+
+/**
  * A cross-platform, pagination-aware list component for Compose Multiplatform.
  *
  * It supports:
@@ -130,6 +182,9 @@ fun <T> PaginatedListView(
  * @param firstPageErrorSlot Content shown when the first page failed and no item is loaded, in place of [errorText] and
  * [pullToRetryText], for example a message with a retry button. If null, the texts are used. A failed later page always
  * shows the texts under the loaded items.
+ * @param firstPageLoadingSlot Content shown while the first page loads and no item is loaded, in place of the plain
+ * spinner, for example a spinner with a label. It is centered in the whole height of the list. If null, the plain
+ * spinner is shown at the loading edge.
  */
 @Composable
 fun <T> PaginatedListView(
@@ -153,15 +208,20 @@ fun <T> PaginatedListView(
     errorText: String? = null,
     pullToRetryText: String? = null,
     emptySlot: (@Composable () -> Unit)? = null,
-    firstPageErrorSlot: (@Composable () -> Unit)? = null
+    firstPageErrorSlot: (@Composable () -> Unit)? = null,
+    firstPageLoadingSlot: (@Composable () -> Unit)? = null
 ) {
     // The LazyColumn renders more than [state.items]: reverse mode prepends a status
-    // item (loading spinner / empty / error) and every layout appends a trailing Spacer.
+    // item (loading spinner / empty / error) and every layout appends a trailing Spacer, except while the first page
+    // loading slot fills the list.
     // So the last LAZY index is NOT state.items.lastIndex. Targeting state.items.size + 1
     // (one past the newest message) lands on that trailing Spacer - clamped by the list
     // to the real last index - which reliably pins the viewport to the true bottom
     // regardless of how many status items are present.
     val bottomScrollTargetIndex = state.items.size + 1
+    val isFirstPageLoading = state.isInitialLoad && state.items.isEmpty()
+    // The slot fills the whole list height, so the trailing Spacer is left out and the list cannot scroll.
+    val isFirstPageLoadingSlotShown = isFirstPageLoading && firstPageLoadingSlot != null
 
     // True while the newest item is (about to be) at the bottom of the viewport.
     val isAtBottom by remember {
@@ -359,7 +419,16 @@ fun <T> PaginatedListView(
         ) {
             // Helper function to add status items (loading, error, empty)
             fun addStatusItems() {
-                if (state.isInitialLoad && state.items.isEmpty()) {
+                if (isFirstPageLoadingSlotShown && firstPageLoadingSlot != null) {
+                    item {
+                        Box(
+                            modifier = Modifier.fillParentMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            firstPageLoadingSlot()
+                        }
+                    }
+                } else if (isFirstPageLoading) {
                     item {
                         Box(
                             modifier = Modifier.fillMaxWidth(),
@@ -457,8 +526,10 @@ fun <T> PaginatedListView(
                 addStatusItems()
             }
 
-            item {
-                Spacer(modifier = Modifier.height(listBottomPadding.dp))
+            if (!isFirstPageLoadingSlotShown) {
+                item {
+                    Spacer(modifier = Modifier.height(listBottomPadding.dp))
+                }
             }
         }
     }
