@@ -1,6 +1,7 @@
 package core.presentation.component
 
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -21,6 +23,8 @@ import core.presentation.theme.AppTheme
 import core.presentation.theme.ButtonTheme
 import core.presentation.theme.ComponentTheme
 import core.presentation.theme.DefaultComponentTheme
+import global.deveng.deveng_core.generated.resources.Res
+import global.deveng.deveng_core.generated.resources.shared_ic_accept
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -194,6 +198,47 @@ class CustomButtonTest {
         return textCenter - buttonCenter
     }
 
+    @Test
+    fun setContent_withLeadingIconSpacing_placesTheTextThatFarFromTheIcon() = runDesktopComposeUiTest {
+        setContent {
+            AppTheme(darkTheme = false) {
+                CustomButton(
+                    modifier = wideButtonModifier,
+                    text = BUTTON_TEXT,
+                    leadingIcon = Res.drawable.shared_ic_accept,
+                    leadingIconModifier = Modifier.size(LEADING_ICON_SIZE),
+                    leadingIconContentDescription = LEADING_ICON_DESCRIPTION,
+                    leadingIconSpacing = LEADING_ICON_SPACING,
+                    onClick = {}
+                )
+            }
+        }
+
+        val iconRight = onNodeWithContentDescription(LEADING_ICON_DESCRIPTION, useUnmergedTree = true).getUnclippedBoundsInRoot().right
+        val textLeft = onNodeWithText(BUTTON_TEXT, useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        assertEquals(LEADING_ICON_SPACING.value, (textLeft - iconRight).value, SPACING_TOLERANCE_DP)
+    }
+
+    @Test
+    fun setContent_withoutLeadingIconSpacing_keepsTheDefaultSpacing() = runDesktopComposeUiTest {
+        setContent {
+            AppTheme(darkTheme = false) {
+                CustomButton(
+                    modifier = wideButtonModifier,
+                    text = BUTTON_TEXT,
+                    leadingIcon = Res.drawable.shared_ic_accept,
+                    leadingIconModifier = Modifier.size(LEADING_ICON_SIZE),
+                    leadingIconContentDescription = LEADING_ICON_DESCRIPTION,
+                    onClick = {}
+                )
+            }
+        }
+
+        val iconRight = onNodeWithContentDescription(LEADING_ICON_DESCRIPTION, useUnmergedTree = true).getUnclippedBoundsInRoot().right
+        val textLeft = onNodeWithText(BUTTON_TEXT, useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        assertEquals(DEFAULT_LEADING_ICON_SPACING.value, (textLeft - iconRight).value, SPACING_TOLERANCE_DP)
+    }
+
     private fun createComponentTheme(buttonTheme: ButtonTheme): ComponentTheme = DefaultComponentTheme.copy(button = buttonTheme)
 
     private fun ComposeUiTest.findProgressColors(): List<Color> {
@@ -216,5 +261,10 @@ class CustomButtonTest {
         const val CENTER_TOLERANCE_DP = 1f
         val INDICATOR_SIZE = 28.dp
         val wideButtonModifier = Modifier.width(320.dp).height(50.dp)
+        const val LEADING_ICON_DESCRIPTION = "Leading icon"
+        val LEADING_ICON_SIZE = 22.dp
+        val LEADING_ICON_SPACING = 8.dp
+        val DEFAULT_LEADING_ICON_SPACING = 15.dp
+        const val SPACING_TOLERANCE_DP = 1f
     }
 }
