@@ -216,7 +216,7 @@ class CustomButtonTest {
 
         val iconRight = onNodeWithContentDescription(LEADING_ICON_DESCRIPTION, useUnmergedTree = true).getUnclippedBoundsInRoot().right
         val textLeft = onNodeWithText(BUTTON_TEXT, useUnmergedTree = true).getUnclippedBoundsInRoot().left
-        assertEquals(LEADING_ICON_SPACING.value, (textLeft - iconRight).value, CENTER_TOLERANCE_DP)
+        assertEquals(LEADING_ICON_SPACING.value, (textLeft - iconRight).value, SPACING_TOLERANCE_DP)
     }
 
     @Test
@@ -236,7 +236,7 @@ class CustomButtonTest {
 
         val iconRight = onNodeWithContentDescription(LEADING_ICON_DESCRIPTION, useUnmergedTree = true).getUnclippedBoundsInRoot().right
         val textLeft = onNodeWithText(BUTTON_TEXT, useUnmergedTree = true).getUnclippedBoundsInRoot().left
-        assertEquals(DEFAULT_LEADING_ICON_SPACING.value, (textLeft - iconRight).value, CENTER_TOLERANCE_DP)
+        assertEquals(DEFAULT_LEADING_ICON_SPACING.value, (textLeft - iconRight).value, SPACING_TOLERANCE_DP)
     }
 
     private fun createComponentTheme(buttonTheme: ButtonTheme): ComponentTheme = DefaultComponentTheme.copy(button = buttonTheme)
@@ -265,5 +265,6 @@ class CustomButtonTest {
         val LEADING_ICON_SIZE = 22.dp
         val LEADING_ICON_SPACING = 8.dp
         val DEFAULT_LEADING_ICON_SPACING = 15.dp
+        const val SPACING_TOLERANCE_DP = 1f
     }
 }
