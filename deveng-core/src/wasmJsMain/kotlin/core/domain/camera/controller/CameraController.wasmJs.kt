@@ -99,11 +99,7 @@ actual class CameraController internal constructor(
         video.setAttribute("playsinline", "")
         video.setAttribute("webkit-playsinline", "")
         video.setAttribute("autoplay", "")
-        video.setAttribute(
-            "style",
-            "position:fixed;top:0;left:0;width:100vw;height:100vh;" +
-                "object-fit:cover;z-index:-1;pointer-events:none;background:#000;",
-        )
+        video.setAttribute("style", wasmPreviewVideoStyle(initialLens))
         video.muted = true
     }
 
@@ -236,6 +232,7 @@ actual class CameraController internal constructor(
         stopTracks()
         val stream = getUserMediaSwitchingLens(currentLens)
         mediaStream = stream
+        video.setAttribute("style", wasmPreviewVideoStyle(currentLens))
         wasmSetVideoSrcObject(video, stream)
         runCatching { awaitVoidPromise(wasmVideoPlayPromise(video)) }
     }

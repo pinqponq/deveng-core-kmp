@@ -1,5 +1,6 @@
 package core.domain.camera.controller
 
+import core.domain.camera.enums.CameraLens
 import kotlin.js.JsAny
 import kotlin.js.unsafeCast
 import kotlinx.browser.window
@@ -12,6 +13,24 @@ internal fun wasmConstraintsUserFacing(): JsAny = js("""({ video: { facingMode: 
 
 /** Constraints object for back camera. */
 internal fun wasmConstraintsEnvironmentFacing(): JsAny = js("""({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })""")
+
+private const val PREVIEW_VIDEO_BASE_STYLE =
+    "position:fixed;top:0;left:0;width:100vw;height:100vh;" +
+        "object-fit:cover;z-index:-1;pointer-events:none;background:#000;"
+
+private const val PREVIEW_VIDEO_MIRROR_STYLE = "transform:scaleX(-1);"
+
+/**
+ * The front camera preview is flipped horizontally so it looks like a mirror, the same way the
+ * Android and iOS front camera previews look. Only the preview is flipped: captured photos read
+ * the unflipped video frame.
+ */
+internal fun wasmPreviewVideoStyle(lens: CameraLens): String =
+    if (lens == CameraLens.FRONT) {
+        PREVIEW_VIDEO_BASE_STYLE + PREVIEW_VIDEO_MIRROR_STYLE
+    } else {
+        PREVIEW_VIDEO_BASE_STYLE
+    }
 
 internal external interface WasmJsPromiseLike : JsAny {
     fun then(
