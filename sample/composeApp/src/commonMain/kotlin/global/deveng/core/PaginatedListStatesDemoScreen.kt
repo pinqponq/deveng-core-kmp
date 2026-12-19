@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +31,7 @@ internal fun PaginatedListStatesDemoScreen(onBack: () -> Unit) {
     var listState by remember { mutableStateOf(PaginatedListState(items = DEMO_ITEMS, hasLoadedBefore = true)) }
     val emptyState = PaginatedListState<String>(hasLoadedBefore = true)
     val errorState = PaginatedListState<String>(isError = true)
+    val firstPageLoadingState = PaginatedListState<String>(isInitialLoad = true)
 
     Column(
         modifier = Modifier
@@ -46,6 +48,9 @@ internal fun PaginatedListStatesDemoScreen(onBack: () -> Unit) {
             })
             CustomButton(modifier = Modifier.weight(1f).height(44.dp), text = "Empty", onClick = { listState = emptyState })
             CustomButton(modifier = Modifier.weight(1f).height(44.dp), text = "Error", onClick = { listState = errorState })
+            CustomButton(modifier = Modifier.weight(1f).height(44.dp), text = "Loading", onClick = {
+                listState = firstPageLoadingState
+            })
         }
 
         PaginatedListView(
@@ -62,6 +67,12 @@ internal fun PaginatedListStatesDemoScreen(onBack: () -> Unit) {
             firstPageErrorSlot = {
                 DemoStateMessage(message = "The items could not be loaded.", actionText = "Retry") {
                     listState = PaginatedListState(items = DEMO_ITEMS, hasLoadedBefore = true)
+                }
+            },
+            firstPageLoadingSlot = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator()
+                    Text(text = "Loading items…")
                 }
             }
         )
