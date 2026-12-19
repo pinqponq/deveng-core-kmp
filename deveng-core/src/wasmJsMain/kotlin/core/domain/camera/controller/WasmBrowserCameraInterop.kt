@@ -21,9 +21,9 @@ private const val PREVIEW_VIDEO_BASE_STYLE =
 private const val PREVIEW_VIDEO_MIRROR_STYLE = "transform:scaleX(-1);"
 
 /**
- * Inline style of the preview `<video>`. The front camera preview is flipped horizontally so
- * it looks like a mirror, the same way the Android and iOS front camera previews look. Only the
- * preview is flipped: captured photos read the unflipped video frame.
+ * The front camera preview is flipped horizontally so it looks like a mirror, the same way the
+ * Android and iOS front camera previews look. Only the preview is flipped: captured photos read
+ * the unflipped video frame.
  */
 internal fun wasmPreviewVideoStyle(lens: CameraLens): String =
     if (lens == CameraLens.FRONT) {
