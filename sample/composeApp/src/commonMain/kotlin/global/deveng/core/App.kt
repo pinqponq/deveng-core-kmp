@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -43,8 +44,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -173,6 +176,9 @@ import kotlinx.datetime.format
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
+
+private val DemoCardMaxWidth = 360.dp
+private const val DisabledChipAlpha = 0.38f
 
 private val launcherButtonModifier = Modifier
     .width(200.dp)
@@ -665,6 +671,7 @@ private fun CameraContent(onBack: () -> Unit) {
                     }
                     StillCaptureModePicker(
                         options = stillCaptureModePickerState.options,
+                        isAvailable = stillCaptureModePickerState.isAvailable,
                         currentModeText = stillCaptureModePickerState.currentModeText,
                         onOverrideSelect = { mode -> stillCaptureModePickerState.selectedOverride = mode },
                         modifier = Modifier
@@ -729,6 +736,9 @@ private class StillCaptureModePickerState {
             StillCaptureModeOption(mode = mode, label = label, isSelected = mode == selectedOverride)
         }
 
+    val isAvailable: Boolean
+        get() = currentMode != null
+
     val currentModeText: String
         get() = "Still capture mode: ${currentMode?.name ?: "not available on this platform"}"
 }
@@ -736,6 +746,7 @@ private class StillCaptureModePickerState {
 @Composable
 private fun StillCaptureModePicker(
     options: List<StillCaptureModeOption>,
+    isAvailable: Boolean,
     currentModeText: String,
     onOverrideSelect: (StillCaptureMode?) -> Unit,
     modifier: Modifier = Modifier,
@@ -754,11 +765,12 @@ private fun StillCaptureModePicker(
                     color = if (option.isSelected) Color.Black else Color.White,
                     style = CoreRegularTextStyle().copy(fontSize = 12.sp),
                     modifier = Modifier
+                        .alpha(if (isAvailable) 1f else DisabledChipAlpha)
                         .background(
                             if (option.isSelected) Color.White else Color.White.copy(alpha = 0.15f),
                             RoundedCornerShape(8.dp),
                         )
-                        .clickable { onOverrideSelect(option.mode) }
+                        .clickable(enabled = isAvailable) { onOverrideSelect(option.mode) }
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
@@ -1092,6 +1104,7 @@ private fun ThemingDemo(
 
                         Box(
                             modifier = Modifier
+                                .widthIn(max = DemoCardMaxWidth)
                                 .fillMaxWidth()
                                 .aspectRatio(9f / 16f)
                         ) {
@@ -1117,6 +1130,7 @@ private fun ThemingDemo(
                                             Image(
                                                 painter = painterResource(image),
                                                 contentDescription = null,
+                                                colorFilter = ColorFilter.tint(Color.White),
                                                 modifier = Modifier.size(180.dp),
                                             )
                                         }
@@ -1130,7 +1144,9 @@ private fun ThemingDemo(
 
                         val reviewStackState = rememberReviewStackState()
                         ReviewStack(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .widthIn(max = DemoCardMaxWidth)
+                                .fillMaxWidth(),
                             items = swipeCardsDemoImages,
                             key = { it.toString() },
                             state = reviewStackState,
@@ -1149,6 +1165,7 @@ private fun ThemingDemo(
                                     Image(
                                         painter = painterResource(image),
                                         contentDescription = null,
+                                        colorFilter = ColorFilter.tint(Color.White),
                                         modifier = Modifier.size(180.dp),
                                     )
                                 }
