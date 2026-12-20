@@ -167,6 +167,9 @@ import deveng_core_kmp.sample.composeapp.generated.resources.ic_arrow_left
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_arrow_right
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_cyclone
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_dark_mode
+import deveng_core_kmp.sample.composeapp.generated.resources.ic_light_mode
+import deveng_core_kmp.sample.composeapp.generated.resources.ic_photo_library
+import deveng_core_kmp.sample.composeapp.generated.resources.ic_reply
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_rotate_right
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_undo
 import deveng_core_kmp.sample.composeapp.generated.resources.theme
@@ -178,7 +181,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 private val DEMO_CARD_MAX_WIDTH = 360.dp
-private const val DISABLED_CHIP_ALPHA = 0.38f
+private const val DISABLED_CHIP_ALPHA = 0.6f
 
 private val launcherButtonModifier = Modifier
     .width(200.dp)
@@ -892,7 +895,15 @@ private fun ThemingDemo(
     }
 
     val swipeCardsDemoImages = remember {
-        List(12) { Res.drawable.ic_cyclone }
+        val icons = listOf(
+            Res.drawable.ic_cyclone,
+            Res.drawable.ic_photo_library,
+            Res.drawable.ic_reply,
+            Res.drawable.ic_light_mode,
+            Res.drawable.ic_dark_mode,
+            Res.drawable.ic_rotate_right,
+        )
+        List(12) { index -> icons[index % icons.size] }
     }
     val swipeCardsDemoState = rememberSwipeCardsState()
 
@@ -1121,10 +1132,12 @@ private fun ThemingDemo(
                                 onRevert = { key -> println("SwipeCards: reverted key=$key") },
                                 content = {
                                     itemsIndexed(swipeCardsDemoImages, key = { idx, _ -> idx }) { _, image ->
+                                        val reviewStackTheme = LocalComponentTheme.current.reviewStack
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .background(Color(0xFF101418)),
+                                                .clip(RoundedCornerShape(reviewStackTheme.cardCornerRadius))
+                                                .background(reviewStackTheme.cardColor),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Image(
