@@ -181,6 +181,17 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 private val DEMO_CARD_MAX_WIDTH = 360.dp
+private val SWIPE_CARDS_DEMO_ICONS = listOf(
+    Res.drawable.ic_cyclone,
+    Res.drawable.ic_photo_library,
+    Res.drawable.ic_reply,
+    Res.drawable.ic_light_mode,
+    Res.drawable.ic_dark_mode,
+    Res.drawable.ic_rotate_right,
+)
+private val SWIPE_CARDS_DEMO_IMAGES = List(12) { index ->
+    SWIPE_CARDS_DEMO_ICONS[index % SWIPE_CARDS_DEMO_ICONS.size]
+}
 private const val DISABLED_CHIP_ALPHA = 0.38f
 
 private val launcherButtonModifier = Modifier
@@ -763,18 +774,23 @@ private fun StillCaptureModePicker(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             options.forEach { option ->
-                Text(
+                ChipItem(
+                    modifier = Modifier.alpha(if (isAvailable) 1f else DISABLED_CHIP_ALPHA),
                     text = option.label,
-                    color = if (option.isSelected) Color.Black else Color.White,
-                    style = CoreRegularTextStyle().copy(fontSize = 12.sp),
-                    modifier = Modifier
-                        .alpha(if (isAvailable) 1f else DISABLED_CHIP_ALPHA)
-                        .background(
-                            if (option.isSelected) Color.White else Color.White.copy(alpha = 0.15f),
-                            RoundedCornerShape(8.dp),
-                        )
-                        .clickable(enabled = isAvailable) { onOverrideSelect(option.mode) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    isSelected = option.isSelected,
+                    onClick = if (isAvailable) {
+                        { onOverrideSelect(option.mode) }
+                    } else {
+                        null
+                    },
+                    selectedBackgroundColor = Color.White,
+                    unselectedBackgroundColor = Color.White.copy(alpha = 0.15f),
+                    shape = RoundedCornerShape(8.dp),
+                    horizontalPadding = 8.dp,
+                    verticalPadding = 4.dp,
+                    textStyle = CoreRegularTextStyle().copy(fontSize = 12.sp),
+                    selectedTextColor = Color.Black,
+                    unselectedTextColor = Color.White,
                 )
             }
         }
@@ -894,17 +910,7 @@ private fun ThemingDemo(
         """.trimIndent()
     }
 
-    val swipeCardsDemoImages = remember {
-        val icons = listOf(
-            Res.drawable.ic_cyclone,
-            Res.drawable.ic_photo_library,
-            Res.drawable.ic_reply,
-            Res.drawable.ic_light_mode,
-            Res.drawable.ic_dark_mode,
-            Res.drawable.ic_rotate_right,
-        )
-        List(12) { index -> icons[index % icons.size] }
-    }
+    val swipeCardsDemoImages = SWIPE_CARDS_DEMO_IMAGES
     val swipeCardsDemoState = rememberSwipeCardsState()
 
     val navigationMenuItems = listOf(
@@ -1119,8 +1125,11 @@ private fun ThemingDemo(
                                 .fillMaxWidth()
                                 .aspectRatio(9f / 16f)
                         ) {
+                            val reviewStackTheme = LocalComponentTheme.current.reviewStack
                             SwipeCards(
                                 modifier = Modifier.fillMaxSize(),
+                                cardShape = RoundedCornerShape(reviewStackTheme.cardCornerRadius),
+                                cardColor = reviewStackTheme.cardColor,
                                 state = swipeCardsDemoState,
                                 visibleItemCount = 4,
                                 showSwipeButtons = true,
@@ -1132,12 +1141,8 @@ private fun ThemingDemo(
                                 onRevert = { key -> println("SwipeCards: reverted key=$key") },
                                 content = {
                                     itemsIndexed(swipeCardsDemoImages, key = { idx, _ -> idx }) { _, image ->
-                                        val reviewStackTheme = LocalComponentTheme.current.reviewStack
                                         Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .clip(RoundedCornerShape(reviewStackTheme.cardCornerRadius))
-                                                .background(reviewStackTheme.cardColor),
+                                            modifier = Modifier.fillMaxSize(),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Image(
