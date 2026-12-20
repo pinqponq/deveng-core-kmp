@@ -177,8 +177,8 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
-private val DemoCardMaxWidth = 360.dp
-private const val DisabledChipAlpha = 0.38f
+private val DEMO_CARD_MAX_WIDTH = 360.dp
+private const val DISABLED_CHIP_ALPHA = 0.38f
 
 private val launcherButtonModifier = Modifier
     .width(200.dp)
@@ -765,7 +765,7 @@ private fun StillCaptureModePicker(
                     color = if (option.isSelected) Color.Black else Color.White,
                     style = CoreRegularTextStyle().copy(fontSize = 12.sp),
                     modifier = Modifier
-                        .alpha(if (isAvailable) 1f else DisabledChipAlpha)
+                        .alpha(if (isAvailable) 1f else DISABLED_CHIP_ALPHA)
                         .background(
                             if (option.isSelected) Color.White else Color.White.copy(alpha = 0.15f),
                             RoundedCornerShape(8.dp),
@@ -1104,7 +1104,7 @@ private fun ThemingDemo(
 
                         Box(
                             modifier = Modifier
-                                .widthIn(max = DemoCardMaxWidth)
+                                .widthIn(max = DEMO_CARD_MAX_WIDTH)
                                 .fillMaxWidth()
                                 .aspectRatio(9f / 16f)
                         ) {
@@ -1145,7 +1145,7 @@ private fun ThemingDemo(
                         val reviewStackState = rememberReviewStackState()
                         ReviewStack(
                             modifier = Modifier
-                                .widthIn(max = DemoCardMaxWidth)
+                                .widthIn(max = DEMO_CARD_MAX_WIDTH)
                                 .fillMaxWidth(),
                             items = swipeCardsDemoImages,
                             key = { it.toString() },
