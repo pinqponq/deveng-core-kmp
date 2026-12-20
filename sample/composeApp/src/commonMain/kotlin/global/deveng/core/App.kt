@@ -181,7 +181,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 private val DEMO_CARD_MAX_WIDTH = 360.dp
-private const val DISABLED_CHIP_ALPHA = 0.6f
+private const val DISABLED_CHIP_ALPHA = 0.38f
 
 private val launcherButtonModifier = Modifier
     .width(200.dp)
