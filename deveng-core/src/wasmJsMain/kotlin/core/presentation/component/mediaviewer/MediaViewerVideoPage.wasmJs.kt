@@ -2,18 +2,20 @@
 
 package core.presentation.component.mediaviewer
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -22,6 +24,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import core.domain.camera.ensureWasmCameraBootstrap
+import core.presentation.component.mediaviewer.internal.VideoControls
+import core.presentation.component.mediaviewer.internal.VideoPlaybackState
 import core.presentation.component.mediaviewer.internal.VideoSeekPosition
 import core.util.CustomLogger
 import kotlin.js.ExperimentalWasmJsInterop
@@ -30,7 +34,6 @@ import kotlinx.coroutines.delay
 import org.w3c.dom.HTMLVideoElement
 
 private const val PLAYBACK_POLL_INTERVAL_MILLIS = 200L
-private const val VIDEO_IN_FRONT_OF_CANVAS_Z_INDEX = "1"
 private const val VIDEO_BEHIND_CANVAS_Z_INDEX = "-1"
 
 /**
@@ -55,13 +58,14 @@ val LocalWebVideoElementObserver = staticCompositionLocalOf<WebVideoElementObser
  * latest bounds are cached and re-applied whenever the element appears.
  *
  * The element is mounted on `document.documentElement`, not `document.body`: `ComposeViewport`
- * makes `<body>` a shadow host without a `<slot>`, so a child of the body is never drawn. With
- * native controls hidden, the element sits behind the canvas and this composable clears its own
- * bounds with `BlendMode.Clear`, the same way the camera preview does. Compose content drawn over
- * the page (a feed's buttons or seek bar) then stays visible on top of the video. With native
- * controls visible, the element sits in front of the canvas, so the controls can be clicked.
- * An ancestor that draws into its own layer (`Modifier.alpha` below 1, `graphicsLayer`) keeps the
- * clear inside that layer and hides the video.
+ * makes `<body>` a shadow host without a `<slot>`, so a child of the body is never drawn. The
+ * element sits behind the canvas and this composable clears its own bounds with `BlendMode.Clear`,
+ * the same way the camera preview does. Compose content drawn over the page (a viewer's header, a
+ * menu, a dialog) then stays visible on top of the video. The browser's own controls would sit
+ * behind the canvas too, where they cannot be clicked, so [VideoControls] replaces them.
+ * An ancestor that is drawn offscreen first (`Modifier.alpha` below 1, an offscreen compositing
+ * strategy) keeps the clear inside its own layer and hides the video. An ancestor that only moves or
+ * scales the page is fine.
  */
 @Composable
 actual fun MediaViewerVideoPage(
@@ -82,11 +86,12 @@ actual fun MediaViewerVideoPage(
     val currentOnPlaybackProgress by rememberUpdatedState(onPlaybackProgress)
     val currentOnPlaybackEnded by rememberUpdatedState(onPlaybackEnded)
 
-    DisposableEffect(mediaId, videoUrl, arePlayerControlsVisible) {
+    var playbackState by remember(mediaId, videoUrl) { mutableStateOf(VideoPlaybackState()) }
+
+    DisposableEffect(mediaId, videoUrl) {
         videoSurface.attach(
             mediaId = mediaId,
             videoUrl = videoUrl,
-            areControlsVisible = arePlayerControlsVisible,
             shouldStartPlaying = isActive && !isPlaybackPaused,
         )
         onDispose {
@@ -103,12 +108,14 @@ actual fun MediaViewerVideoPage(
             }
         } else {
             videoSurface.pausePlayback()
+            playbackState = videoSurface.readPlaybackState()
         }
     }
 
     LaunchedEffect(isPlaybackPaused) {
         if (isPlaybackPaused) {
             videoSurface.pausePlayback()
+            playbackState = videoSurface.readPlaybackState()
         }
     }
 
@@ -125,6 +132,7 @@ actual fun MediaViewerVideoPage(
         var hasReportedEnd = false
         while (true) {
             delay(timeMillis = PLAYBACK_POLL_INTERVAL_MILLIS)
+            playbackState = videoSurface.readPlaybackState()
             val progress = videoSurface.readProgress() ?: continue
             if (videoSurface.hasEnded()) {
                 if (!hasReportedEnd) {
@@ -142,24 +150,40 @@ actual fun MediaViewerVideoPage(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .then(
-                if (arePlayerControlsVisible) {
-                    Modifier.background(color = Color.Black)
-                } else {
-                    Modifier.drawBehind { drawRect(color = Color.Transparent, blendMode = BlendMode.Clear) }
-                },
-            )
+            .drawBehind { drawRect(color = Color.Transparent, blendMode = BlendMode.Clear) }
             .semantics { contentDescription = videoContentDescription }
             .onGloballyPositioned { coordinates ->
                 val position = coordinates.positionInWindow()
+                // The size in the window, so a scaled ancestor (zoom, swipe-to-dismiss) scales the video too.
+                val size = coordinates.localToWindow(
+                    Offset(x = coordinates.size.width.toFloat(), y = coordinates.size.height.toFloat()),
+                ) - position
                 videoSurface.updateBounds(
                     left = (position.x / density).toDouble(),
                     top = (position.y / density).toDouble(),
-                    width = (coordinates.size.width / density).toDouble(),
-                    height = (coordinates.size.height / density).toDouble(),
+                    width = (size.x / density).toDouble(),
+                    height = (size.y / density).toDouble(),
                 )
             },
-    )
+    ) {
+        if (arePlayerControlsVisible) {
+            VideoControls(
+                playbackState = playbackState,
+                onPlayPauseButtonClick = {
+                    videoSurface.togglePlayback()
+                    playbackState = videoSurface.readPlaybackState()
+                },
+                onMuteButtonClick = {
+                    videoSurface.toggleMute()
+                    playbackState = videoSurface.readPlaybackState()
+                },
+                onSeek = { fraction ->
+                    videoSurface.seekToFraction(fraction = fraction)
+                    playbackState = videoSurface.readPlaybackState()
+                },
+            )
+        }
+    }
 }
 
 /**
@@ -176,19 +200,16 @@ private class NativeVideoSurface(
     private var height = 0.0
     private val seekPosition = VideoSeekPosition()
 
-    fun attach(mediaId: Int, videoUrl: String, areControlsVisible: Boolean, shouldStartPlaying: Boolean) {
+    fun attach(mediaId: Int, videoUrl: String, shouldStartPlaying: Boolean) {
         this.mediaId = mediaId
         val video = createNativeVideoElement(
             mediaId = mediaId,
             url = videoUrl,
-            areControlsVisible = areControlsVisible,
             shouldAutoPlay = shouldStartPlaying,
         )
         element = video
         videoElementObserver?.onVideoElementCreated(mediaId, video)
-        if (!areControlsVisible) {
-            ensureWasmCameraBootstrap()
-        }
+        ensureWasmCameraBootstrap()
         document.documentElement?.appendChild(video)
         applyBounds(video, left, top, width, height)
         if (shouldStartPlaying) {
@@ -206,6 +227,24 @@ private class NativeVideoSurface(
 
     fun pausePlayback() {
         element?.pause()
+    }
+
+    fun togglePlayback() {
+        if (isPlaying()) pausePlayback() else resumePlayback()
+    }
+
+    fun toggleMute() {
+        element?.let { video -> video.muted = !video.muted }
+    }
+
+    fun readPlaybackState(): VideoPlaybackState {
+        val video = element ?: return VideoPlaybackState()
+        return VideoPlaybackState(
+            isPlaying = isPlaying(),
+            isMuted = video.muted,
+            positionSeconds = video.currentTime.toFloat(),
+            durationSeconds = video.duration.takeIf { it.isFinite() && it > 0.0 }?.toFloat(),
+        )
     }
 
     fun hasEnded(): Boolean = element?.ended == true
@@ -232,6 +271,8 @@ private class NativeVideoSurface(
         element = null
     }
 
+    private fun isPlaying(): Boolean = element?.let { video -> !video.paused && !video.ended } == true
+
     private fun applyPendingSeek() {
         val video = element ?: return
         val seekTime = seekPosition.takeSeekTime(durationSeconds = video.duration) ?: return
@@ -242,12 +283,10 @@ private class NativeVideoSurface(
 private fun createNativeVideoElement(
     mediaId: Int,
     url: String,
-    areControlsVisible: Boolean,
     shouldAutoPlay: Boolean,
 ): HTMLVideoElement =
     (document.createElement("video") as HTMLVideoElement).apply {
         src = url
-        controls = areControlsVisible
         autoplay = shouldAutoPlay
         setAttribute("playsinline", "")
         setAttribute("preload", "metadata")
@@ -255,11 +294,8 @@ private fun createNativeVideoElement(
         style.margin = "0px"
         style.objectFit = "contain"
         style.background = "black"
-        style.zIndex = if (areControlsVisible) VIDEO_IN_FRONT_OF_CANVAS_Z_INDEX else VIDEO_BEHIND_CANVAS_Z_INDEX
-        // With native controls hidden, every pointer event over the element must reach the canvas
-        // (the pager in a reels feed, or a full-surface tap handler). Visible controls need real
-        // hit-testing to be clickable, so this only applies when they're off.
-        style.setProperty("pointer-events", if (areControlsVisible) "auto" else "none")
+        style.zIndex = VIDEO_BEHIND_CANVAS_Z_INDEX
+        style.setProperty("pointer-events", "none")
         setAttribute("data-media-id", mediaId.toString())
     }
 

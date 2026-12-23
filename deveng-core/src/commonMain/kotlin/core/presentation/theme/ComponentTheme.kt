@@ -665,7 +665,7 @@ textAlign = TextAlign.Center
 )
 
 /**
- * Theme for MediaViewerHeader component
+ * Theme for MediaViewerHeader component and for the video control bar MediaViewerVideoPage draws on the web
 */
 data class MediaViewerHeaderTheme(
 val panelBackgroundColor: Color = Color(0x80262626),

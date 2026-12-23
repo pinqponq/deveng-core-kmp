@@ -265,6 +265,8 @@ val theme = ComponentTheme(
 )
 ```
 
+`MediaViewerHeaderTheme` also styles the control bar that `MediaViewerVideoPage` draws over a video on the web, so both bars look alike.
+
 `MediaViewerHeader` still takes its paddings, corner radius and action spacing as parameters; a parameter that is set wins over the theme value. Every text these components show is a parameter, so a product can pass its own copy. Demo: "Component Layout Theme" in the sample app.
 
 ### Complete UI Example

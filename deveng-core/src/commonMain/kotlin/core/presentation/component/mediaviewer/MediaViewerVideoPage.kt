@@ -31,7 +31,8 @@ private const val PLAYBACK_START_DELAY_MILLIS = 80L
  *
  * Platform-specific: web (wasmJs) renders a native HTML5 `<video>` element because the
  * bundled Shaka-based player cannot decode progressive MP4 files (it reports zero tracks).
- * Every other platform uses the shared Compose Multiplatform Media Player.
+ * Every other platform uses the shared Compose Multiplatform Media Player. The web controls are
+ * drawn by Compose and styled by [core.presentation.theme.MediaViewerHeaderTheme].
  *
  * Set [arePlayerControlsVisible] to false for surfaces that own the whole gesture surface themselves
  * (e.g. a story viewer that advances on tap): it hides the player's control layer and turns off its
