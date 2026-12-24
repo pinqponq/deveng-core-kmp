@@ -1,6 +1,7 @@
 package core.domain.camera.controller
 
 import core.domain.camera.video.VideoCaptureResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AVFoundation.AVCaptureFileOutput
 import platform.AVFoundation.AVCaptureFileOutputRecordingDelegateProtocol
@@ -18,6 +19,7 @@ class VideoRecordingDelegate :
     NSObject(),
     AVCaptureFileOutputRecordingDelegateProtocol {
 
+    internal val recordingStart = CompletableDeferred<Unit>()
     var onFinished: ((VideoCaptureResult) -> Unit)? = null
     private var startTimeMs: Long = 0L
 
@@ -27,6 +29,7 @@ class VideoRecordingDelegate :
         fromConnections: List<*>,
     ) {
         startTimeMs = (NSDate().timeIntervalSince1970 * 1000).toLong()
+        recordingStart.complete(Unit)
     }
 
     override fun captureOutput(
@@ -35,6 +38,7 @@ class VideoRecordingDelegate :
         fromConnections: List<*>,
         error: NSError?,
     ) {
+        recordingStart.complete(Unit)
         val filePath = didFinishRecordingToOutputFileAtURL.path ?: ""
         val durationMs = (NSDate().timeIntervalSince1970 * 1000).toLong() - startTimeMs
 

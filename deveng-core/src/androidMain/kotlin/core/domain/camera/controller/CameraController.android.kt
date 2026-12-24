@@ -76,6 +76,7 @@ import core.domain.camera.video.VideoQuality
 import core.util.image.JpegDebugProbe
 import core.util.video.VideoFileDbgProbe
 import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -132,6 +133,8 @@ actual class CameraController(
 
     /** Lens of the clip waiting for [applyRecordingPostProcessing]; a chained recording may already be running. */
     private var stoppedRecordingUsedFrontLens: Boolean = false
+    internal var recordedData = CompletableDeferred<Unit>()
+        private set
     private val recordingFinalizeChannel = Channel<VideoCaptureResult>(Channel.CONFLATED)
 
     /**
@@ -1753,6 +1756,8 @@ actual class CameraController(
         )
         val outputFile = createVideoOutputFile(configuration)
         recordingOutputFile = outputFile
+        val currentRecordedData = CompletableDeferred<Unit>()
+        recordedData = currentRecordedData
         val outputOptions = FileOutputOptions.Builder(outputFile).build()
 
         val hasAudioPermission = ContextCompat.checkSelfPermission(
@@ -1770,7 +1775,11 @@ actual class CameraController(
             ContextCompat.getMainExecutor(context),
         ) { event ->
             when (event) {
+                is VideoRecordEvent.Status -> {
+                    if (event.recordingStats.recordedDurationNanos > 0) currentRecordedData.complete(Unit)
+                }
                 is VideoRecordEvent.Finalize -> {
+                    currentRecordedData.complete(Unit)
                     val file = recordingOutputFile
                     if (event.hasError()) {
                         recordingFinalizeChannel.trySend(

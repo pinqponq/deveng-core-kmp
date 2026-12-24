@@ -3,6 +3,7 @@ package core.domain.camera.state
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.ImageBitmap
 import core.domain.camera.controller.CameraController
+import core.domain.camera.controller.awaitRecordedData
 import core.domain.camera.result.ImageCaptureResult
 import core.domain.camera.video.VideoCaptureResult
 import core.domain.camera.video.VideoConfiguration
@@ -531,6 +532,8 @@ class CameraKStateHolder(
     /**
      * Starts video recording.
      * Emits [CameraKEvent.RecordingStarted] on success.
+     * [CameraUIState.recordingDurationMs] counts from the first recorded picture, so the time the camera needs to
+     * start is not taken off the recording.
      * If [VideoConfiguration.maxDurationMs] > 0, auto-stops and emits
      * [CameraKEvent.RecordingMaxDurationReached] followed by [CameraKEvent.RecordingStopped].
      *
@@ -563,6 +566,7 @@ class CameraKStateHolder(
 
                 // Start duration ticker with pause-aware elapsed tracking
                 recordingTimerJob = coroutineScope.launch {
+                    currentController.awaitRecordedData()
                     var startMs = Clock.System.now().toEpochMilliseconds()
                     var pausedAccumulatorMs = 0L
                     var pauseStartMs = 0L
@@ -608,6 +612,7 @@ class CameraKStateHolder(
                         } ?: break
 
                         path = chainedPath
+                        currentController.awaitRecordedData()
                         startMs = Clock.System.now().toEpochMilliseconds()
                         pausedAccumulatorMs = 0L
                         pauseStartMs = 0L

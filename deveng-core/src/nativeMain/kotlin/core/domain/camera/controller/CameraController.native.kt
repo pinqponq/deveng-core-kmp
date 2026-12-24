@@ -119,7 +119,7 @@ actual class CameraController(
 
     // Video recording
     private var movieFileOutput: AVCaptureMovieFileOutput? = null
-    private var videoRecordingDelegate: VideoRecordingDelegate? = null
+    internal var videoRecordingDelegate: VideoRecordingDelegate? = null
     private var videoOutputFilePath: String? = null
 
     /** Lens of the clip waiting for [applyRecordingPostProcessing]; a chained recording may already be running. */
