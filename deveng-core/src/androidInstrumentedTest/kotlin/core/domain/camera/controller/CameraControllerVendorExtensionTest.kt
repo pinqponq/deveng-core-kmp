@@ -1,6 +1,7 @@
 package core.domain.camera.controller
 
 import android.Manifest
+import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -29,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -64,6 +66,18 @@ class CameraControllerVendorExtensionTest {
 
         assertIs<ImageCaptureResult.Success>(controller.takePictureToFile())
     }
+
+    @Test
+    fun setStillCaptureModeOverride_beforeTheCameraReopens_announcesItWhileTheViewfinderHasAPicture() =
+        withBoundCamera { controller, previewView ->
+            controller.takePictureToFile()
+            var picturesAtReopening = emptyList<Bitmap?>()
+            controller.onCameraReopening = { picturesAtReopening = picturesAtReopening + previewView.bitmap }
+
+            controller.setStillCaptureModeOverride(StillCaptureMode.MINIMIZE_LATENCY)
+
+            assertNotNull(picturesAtReopening.single())
+        }
 
     @Test
     fun getCameraSessionDetails_withABoundCamera_reportsTheCameraAndTheViewfinder() = withBoundCamera { controller, _ ->
