@@ -351,6 +351,7 @@ class PressFeedbackTest {
         CustomButton(
             modifier = Modifier.size(FULL_SIZE.dp).testTag(ELEMENT_TAG),
             containerColor = Color.Red,
+            contentColor = Color.Red,
             shape = RoundedCornerShape(0.dp),
             text = "",
             isLoading = isLoading,
