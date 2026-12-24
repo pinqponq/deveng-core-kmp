@@ -1,5 +1,9 @@
 package global.deveng.core
 
+import core.domain.camera.compose.ShutterFill
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -512,6 +516,12 @@ private fun CameraContent(onBack: () -> Unit) {
     var imageFormat by remember { mutableStateOf(ImageFormat.JPEG) }
     var qualityPrioritization by remember { mutableStateOf(QualityPrioritization.BALANCED) }
     val stillCaptureModePickerState = remember { StillCaptureModePickerState() }
+    var isPhotoAwaitingAnswer by remember { mutableStateOf(false) }
+    val shutterFillProgress = animateFloatAsState(
+        targetValue = if (isPhotoAwaitingAnswer) 0.9f else 0f,
+        animationSpec = if (isPhotoAwaitingAnswer) tween(durationMillis = 1_500) else snap(),
+    )
+    val shutterFill = remember { ShutterFill(color = Color.Yellow, progress = { shutterFillProgress.value }) }
     var isShutterEnabled by remember { mutableStateOf(true) }
 
     val config = remember(aspectRatio, flashMode, imageFormat, qualityPrioritization) {
@@ -630,7 +640,11 @@ private fun CameraContent(onBack: () -> Unit) {
                         thumbnailTopEndContent = {
                             ThumbnailCountBadge(count = 22)
                         },
+                        shutterFill = shutterFill.takeIf { isPhotoAwaitingAnswer },
+                        onPhotoCaptureEngaged = { isPhotoAwaitingAnswer = true },
+                        onPhotoCaptureFailed = { isPhotoAwaitingAnswer = false },
                         onImageCaptured = { result ->
+                            isPhotoAwaitingAnswer = false
                             when (result) {
                                 is ImageCaptureResult.Success -> {
                                     val path = getNewPhotoSavePath()

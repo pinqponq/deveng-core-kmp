@@ -1069,23 +1069,29 @@ actual class CameraController(
         return Bitmap.createBitmap(screenBitmap, bounds.left, bounds.top, bounds.width(), bounds.height())
     }
 
-    @OptIn(ExperimentalCamera2Interop::class)
-    actual fun getCameraSessionDetails(): Map<String, String> {
-        val cameraInfo = camera?.cameraInfo ?: return emptyMap()
-        val camera2Info = Camera2CameraInfo.from(cameraInfo)
-        val cameraState = cameraInfo.cameraState.value
-        return buildMap {
-            put("cameraId", camera2Info.cameraId)
-            camera2Info.getCameraCharacteristic(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL)
-                ?.let { level -> put("hardwareLevel", level.toString()) }
-            cameraState?.let { state -> put("cameraState", state.type.name) }
-            cameraState?.error?.let { error -> put("cameraStateErrorCode", error.code.toString()) }
+    actual fun getCameraSessionDetails(): Map<String, String> = buildMap {
+        try {
+            putCameraDetails()
             previewView?.previewStreamState?.value?.let { state -> put("viewfinderState", state.name) }
             preview?.resolutionInfo?.let { info -> put("viewfinderStreamSize", info.resolution.toString()) }
             imageCapture?.resolutionInfo?.let { info -> put("photoSize", info.resolution.toString()) }
             put("isVendorExtensionEnabled", isVendorExtensionBound.toString())
             put("isVideoAttached", attachVideoToCameraSession.toString())
+        } catch (e: Exception) {
+            Log.e("CameraK", "Failed to read the camera session details", e)
         }
+    }
+
+    @OptIn(ExperimentalCamera2Interop::class)
+    private fun MutableMap<String, String>.putCameraDetails() {
+        val cameraInfo = camera?.cameraInfo ?: return
+        val camera2Info = Camera2CameraInfo.from(cameraInfo)
+        val cameraState = cameraInfo.cameraState.value
+        put("cameraId", camera2Info.cameraId)
+        camera2Info.getCameraCharacteristic(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL)
+            ?.let { level -> put("hardwareLevel", level.toString()) }
+        cameraState?.let { state -> put("cameraState", state.type.name) }
+        cameraState?.error?.let { error -> put("cameraStateErrorCode", error.code.toString()) }
     }
 
     /**
