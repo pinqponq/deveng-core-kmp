@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -27,6 +28,11 @@ class PendingPhotoCounterTest {
         answer.complete(Unit)
         runCurrent()
         assertTrue(counter.isTapAccepted(isBurstCaptureEnabled = false))
+    }
+
+    @Test
+    fun countWhile_withAnAnsweredPhoto_returnsTheAnswer() = runTest {
+        assertEquals("photo", counter.countWhile { "photo" })
     }
 
     @Test
