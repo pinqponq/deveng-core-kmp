@@ -27,12 +27,31 @@ fun Modifier.debouncedCombinedClickable(
     shape: Shape? = null,
     onClick: () -> Unit
 ): Modifier = composed {
+    debouncedCombinedClickable(
+        interactionSource = remember { MutableInteractionSource() },
+        debounceMillis = debounceMillis,
+        isDebounce = isDebounce,
+        enabled = enabled,
+        onLongClick = onLongClick,
+        shape = shape,
+        onClick = onClick
+    )
+}
+
+internal fun Modifier.debouncedCombinedClickable(
+    interactionSource: MutableInteractionSource,
+    debounceMillis: Long = 600L,
+    isDebounce: Boolean = true,
+    enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
+    shape: Shape? = null,
+    onClick: () -> Unit
+): Modifier = composed {
     val clickLatest by rememberUpdatedState(onClick)
     val longLatest by rememberUpdatedState(onLongClick)
 
     var canClick by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
-    val interactionSource = remember { MutableInteractionSource() }
 
     val modifierWithClip = if (shape != null) {
         this.clip(shape)

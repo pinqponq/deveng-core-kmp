@@ -2,11 +2,13 @@ package core.presentation.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -15,6 +17,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import core.presentation.motion.LocalPressFeedback
+import core.presentation.motion.pressScale
 import core.presentation.theme.AppTheme
 import core.presentation.theme.CoreCustomBlackColor
 import core.presentation.theme.LocalComponentTheme
@@ -70,9 +74,15 @@ fun CustomIconButton(
     val finalShadowElevation = shadowElevation ?: iconButtonTheme.shadowElevation
     val finalShape = shape ?: iconButtonTheme.shape
 
+    val interactionSource = remember { MutableInteractionSource() }
+
     Box(
         modifier = modifier
             .size(finalButtonSize)
+            .pressScale(
+                interactionSource = interactionSource,
+                pressedScale = LocalPressFeedback.current.pressedScale
+            )
             .shadow(
                 elevation = finalShadowElevation,
                 shape = finalShape
@@ -83,6 +93,7 @@ fun CustomIconButton(
             )
             .clip(shape = finalShape)
             .debouncedCombinedClickable(
+                interactionSource = interactionSource,
                 debounceMillis = clickDebounceMillis,
                 shape = finalShape,
             ) {

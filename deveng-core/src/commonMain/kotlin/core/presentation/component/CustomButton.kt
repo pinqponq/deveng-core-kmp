@@ -1,6 +1,8 @@
 package core.presentation.component
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,12 +20,16 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import core.presentation.haptics.TapHapticIndication
+import core.presentation.motion.LocalPressFeedback
+import core.presentation.motion.pressScale
 import core.presentation.theme.ButtonTheme
 import core.presentation.theme.CoreSemiBoldTextStyle
 import core.presentation.theme.LocalComponentTheme
@@ -106,8 +112,18 @@ fun CustomButton(
     val finalDisabledContainerColor = disabledContainerColor ?: buttonTheme.disabledContainerColor
     val finalContentColor = contentColor ?: buttonTheme.contentColor
     val finalDisabledContentColor = disabledContentColor ?: buttonTheme.disabledContentColor
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressFeedback = LocalPressFeedback.current
+    val tapHaptic = remember { TapHapticIndication() }
+
     Button(
-        modifier = modifier,
+        modifier = modifier
+            .pressScale(interactionSource = interactionSource, pressedScale = pressFeedback.pressedScale)
+            .indication(
+                interactionSource = interactionSource,
+                indication = if (pressFeedback.isHapticEnabled) tapHaptic else null
+            ),
+        interactionSource = interactionSource,
         enabled = enabled,
         colors = ButtonColors(
             containerColor = finalContainerColor,

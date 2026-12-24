@@ -46,6 +46,9 @@ import core.presentation.haptics.rememberAppHaptics
 import core.presentation.motion.LocalReduceMotion
 import core.presentation.motion.MotionTokens
 import core.presentation.motion.NavTransitions
+import core.presentation.motion.PressFeedback
+import core.presentation.motion.ProvidePressFeedback
+import core.presentation.motion.pressClickable
 import core.presentation.motion.pressScale
 import core.presentation.theme.CoreMediumTextStyle
 import deveng_core_kmp.sample.composeapp.generated.resources.Res
@@ -93,6 +96,8 @@ internal fun MotionDemoScreen(onBack: () -> Unit) {
 
             MotionDemoPressCard()
 
+            MotionDemoPressFeedback()
+
             MotionDemoHapticButtons()
 
             MotionDemoShimmer()
@@ -130,6 +135,57 @@ private fun MotionDemoPressCard() {
             color = Color.White,
             style = CoreMediumTextStyle().copy(fontSize = 16.sp),
         )
+    }
+}
+
+@Composable
+private fun MotionDemoPressFeedback() {
+    var isPressFeedbackEnabled by remember { mutableStateOf(true) }
+    var pressCount by remember { mutableStateOf(0) }
+    val pressFeedback = if (isPressFeedbackEnabled) {
+        PressFeedback(pressedScale = MotionTokens.PRESSED_SCALE, isHapticEnabled = true)
+    } else {
+        PressFeedback()
+    }
+
+    LabeledSwitch(
+        label = "ProvidePressFeedback",
+        isChecked = isPressFeedbackEnabled,
+        onSwitchClick = { isChecked -> isPressFeedbackEnabled = isChecked },
+    )
+
+    ProvidePressFeedback(pressFeedback = pressFeedback) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(space = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CustomButton(
+                modifier = Modifier.weight(1f),
+                text = "CustomButton",
+                onClick = { pressCount++ },
+            )
+
+            CustomIconButton(
+                icon = Res.drawable.ic_arrow_left,
+                iconDescription = "Icon button with press feedback",
+                onClick = { pressCount++ },
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .pressClickable(shape = RoundedCornerShape(16.dp), onClick = { pressCount++ })
+                .background(color = Color(0xFF00796B)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "pressClickable card: $pressCount",
+                color = Color.White,
+                style = CoreMediumTextStyle().copy(fontSize = 16.sp),
+            )
+        }
     }
 }
 
