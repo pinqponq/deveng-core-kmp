@@ -1,7 +1,6 @@
 package core.domain.camera.controller
 
 import android.Manifest
-import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -10,6 +9,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import core.domain.camera.compose.HeldPreviewPicture
 import core.domain.camera.enums.AspectRatio
 import core.domain.camera.enums.CameraDeviceType
 import core.domain.camera.enums.CameraLens
@@ -32,6 +32,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -68,15 +69,21 @@ class CameraControllerVendorExtensionTest {
     }
 
     @Test
-    fun setStillCaptureModeOverride_beforeTheCameraReopens_announcesItWhileTheViewfinderHasAPicture() =
+    fun setStillCaptureModeOverride_twiceInARow_holdsTheLastPictureUntilTheViewfinderIsLiveAgain() =
         withBoundCamera { controller, previewView ->
             controller.takePictureToFile()
-            var picturesAtReopening = emptyList<Bitmap?>()
-            controller.onCameraReopening = { picturesAtReopening = picturesAtReopening + previewView.bitmap }
+            val heldPicture = HeldPreviewPicture(previewView = previewView)
+            controller.onCameraReopening = heldPicture::hold
 
             controller.setStillCaptureModeOverride(StillCaptureMode.MINIMIZE_LATENCY)
+            val pictureOfTheFirstReopening = heldPicture.picture
+            controller.setStillCaptureModeOverride(StillCaptureMode.MAXIMIZE_QUALITY)
 
-            assertNotNull(picturesAtReopening.single())
+            assertNotNull(pictureOfTheFirstReopening)
+            assertSame(pictureOfTheFirstReopening, heldPicture.picture)
+            assertEquals(2, heldPicture.reopeningCount)
+            heldPicture.awaitLivePicture()
+            assertEquals(PreviewView.StreamState.STREAMING, previewView.previewStreamState.value)
         }
 
     @Test

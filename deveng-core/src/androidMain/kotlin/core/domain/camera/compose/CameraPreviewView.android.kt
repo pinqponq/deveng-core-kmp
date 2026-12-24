@@ -17,20 +17,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.asFlow
 import core.domain.camera.controller.CameraController
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 
-private const val REOPENED_PREVIEW_TIMEOUT_MS = 3_000L
-private const val REOPENED_PREVIEW_FADE_MS = 180
+private const val HELD_PICTURE_FADE_MS = 180
 
 /**
  * Android implementation of stateless camera preview.
@@ -60,19 +55,18 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
-    var lastPictureBeforeReopen by remember { mutableStateOf<ImageBitmap?>(null) }
-    val lastPictureAlpha = remember { Animatable(initialValue = 1f) }
-    LaunchedEffect(lastPictureBeforeReopen) {
-        if (lastPictureBeforeReopen == null) return@LaunchedEffect
-        lastPictureAlpha.snapTo(targetValue = 1f)
-        withTimeoutOrNull(timeMillis = REOPENED_PREVIEW_TIMEOUT_MS) {
-            val streamStates = previewView.previewStreamState.asFlow()
-            streamStates.first { streamState -> streamState == PreviewView.StreamState.IDLE }
-            streamStates.first { streamState -> streamState == PreviewView.StreamState.STREAMING }
-        }
-        lastPictureAlpha.animateTo(targetValue = 0f, animationSpec = tween(durationMillis = REOPENED_PREVIEW_FADE_MS))
-        lastPictureBeforeReopen = null
+    val heldPicture = remember { HeldPreviewPicture(previewView = previewView) }
+    val heldPictureAlpha = remember { Animatable(initialValue = 1f) }
+
+    LaunchedEffect(heldPicture.reopeningCount) {
+        if (heldPicture.picture == null) return@LaunchedEffect
+
+        heldPictureAlpha.snapTo(targetValue = 1f)
+        heldPicture.awaitLivePicture()
+        heldPictureAlpha.animateTo(targetValue = 0f, animationSpec = tween(durationMillis = HELD_PICTURE_FADE_MS))
+        heldPicture.drop()
     }
+
     LaunchedEffect(showTransitionOverlay, transitionBitmap) {
         if (!showTransitionOverlay && transitionBitmap != null) {
             delay(280)
@@ -92,7 +86,7 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
                 showTransitionOverlay = false
             }
         }
-        controller.onCameraReopening = { lastPictureBeforeReopen = previewView.bitmap?.asImageBitmap() }
+        controller.onCameraReopening = heldPicture::hold
         controller.bindCamera(previewView) {
             // Camera is already bound and started by the state holder
         }
@@ -110,13 +104,13 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
             factory = { previewView },
             modifier = Modifier.fillMaxSize(),
         )
-        lastPictureBeforeReopen?.let { lastPicture ->
+        heldPicture.picture?.let { picture ->
             Image(
-                bitmap = lastPicture,
+                bitmap = picture,
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = lastPictureAlpha.value },
+                    .graphicsLayer { alpha = heldPictureAlpha.value },
             )
         }
         val overlayBitmap = transitionBitmap

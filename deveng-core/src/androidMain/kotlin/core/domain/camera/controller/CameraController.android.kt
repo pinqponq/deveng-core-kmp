@@ -80,6 +80,7 @@ import core.util.video.VideoFileDbgProbe
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -121,7 +122,7 @@ actual class CameraController(
     var onDeviceTypeSwitchTransition: ((Boolean) -> Unit)? = null
     private var isSwitchingDeviceType = false
 
-    /** Called right before the camera opens again with other capture settings, while the viewfinder still has its picture. */
+    /** Called on the main thread right before [setStillCaptureModeOverride] opens the camera again, which turns the viewfinder black. */
     internal var onCameraReopening: (() -> Unit)? = null
 
     /** When true and the bound camera reports support, [Preview] is built with preview stabilization (EIS). */
@@ -585,7 +586,7 @@ actual class CameraController(
 
     private suspend fun rebindCameraSession() {
         val view = previewView ?: return
-        onCameraReopening?.invoke()
+        withContext(Dispatchers.Main.immediate) { onCameraReopening?.invoke() }
         suspendCancellableCoroutine { continuation ->
             // An earlier bind can still finish meanwhile, so only this bind's own callback ends the wait.
             bindCamera(view) { if (continuation.isActive) continuation.resume(Unit) }
