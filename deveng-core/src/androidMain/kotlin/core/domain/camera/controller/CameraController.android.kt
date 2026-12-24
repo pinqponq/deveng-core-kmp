@@ -21,7 +21,6 @@ import android.util.Range
 import android.util.Size
 import android.view.Display
 import android.view.Surface
-import android.view.View
 import androidx.annotation.OptIn
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.Camera2Interop
@@ -59,6 +58,7 @@ import androidx.lifecycle.LifecycleOwner
 import core.domain.camera.enums.AspectRatio
 import core.domain.camera.enums.CameraDeviceType
 import core.domain.camera.enums.CameraLens
+import core.domain.camera.enums.CameraVendorExtension
 import core.domain.camera.enums.Directory
 import core.domain.camera.enums.FlashMode
 import core.domain.camera.enums.ImageFormat
@@ -67,7 +67,6 @@ import core.domain.camera.enums.StillCaptureMode
 import core.domain.camera.enums.TorchMode
 import core.domain.camera.plugins.CameraPlugin
 import core.domain.camera.result.ImageCaptureResult
-import core.domain.camera.result.PhotoCaptureTimeoutException
 import core.domain.camera.utils.InvalidConfigurationException
 import core.util.bytearray.toImageBitmap
 import core.domain.camera.utils.MemoryManager
@@ -78,16 +77,12 @@ import core.domain.camera.video.VideoQuality
 import core.util.image.JpegDebugProbe
 import core.util.video.VideoFileDbgProbe
 import kotlinx.atomicfu.atomic
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellableContinuation
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
@@ -156,7 +151,8 @@ actual class CameraController(
 
     private var stillCaptureModeOverride: StillCaptureMode? = null
 
-    private var isVendorExtensionBound = false
+    private var isVendorExtensionEnabled = true
+    private var boundVendorExtension: CameraVendorExtension? = null
 
     actual var onPreviewTapListener: ((Float, Float) -> Unit)? = null
     actual var onPreviewDoubleTapListener: (() -> Unit)? = null
@@ -205,13 +201,13 @@ actual class CameraController(
     }
 
     /**
-     * When the OEM exposes CameraX vendor extensions, prefer HDR (highlight recovery) then AUTO
-     * for preview + still capture. Falls back to [baseSelector] if unavailable or bind fails.
+     * The first vendor extension the phone offers for preview and still capture, in the order of
+     * [CameraVendorExtension], or null when it offers none.
      */
-    private fun extensionEnabledSelectorOrFallback(
+    private fun findVendorExtension(
         baseSelector: CameraSelector,
         extensionsManager: ExtensionsManager?,
-    ): CameraSelector {
+    ): VendorExtensionSelector? {
         if (extensionsManager == null) {
             Log.d(
                 "CameraK",
@@ -220,7 +216,7 @@ actual class CameraController(
                     "targetResolution=$targetResolution, qualityPriority=$qualityPriority, " +
                     "flashMode=$flashMode, torchMode=$torchMode, imageFormat=$imageFormat)",
             )
-            return baseSelector
+            return null
         }
 
         Log.d(
@@ -252,24 +248,20 @@ actual class CameraController(
         }
         Log.d("CameraK", "Extension availability -> $availabilitySummary")
 
-        val modes = listOf(
-            "HDR" to ExtensionMode.HDR,
-            "NIGHT" to ExtensionMode.NIGHT,
-            "AUTO" to ExtensionMode.AUTO,
-        )
-        for ((modeName, modeValue) in modes) {
+        for (extension in CameraVendorExtension.entries) {
             try {
-                if (extensionsManager.isExtensionAvailable(baseSelector, modeValue)) {
-                    val enabled = extensionsManager.getExtensionEnabledCameraSelector(baseSelector, modeValue)
-                    Log.d("CameraK", "Vendor extension enabled: mode=$modeName")
-                    return enabled
+                val extensionMode = extension.toExtensionMode()
+                if (extensionsManager.isExtensionAvailable(baseSelector, extensionMode)) {
+                    val selector = extensionsManager.getExtensionEnabledCameraSelector(baseSelector, extensionMode)
+                    Log.d("CameraK", "Vendor extension available: $extension")
+                    return VendorExtensionSelector(extension = extension, selector = selector)
                 }
             } catch (e: Exception) {
-                Log.w("CameraK", "Extension query failed mode=$modeName: ${e.message}")
+                Log.w("CameraK", "Extension query failed for $extension: ${e.message}")
             }
         }
-        Log.d("CameraK", "No vendor extension selected; fallback to base selector")
-        return baseSelector
+        Log.d("CameraK", "No vendor extension available")
+        return null
     }
 
     /**
@@ -427,7 +419,8 @@ actual class CameraController(
                 ?: Surface.ROTATION_0
 
             val cameraSelector = createCameraSelector()
-            val bindSelector = extensionEnabledSelectorOrFallback(cameraSelector, extensionsManager)
+            val vendorExtension = if (isVendorExtensionEnabled) findVendorExtension(cameraSelector, extensionsManager) else null
+            val bindSelector = vendorExtension?.selector ?: cameraSelector
             // Probe with the base selector — extension filters can hide 60 fps AE/stream capabilities.
             val videoTargetFps = cameraProvider?.let { pickVideoRecordingTargetFps(it, cameraSelector) } ?: 30
             /**
@@ -504,7 +497,7 @@ actual class CameraController(
 
             var useCaseGroup = buildUseCaseGroup()
 
-            isVendorExtensionBound = lifecycleBindSelector != cameraSelector
+            boundVendorExtension = vendorExtension?.extension?.takeIf { lifecycleBindSelector != cameraSelector }
             camera = try {
                 cameraProvider?.bindToLifecycle(
                     lifecycleOwner,
@@ -518,7 +511,7 @@ actual class CameraController(
                             "CameraK",
                             "bindToLifecycle with vendor extension failed (${bindExc.message}); retrying without extension",
                         )
-                        isVendorExtensionBound = false
+                        boundVendorExtension = null
                         cameraProvider?.unbindAll()
                         cameraProvider?.bindToLifecycle(
                             lifecycleOwner,
@@ -532,7 +525,7 @@ actual class CameraController(
                             "bindToLifecycle without extension failed for 60fps (${bindExc.message}); " +
                                 "retrying WITH vendor extension (mux fps may drop)",
                         )
-                        isVendorExtensionBound = true
+                        boundVendorExtension = vendorExtension?.extension
                         cameraProvider?.unbindAll()
                         cameraProvider?.bindToLifecycle(
                             lifecycleOwner,
@@ -859,12 +852,13 @@ actual class CameraController(
 
     actual fun getStillCaptureMode(): StillCaptureMode? = currentStillCaptureMode()
 
-    actual suspend fun setStillCaptureModeOverride(mode: StillCaptureMode?) {
-        if (stillCaptureModeOverride == mode) return
+    actual fun getVendorExtension(): CameraVendorExtension? = boundVendorExtension
+
+    actual suspend fun setStillCaptureModeOverride(mode: StillCaptureMode?, isVendorExtensionEnabled: Boolean) {
+        if (stillCaptureModeOverride == mode && this.isVendorExtensionEnabled == isVendorExtensionEnabled) return
         stillCaptureModeOverride = mode
+        this.isVendorExtensionEnabled = isVendorExtensionEnabled
         Log.d("CameraK", "setStillCaptureModeOverride mode=$mode resolved=${currentStillCaptureMode()}")
-        // A viewfinder frame needs the picture that is on the screen now, so the running session stays.
-        if (mode == StillCaptureMode.VIEWFINDER_FRAME) return
         // The capture mode of ImageCapture is fixed once built, so the session is rebound.
         rebindCameraSession()
     }
@@ -1004,12 +998,7 @@ actual class CameraController(
      * Fast capture method that returns file path directly without ByteArray processing.
      * Significantly faster than takePicture() - skips decode/encode cycles.
      */
-    actual suspend fun takePictureToFile(): ImageCaptureResult {
-        if (currentStillCaptureMode() == StillCaptureMode.VIEWFINDER_FRAME) return takeViewfinderFrame()
-        return requestPictureToFile()
-    }
-
-    private suspend fun requestPictureToFile(): ImageCaptureResult = suspendCancellableCoroutine { cont ->
+    actual suspend fun takePictureToFile(): ImageCaptureResult = suspendCancellableCoroutine { cont ->
         if (pendingCaptures.incrementAndGet() > maxConcurrentCaptures) {
             pendingCaptures.decrementAndGet()
             Log.w("CameraK", "Burst queue full, dropping frame")
@@ -1024,58 +1013,12 @@ actual class CameraController(
         performCaptureToFile(completion)
     }
 
-    /** Runs on the main thread, because a [PreviewView] can only be read there. */
-    private suspend fun takeViewfinderFrame(): ImageCaptureResult = withContext(Dispatchers.Main.immediate) {
-        if (pendingCaptures.incrementAndGet() > maxConcurrentCaptures) {
-            pendingCaptures.decrementAndGet()
-            return@withContext ImageCaptureResult.Error(IllegalStateException("Too many photos are being saved."))
-        }
-        try {
-            saveViewfinderFrame()
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (e: Exception) {
-            Log.e("CameraK", "Failed to save the viewfinder frame", e)
-            ImageCaptureResult.Error(e)
-        } finally {
-            pendingCaptures.decrementAndGet()
-        }
-    }
-
-    private suspend fun saveViewfinderFrame(): ImageCaptureResult {
-        val view = checkNotNull(previewView) { "The camera has no viewfinder." }
-        withTimeoutOrNull(VIEWFINDER_START_TIMEOUT) { view.awaitStreaming() }
-            ?: return ImageCaptureResult.Error(PhotoCaptureTimeoutException(VIEWFINDER_START_TIMEOUT))
-        val screenBitmap = checkNotNull(view.bitmap) { "The viewfinder shows no picture." }
-        val frame = cropToViewfinder(view, screenBitmap)
-        val isFront = cameraLens == CameraLens.FRONT
-        return withContext(imageProcessingExecutor.asCoroutineDispatcher()) {
-            // As with a requested photo, the bytes of the front camera are mirrored and the thumbnail is not.
-            val thumbnail = if (isFront) frame.mirroredHorizontally() else frame
-            ImageCaptureResult.Success(frame.toPhotoBytes(imageFormat), thumbnail.asImageBitmap())
-        }
-    }
-
-    /** [PreviewView.getBitmap] has the size of the view, so the empty bars around the camera picture are cut off. */
-    private fun cropToViewfinder(view: PreviewView, screenBitmap: Bitmap): Bitmap {
-        val previewInfo = preview?.resolutionInfo
-        if (previewInfo == null || view.scaleType != PreviewView.ScaleType.FIT_END) return screenBitmap
-        val bounds = viewfinderBounds(
-            viewSize = Size(screenBitmap.width, screenBitmap.height),
-            streamSize = Size(previewInfo.cropRect.width(), previewInfo.cropRect.height()),
-            streamRotationDegrees = previewInfo.rotationDegrees,
-            isRightToLeft = view.layoutDirection == View.LAYOUT_DIRECTION_RTL,
-        )
-        return Bitmap.createBitmap(screenBitmap, bounds.left, bounds.top, bounds.width(), bounds.height())
-    }
-
     actual fun getCameraSessionDetails(): Map<String, String> = buildMap {
         try {
             putCameraDetails()
             previewView?.previewStreamState?.value?.let { state -> put("viewfinderState", state.name) }
             preview?.resolutionInfo?.let { info -> put("viewfinderStreamSize", info.resolution.toString()) }
             imageCapture?.resolutionInfo?.let { info -> put("photoSize", info.resolution.toString()) }
-            put("isVendorExtensionEnabled", isVendorExtensionBound.toString())
             put("isVideoAttached", attachVideoToCameraSession.toString())
         } catch (e: Exception) {
             Log.e("CameraK", "Failed to read the camera session details", e)

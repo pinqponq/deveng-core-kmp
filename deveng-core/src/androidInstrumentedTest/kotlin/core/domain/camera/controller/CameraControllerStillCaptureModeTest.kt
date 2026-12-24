@@ -14,11 +14,8 @@ import core.domain.camera.enums.ImageFormat
 import core.domain.camera.enums.QualityPrioritization
 import core.domain.camera.enums.StillCaptureMode
 import core.domain.camera.enums.TorchMode
-import core.domain.camera.result.ImageCaptureResult
 import kotlinx.coroutines.test.runTest
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -50,28 +47,6 @@ class CameraControllerStillCaptureModeTest {
     }
 
     @Test
-    fun setStillCaptureModeOverride_withViewfinderFrame_makesItTheCurrentMode() = runTest {
-        val controller = cameraController()
-
-        controller.setStillCaptureModeOverride(StillCaptureMode.VIEWFINDER_FRAME)
-
-        assertEquals(StillCaptureMode.VIEWFINDER_FRAME, controller.getStillCaptureMode())
-    }
-
-    @Test
-    fun takePictureToFile_withViewfinderFrameAndNoViewfinder_returnsAnErrorAndAcceptsTheNextPhoto() = runTest {
-        val controller = cameraController()
-        controller.setStillCaptureModeOverride(StillCaptureMode.VIEWFINDER_FRAME)
-
-        val results = List(MORE_PHOTOS_THAN_THE_BURST_LIMIT) { controller.takePictureToFile() }
-
-        results.forEach { result ->
-            assertEquals("The camera has no viewfinder.", assertIs<ImageCaptureResult.Error>(result).exception.message)
-        }
-        assertTrue(controller.isAcceptingPhotoCapture)
-    }
-
-    @Test
     fun getCameraSessionDetails_beforeTheCameraIsBound_returnsNothing() {
         assertEquals(emptyMap(), cameraController().getCameraSessionDetails())
     }
@@ -93,9 +68,5 @@ class CameraControllerStillCaptureModeTest {
 
     private class TestLifecycleOwner : LifecycleOwner {
         override val lifecycle: Lifecycle = LifecycleRegistry.createUnsafe(this)
-    }
-
-    private companion object {
-        const val MORE_PHOTOS_THAN_THE_BURST_LIMIT = 4
     }
 }

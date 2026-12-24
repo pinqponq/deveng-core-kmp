@@ -2,6 +2,7 @@ package core.domain.camera.controller
 
 import core.domain.camera.enums.CameraDeviceType
 import core.domain.camera.enums.CameraLens
+import core.domain.camera.enums.CameraVendorExtension
 import core.domain.camera.enums.FlashMode
 import core.domain.camera.enums.ImageFormat
 import core.domain.camera.enums.QualityPrioritization
@@ -254,10 +255,18 @@ expect class CameraController {
     /**
      * Forces the mode of the next still photos, for example to try another mode after a capture failed.
      * Null returns to the mode that [setStillCaptureSettings] picks. Android rebinds the session and
-     * returns once the camera is ready again, except for [StillCaptureMode.VIEWFINDER_FRAME], which keeps the session.
-     * The other platforms return at once and change nothing.
+     * returns once the camera is ready again. The other platforms return at once and change nothing.
+     *
+     * With [isVendorExtensionEnabled] false the camera also opens without a [CameraVendorExtension], for example because
+     * a photo with it was never answered. The setting stays until the next call.
      */
-    suspend fun setStillCaptureModeOverride(mode: StillCaptureMode?)
+    suspend fun setStillCaptureModeOverride(mode: StillCaptureMode?, isVendorExtensionEnabled: Boolean = true)
+
+    /**
+     * The vendor extension of the open camera session. Null when the session has none, and on iOS, desktop and web.
+     * Android opens the session without one when the camera can record at 60 fps, also in photo mode.
+     */
+    fun getVendorExtension(): CameraVendorExtension?
 
     /**
      * Aligns the native capture session with photo vs video UI mode (iOS: session preset).

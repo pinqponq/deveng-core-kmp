@@ -675,9 +675,16 @@ private fun CameraContent(onBack: () -> Unit) {
                         isShutterEnabled = isShutterEnabled,
                     )
 
-                    LaunchedEffect(state.controller, stillCaptureModePickerState.selectedOverride) {
+                    LaunchedEffect(
+                        state.controller,
+                        stillCaptureModePickerState.selectedOverride,
+                        stillCaptureModePickerState.isVendorExtensionEnabled,
+                    ) {
                         isShutterEnabled = false
-                        state.controller.setStillCaptureModeOverride(stillCaptureModePickerState.selectedOverride)
+                        state.controller.setStillCaptureModeOverride(
+                            mode = stillCaptureModePickerState.selectedOverride,
+                            isVendorExtensionEnabled = stillCaptureModePickerState.isVendorExtensionEnabled,
+                        )
                         stillCaptureModePickerState.currentMode = state.controller.getStillCaptureMode()
                         isShutterEnabled = true
                     }
@@ -688,6 +695,10 @@ private fun CameraContent(onBack: () -> Unit) {
                         isBurstCaptureEnabled = stillCaptureModePickerState.isBurstCaptureEnabled,
                         onBurstCaptureToggle = {
                             stillCaptureModePickerState.isBurstCaptureEnabled = !stillCaptureModePickerState.isBurstCaptureEnabled
+                        },
+                        isVendorExtensionEnabled = stillCaptureModePickerState.isVendorExtensionEnabled,
+                        onVendorExtensionToggle = {
+                            stillCaptureModePickerState.isVendorExtensionEnabled = !stillCaptureModePickerState.isVendorExtensionEnabled
                         },
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -740,13 +751,13 @@ private val StillCaptureModeOverrideLabels: List<Pair<StillCaptureMode?, String>
     StillCaptureMode.ZERO_SHUTTER_LAG to "ZSL",
     StillCaptureMode.MINIMIZE_LATENCY to "Min latency",
     StillCaptureMode.MAXIMIZE_QUALITY to "Max quality",
-    StillCaptureMode.VIEWFINDER_FRAME to "Viewfinder",
 )
 
 private class StillCaptureModePickerState {
     var selectedOverride by mutableStateOf<StillCaptureMode?>(null)
     var currentMode by mutableStateOf<StillCaptureMode?>(null)
     var isBurstCaptureEnabled by mutableStateOf(true)
+    var isVendorExtensionEnabled by mutableStateOf(true)
 
     val options: List<StillCaptureModeOption>
         get() = StillCaptureModeOverrideLabels.map { (mode, label) ->
@@ -764,6 +775,8 @@ private fun StillCaptureModePicker(
     onOverrideSelect: (StillCaptureMode?) -> Unit,
     isBurstCaptureEnabled: Boolean,
     onBurstCaptureToggle: () -> Unit,
+    isVendorExtensionEnabled: Boolean,
+    onVendorExtensionToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -795,6 +808,14 @@ private fun StillCaptureModePicker(
             style = CoreRegularTextStyle().copy(fontSize = 12.sp),
             modifier = Modifier
                 .clickable(onClick = onBurstCaptureToggle)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        Text(
+            text = "Vendor extension: ${if (isVendorExtensionEnabled) "when available" else "off"}",
+            color = Color.White,
+            style = CoreRegularTextStyle().copy(fontSize = 12.sp),
+            modifier = Modifier
+                .clickable(onClick = onVendorExtensionToggle)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         )
         Text(
