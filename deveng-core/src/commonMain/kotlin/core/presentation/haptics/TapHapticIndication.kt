@@ -20,8 +20,8 @@ private const val SCROLLABLE_PRESS_DELAY_MILLIS = 100L
 
 /**
  * Plays the light tap haptic when a tap is completed and draws [visualIndication]. The haptic waits for the release,
- * so a touch that turns into a scroll stays silent. A press as long as a long press stays silent too, because
- * long-clickable elements already play their own haptic.
+ * so a touch that turns into a scroll stays silent. A press held for a long press, or up to 100 ms less, stays silent
+ * too, because long-clickable elements already play their own haptic.
  */
 internal data class TapHapticIndication(
     val visualIndication: IndicationNodeFactory? = null
@@ -31,7 +31,6 @@ internal data class TapHapticIndication(
         TapHapticIndicationNode(interactionSource = interactionSource, visualIndication = visualIndication)
 }
 
-/** The indication that a [TapHapticIndication] draws, or the indication itself when it plays no haptic. */
 internal fun Indication.withoutTapHaptic(): Indication =
     (this as? TapHapticIndication)?.visualIndication ?: this
 

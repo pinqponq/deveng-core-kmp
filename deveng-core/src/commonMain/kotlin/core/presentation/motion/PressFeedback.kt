@@ -33,8 +33,8 @@ private val DIM_LAYER_MARGIN = 32.dp
  * How pressable elements answer a press. The default changes nothing.
  *
  * @param pressedScale Scale of the element while it is pressed. 1 keeps the full size.
- * @param isHapticEnabled Whether a completed tap plays the light tap haptic. A press held as long as a long press stays
- * silent, even when it ends in a click.
+ * @param isHapticEnabled Whether a completed tap plays the light tap haptic. A press held for a long press, or up to
+ * 100 ms less, stays silent, even when it ends in a click.
  */
 @Immutable
 data class PressFeedback(

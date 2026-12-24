@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import core.presentation.motion.NavTransitions
 import core.presentation.motion.PressFeedback
 import core.presentation.motion.ProvidePressFeedback
 import core.presentation.motion.pressClickable
+import core.presentation.motion.pressFeedback
 import core.presentation.motion.pressScale
 import core.presentation.theme.CoreMediumTextStyle
 import deveng_core_kmp.sample.composeapp.generated.resources.Res
@@ -142,6 +144,7 @@ private fun MotionDemoPressCard() {
 private fun MotionDemoPressFeedback() {
     var isPressFeedbackEnabled by remember { mutableStateOf(true) }
     var pressCount by remember { mutableStateOf(0) }
+    val textButtonInteractionSource = remember { MutableInteractionSource() }
     val pressFeedback = if (isPressFeedbackEnabled) {
         PressFeedback(pressedScale = MotionTokens.PRESSED_SCALE, isHapticEnabled = true)
     } else {
@@ -185,6 +188,14 @@ private fun MotionDemoPressFeedback() {
                 color = Color.White,
                 style = CoreMediumTextStyle().copy(fontSize = 16.sp),
             )
+        }
+
+        TextButton(
+            modifier = Modifier.pressFeedback(interactionSource = textButtonInteractionSource),
+            interactionSource = textButtonInteractionSource,
+            onClick = { pressCount++ },
+        ) {
+            Text(text = "Material TextButton with pressFeedback")
         }
     }
 }
