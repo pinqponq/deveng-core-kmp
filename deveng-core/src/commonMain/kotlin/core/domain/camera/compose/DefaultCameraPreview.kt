@@ -37,6 +37,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -100,7 +101,7 @@ import core.util.multiplatform.Platform
 import kotlinx.coroutines.launch
 import kotlin.math.max
 
-private enum class CameraCaptureMode { Photo, Video }
+internal enum class CameraCaptureMode { Photo, Video }
 
 /** AE compensation steps when moon boost is on (from baseline); larger than 2 for a visible delta on preview. */
 private const val ExposureBoostSteps = 6
@@ -332,6 +333,7 @@ private fun formatRecordingProgress(elapsedMs: Long, maxDurationMs: Long): Strin
  * @param isShutterEnabled When false, the shutter takes no photo and starts no recording, for example while the app takes a photo itself. An in-progress recording can still be stopped.
  * @param isBurstCaptureEnabled When false, a shutter tap is ignored while the camera has not answered the photo before it. When true (default), the next photo can already be requested, up to the limit of the platform (see [CameraController.isAcceptingPhotoCapture]).
  * @param shutterCenterContent Drawn inside the shutter's inner circle (e.g. an icon and a "Send" label) while not recording. Null (default) keeps the plain inner circle.
+ * @param shutterFill Fills the shutter's inner circle while a photo is being taken, under [shutterCenterContent]. The shutter is not dimmed while it is set, also when [isShutterEnabled] is false. Not drawn while recording. Null (default) draws nothing.
  * @param extraBottomChromePadding Additional bottom padding added below the bottom control chrome (zoom chips, shutter, gallery, mode row), on top of the default gap, to lift it above a host overlay such as a floating bottom navigation bar. Defaults to 0.dp (no change); hosts with such an overlay pass a positive value.
  * @param modifier Modifier for the root layout.
  */
@@ -362,6 +364,7 @@ fun DefaultCameraPreview(
     extraBottomChromePadding: Dp = 0.dp,
     shutterGlowColor: Color? = null,
     shutterCenterContent: (@Composable () -> Unit)? = null,
+    shutterFill: ShutterFill? = null,
     isShutterFlashEnabled: Boolean = true,
     isShutterEnabled: Boolean = true,
     isBurstCaptureEnabled: Boolean = true,
@@ -370,6 +373,7 @@ fun DefaultCameraPreview(
     val scope = rememberCoroutineScope()
     /** True from photo shutter pipeline until [onImageCaptured] returns; avoids thumbnail taps before [thumbnailSaveInProgress] can flip. */
     var awaitingThumbnailUnlockAfterCapture by remember { mutableStateOf(false) }
+    var photosAwaitingAnswerCount by remember { mutableIntStateOf(0) }
     val thumbnailBusy = thumbnailSaveInProgress || awaitingThumbnailUnlockAfterCapture
     val recordingUiState by (stateHolder?.uiState?.collectAsState(CameraUIState())
         ?: remember { mutableStateOf(CameraUIState()) })
@@ -603,10 +607,11 @@ fun DefaultCameraPreview(
         // the disabled-shutter recomposition ever lands. Setting the flag synchronously here
         // (not after the capture resolves) closes that race down to a single Compose frame.
         if (!isShutterUsable(isShutterEnabled, singleCaptureModeEnabled, hasClaimedSingleCapture)) return@capturePhoto
-        if (!isPhotoTapAccepted(isBurstCaptureEnabled, isPhotoAwaitingAnswer = awaitingThumbnailUnlockAfterCapture)) return@capturePhoto
+        if (!isPhotoTapAccepted(isBurstCaptureEnabled, isPhotoAwaitingAnswer = photosAwaitingAnswerCount > 0)) return@capturePhoto
         if (!controller.isAcceptingPhotoCapture) return@capturePhoto
         if (singleCaptureModeEnabled) hasClaimedSingleCapture = true
         awaitingThumbnailUnlockAfterCapture = true
+        photosAwaitingAnswerCount++
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val mode = controller.getFlashMode() ?: FlashMode.OFF
@@ -644,6 +649,7 @@ fun DefaultCameraPreview(
                 onPhotoCaptureFailed(t)
             } finally {
                 awaitingThumbnailUnlockAfterCapture = false
+                photosAwaitingAnswerCount--
             }
         }
     }
@@ -1112,6 +1118,7 @@ fun DefaultCameraPreview(
                         onVideoStop = { stateHolder?.stopRecording() },
                         glowColor = shutterGlowColor,
                         centerContent = shutterCenterContent,
+                        fill = shutterFill,
                     )
                 }
                 Box(
@@ -1368,8 +1375,11 @@ private fun ModeSwitcher(
     }
 }
 
+private const val SHUTTER_FILL_START_ANGLE = -90f
+private const val FULL_CIRCLE_DEGREES = 360f
+
 @Composable
-private fun ShutterButton(
+internal fun ShutterButton(
     mode: CameraCaptureMode,
     isRecording: Boolean,
     recordingDurationMs: Long,
@@ -1380,7 +1390,9 @@ private fun ShutterButton(
     enabled: Boolean = true,
     glowColor: Color? = null,
     centerContent: (@Composable () -> Unit)? = null,
+    fill: ShutterFill? = null,
 ) {
+    val visibleFill = fill.takeUnless { isRecording }
     val isVideoMode = mode == CameraCaptureMode.Video && stateHolder != null
     val outerColor = when {
         isRecording -> Color.Red
@@ -1395,7 +1407,7 @@ private fun ShutterButton(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(72.dp)
-            .alpha(if (enabled) 1f else 0.45f)
+            .alpha(if (enabled || visibleFill != null) 1f else 0.45f)
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -1422,6 +1434,16 @@ private fun ShutterButton(
                 .size(innerSize)
                 .clip(innerShape)
                 .background(innerColor)
+                .drawBehind {
+                    if (visibleFill != null) {
+                        drawArc(
+                            color = visibleFill.color,
+                            startAngle = SHUTTER_FILL_START_ANGLE,
+                            sweepAngle = FULL_CIRCLE_DEGREES * visibleFill.progress(),
+                            useCenter = true,
+                        )
+                    }
+                }
                 .border(
                     width = 2.dp,
                     color = Color.White,

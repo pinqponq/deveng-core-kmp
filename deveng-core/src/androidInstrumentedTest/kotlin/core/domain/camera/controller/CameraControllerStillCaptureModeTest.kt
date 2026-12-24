@@ -66,7 +66,7 @@ class CameraControllerStillCaptureModeTest {
         val results = List(MORE_PHOTOS_THAN_THE_BURST_LIMIT) { controller.takePictureToFile() }
 
         results.forEach { result ->
-            assertEquals("The viewfinder shows no picture.", assertIs<ImageCaptureResult.Error>(result).exception.message)
+            assertEquals("The camera has no viewfinder.", assertIs<ImageCaptureResult.Error>(result).exception.message)
         }
         assertTrue(controller.isAcceptingPhotoCapture)
     }

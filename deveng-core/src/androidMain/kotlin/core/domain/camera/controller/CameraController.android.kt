@@ -21,6 +21,7 @@ import android.util.Range
 import android.util.Size
 import android.view.Display
 import android.view.Surface
+import android.view.View
 import androidx.annotation.OptIn
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.Camera2Interop
@@ -66,6 +67,7 @@ import core.domain.camera.enums.StillCaptureMode
 import core.domain.camera.enums.TorchMode
 import core.domain.camera.plugins.CameraPlugin
 import core.domain.camera.result.ImageCaptureResult
+import core.domain.camera.result.PhotoCaptureTimeoutException
 import core.domain.camera.utils.InvalidConfigurationException
 import core.util.bytearray.toImageBitmap
 import core.domain.camera.utils.MemoryManager
@@ -76,13 +78,16 @@ import core.domain.camera.video.VideoQuality
 import core.util.image.JpegDebugProbe
 import core.util.video.VideoFileDbgProbe
 import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
@@ -1000,18 +1005,11 @@ actual class CameraController(
      * Significantly faster than takePicture() - skips decode/encode cycles.
      */
     actual suspend fun takePictureToFile(): ImageCaptureResult {
-        val isViewfinderFrameRequested = currentStillCaptureMode() == StillCaptureMode.VIEWFINDER_FRAME
-        if (!isViewfinderFrameRequested) return takeQueuedPictureToFile(isViewfinderFrameRequested = false)
-        // PreviewView can only be read on the main thread.
-        return withContext(Dispatchers.Main.immediate) {
-            previewView?.awaitStreaming()
-            takeQueuedPictureToFile(isViewfinderFrameRequested = true)
-        }
+        if (currentStillCaptureMode() == StillCaptureMode.VIEWFINDER_FRAME) return takeViewfinderFrame()
+        return requestPictureToFile()
     }
 
-    private suspend fun takeQueuedPictureToFile(
-        isViewfinderFrameRequested: Boolean,
-    ): ImageCaptureResult = suspendCancellableCoroutine { cont ->
+    private suspend fun requestPictureToFile(): ImageCaptureResult = suspendCancellableCoroutine { cont ->
         if (pendingCaptures.incrementAndGet() > maxConcurrentCaptures) {
             pendingCaptures.decrementAndGet()
             Log.w("CameraK", "Burst queue full, dropping frame")
@@ -1023,37 +1021,50 @@ actual class CameraController(
             continuation = cont,
             onCaptureFinished = { pendingCaptures.decrementAndGet() },
         )
-        if (isViewfinderFrameRequested) {
-            saveViewfinderFrame(completion)
-        } else {
-            performCaptureToFile(completion)
+        performCaptureToFile(completion)
+    }
+
+    /** Runs on the main thread, because a [PreviewView] can only be read there. */
+    private suspend fun takeViewfinderFrame(): ImageCaptureResult = withContext(Dispatchers.Main.immediate) {
+        if (pendingCaptures.incrementAndGet() > maxConcurrentCaptures) {
+            pendingCaptures.decrementAndGet()
+            return@withContext ImageCaptureResult.Error(IllegalStateException("Too many photos are being saved."))
+        }
+        try {
+            saveViewfinderFrame()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (e: Exception) {
+            Log.e("CameraK", "Failed to save the viewfinder frame", e)
+            ImageCaptureResult.Error(e)
+        } finally {
+            pendingCaptures.decrementAndGet()
         }
     }
 
-    private fun saveViewfinderFrame(completion: PhotoCaptureCompletion) {
-        val frame = previewView?.bitmap?.let { screenBitmap -> cropToViewfinder(screenBitmap) }
-        if (frame == null) {
-            completion.complete(ImageCaptureResult.Error(IllegalStateException("The viewfinder shows no picture.")))
-            return
-        }
-        imageProcessingExecutor.execute {
-            val result = try {
-                ImageCaptureResult.Success(frame.toPhotoBytes(imageFormat), frame.asImageBitmap())
-            } catch (e: Exception) {
-                Log.e("CameraK", "Failed to encode the viewfinder frame", e)
-                ImageCaptureResult.Error(e)
-            }
-            Handler(Looper.getMainLooper()).post { completion.complete(result) }
+    private suspend fun saveViewfinderFrame(): ImageCaptureResult {
+        val view = checkNotNull(previewView) { "The camera has no viewfinder." }
+        withTimeoutOrNull(VIEWFINDER_START_TIMEOUT) { view.awaitStreaming() }
+            ?: return ImageCaptureResult.Error(PhotoCaptureTimeoutException(VIEWFINDER_START_TIMEOUT))
+        val screenBitmap = checkNotNull(view.bitmap) { "The viewfinder shows no picture." }
+        val frame = cropToViewfinder(view, screenBitmap)
+        val isFront = cameraLens == CameraLens.FRONT
+        return withContext(imageProcessingExecutor.asCoroutineDispatcher()) {
+            // As with a requested photo, the bytes of the front camera are mirrored and the thumbnail is not.
+            val thumbnail = if (isFront) frame.mirroredHorizontally() else frame
+            ImageCaptureResult.Success(frame.toPhotoBytes(imageFormat), thumbnail.asImageBitmap())
         }
     }
 
     /** [PreviewView.getBitmap] has the size of the view, so the empty bars around the camera picture are cut off. */
-    private fun cropToViewfinder(screenBitmap: Bitmap): Bitmap {
-        val previewInfo = preview?.resolutionInfo ?: return screenBitmap
+    private fun cropToViewfinder(view: PreviewView, screenBitmap: Bitmap): Bitmap {
+        val previewInfo = preview?.resolutionInfo
+        if (previewInfo == null || view.scaleType != PreviewView.ScaleType.FIT_END) return screenBitmap
         val bounds = viewfinderBounds(
             viewSize = Size(screenBitmap.width, screenBitmap.height),
             streamSize = Size(previewInfo.cropRect.width(), previewInfo.cropRect.height()),
             streamRotationDegrees = previewInfo.rotationDegrees,
+            isRightToLeft = view.layoutDirection == View.LAYOUT_DIRECTION_RTL,
         )
         return Bitmap.createBitmap(screenBitmap, bounds.left, bounds.top, bounds.width(), bounds.height())
     }

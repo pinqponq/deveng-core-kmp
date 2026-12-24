@@ -624,6 +624,7 @@ private fun CameraContent(onBack: () -> Unit) {
                     DefaultCameraPreview(
                         controller = state.controller,
                         hostPlatform = Platform.ANDROID,
+                        isBurstCaptureEnabled = stillCaptureModePickerState.isBurstCaptureEnabled,
                         maxVideoRecordingDurationMs = 90_000L,
                         modifier = Modifier.padding(bottom = 66.dp),
                         thumbnailTopEndContent = {
@@ -670,6 +671,10 @@ private fun CameraContent(onBack: () -> Unit) {
                         options = stillCaptureModePickerState.options,
                         currentModeText = stillCaptureModePickerState.currentModeText,
                         onOverrideSelect = { mode -> stillCaptureModePickerState.selectedOverride = mode },
+                        isBurstCaptureEnabled = stillCaptureModePickerState.isBurstCaptureEnabled,
+                        onBurstCaptureToggle = {
+                            stillCaptureModePickerState.isBurstCaptureEnabled = !stillCaptureModePickerState.isBurstCaptureEnabled
+                        },
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = 48.dp),
@@ -727,6 +732,7 @@ private val StillCaptureModeOverrideLabels: List<Pair<StillCaptureMode?, String>
 private class StillCaptureModePickerState {
     var selectedOverride by mutableStateOf<StillCaptureMode?>(null)
     var currentMode by mutableStateOf<StillCaptureMode?>(null)
+    var isBurstCaptureEnabled by mutableStateOf(true)
 
     val options: List<StillCaptureModeOption>
         get() = StillCaptureModeOverrideLabels.map { (mode, label) ->
@@ -742,6 +748,8 @@ private fun StillCaptureModePicker(
     options: List<StillCaptureModeOption>,
     currentModeText: String,
     onOverrideSelect: (StillCaptureMode?) -> Unit,
+    isBurstCaptureEnabled: Boolean,
+    onBurstCaptureToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -767,6 +775,14 @@ private fun StillCaptureModePicker(
                 )
             }
         }
+        Text(
+            text = "Burst capture: ${if (isBurstCaptureEnabled) "on" else "off"}",
+            color = Color.White,
+            style = CoreRegularTextStyle().copy(fontSize = 12.sp),
+            modifier = Modifier
+                .clickable(onClick = onBurstCaptureToggle)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
         Text(
             text = currentModeText,
             color = Color.White,
