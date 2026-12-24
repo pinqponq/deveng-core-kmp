@@ -196,6 +196,18 @@ class PressFeedbackTest {
     }
 
     @Test
+    fun holdPlainClickable_almostAsLongAsALongPress_staysSilent() = runDesktopComposeUiTest {
+        setFeedbackContent { PlainClickableBox() }
+
+        onNodeWithTag(ELEMENT_TAG).performTouchInput { down(center) }
+        mainClock.advanceTimeBy(ALMOST_LONG_PRESS_MILLIS)
+        releaseTouch()
+
+        assertEquals(1, clickCount)
+        assertEquals(emptyList(), hapticFeedback.performedTypes)
+    }
+
+    @Test
     fun tapAfterLongPress_playsTapHaptic() = runDesktopComposeUiTest {
         setFeedbackContent { PressClickableBox() }
 
@@ -454,6 +466,8 @@ class PressFeedbackTest {
         const val SIZE_TOLERANCE = 1.5f
         const val SETTLE_MILLIS = 1_000L
         const val SHORT_PRESS_MILLIS = 200L
+        // A long press takes 500 ms, and a press in a scrollable list can be reported up to 100 ms late.
+        const val ALMOST_LONG_PRESS_MILLIS = 450L
         const val DEBOUNCE_MILLIS = 600L
         val TAP_HAPTIC = listOf(HapticFeedbackType.VirtualKey)
     }
