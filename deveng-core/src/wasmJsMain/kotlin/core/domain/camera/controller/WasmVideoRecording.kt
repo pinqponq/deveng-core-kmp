@@ -80,11 +80,12 @@ internal class WasmVideoRecording private constructor(
     }
 }
 
+// VP9 is asked for first: Chrome loses the color information of a camera picture in VP8, so the video looks darker.
 private fun startMediaRecorder(cameraStream: JsAny, microphoneStream: JsAny?, videoBitsPerSecond: Int): JsAny = js(
     """
 {
     const tracks = cameraStream.getVideoTracks().concat(microphoneStream ? microphoneStream.getAudioTracks() : []);
-    const types = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+    const types = ['video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4'];
     const mimeType = types.find((type) => MediaRecorder.isTypeSupported(type));
     const options = { videoBitsPerSecond: videoBitsPerSecond };
     if (mimeType) options.mimeType = mimeType;
