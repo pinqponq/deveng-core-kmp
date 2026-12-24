@@ -2,7 +2,8 @@ package core.presentation.motion
 
 /**
  * Default timing and size values of the reveal motion components ([JuiceState], [FlipCard],
- * [CountUpText]), of [swipeToReply] and of debounced clicks. Every component takes these as parameters, so a screen can change them.
+ * [CountUpText]), of [swipeToReply] and of the debounce in
+ * `debouncedCombinedClickable` and CustomIconButton. Every component takes these as parameters, so a screen can change them.
  */
 object MotionDefaults {
     const val POP_PEAK_SCALE = 1.12f

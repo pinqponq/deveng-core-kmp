@@ -1,5 +1,6 @@
 package core.presentation.haptics
 
+import androidx.compose.foundation.Indication
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -20,12 +21,16 @@ import kotlinx.coroutines.launch
  * long-clickable elements already play their own haptic.
  */
 internal data class TapHapticIndication(
-    private val visualIndication: IndicationNodeFactory? = null
+    val visualIndication: IndicationNodeFactory? = null
 ) : IndicationNodeFactory {
 
     override fun create(interactionSource: InteractionSource): DelegatableNode =
         TapHapticIndicationNode(interactionSource = interactionSource, visualIndication = visualIndication)
 }
+
+/** The indication that a [TapHapticIndication] draws, or the indication itself when it plays no haptic. */
+internal fun Indication.withoutTapHaptic(): Indication =
+    (this as? TapHapticIndication)?.visualIndication ?: this
 
 private class TapHapticIndicationNode(
     private val interactionSource: InteractionSource,

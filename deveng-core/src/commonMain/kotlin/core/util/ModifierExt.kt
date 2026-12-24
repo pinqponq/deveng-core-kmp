@@ -1,26 +1,24 @@
 package core.util
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import core.presentation.haptics.withoutTapHaptic
+import core.presentation.motion.MotionDefaults
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 fun Modifier.debouncedCombinedClickable(
-    debounceMillis: Long = 600L,
+    debounceMillis: Long = MotionDefaults.CLICK_DEBOUNCE_MILLIS,
     isDebounce: Boolean = true,
     enabled: Boolean = true,
     onLongClick: (() -> Unit)? = null,
@@ -40,18 +38,20 @@ fun Modifier.debouncedCombinedClickable(
 
 internal fun Modifier.debouncedCombinedClickable(
     interactionSource: MutableInteractionSource,
-    debounceMillis: Long = 600L,
+    isTapHapticAllowed: Boolean = true,
+    debounceMillis: Long = MotionDefaults.CLICK_DEBOUNCE_MILLIS,
     isDebounce: Boolean = true,
     enabled: Boolean = true,
     onLongClick: (() -> Unit)? = null,
     shape: Shape? = null,
     onClick: () -> Unit
 ): Modifier = composed {
-    val clickLatest by rememberUpdatedState(onClick)
     val longLatest by rememberUpdatedState(onLongClick)
-
-    var canClick by remember { mutableStateOf(true) }
-    val scope = rememberCoroutineScope()
+    val debouncedClick = rememberDebouncedClick(
+        debounceMillis = if (isDebounce) debounceMillis else 0L,
+        onClick = onClick
+    )
+    val themeIndication = LocalIndication.current
 
     val modifierWithClip = if (shape != null) {
         this.clip(shape)
@@ -60,19 +60,10 @@ internal fun Modifier.debouncedCombinedClickable(
     }
 
     modifierWithClip.combinedClickable(
-        enabled = enabled,
         interactionSource = interactionSource,
-        onClick = {
-            if (!canClick) return@combinedClickable
-            canClick = false
-            clickLatest()
-            scope.launch {
-                if (isDebounce) {
-                    delay(debounceMillis)
-                }
-                canClick = true
-            }
-        },
+        indication = if (isTapHapticAllowed) themeIndication else themeIndication.withoutTapHaptic(),
+        enabled = enabled,
+        onClick = debouncedClick,
         onLongClick = { longLatest?.invoke() }
     )
 }

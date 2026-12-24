@@ -3,9 +3,9 @@ package core.presentation.motion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -51,7 +51,7 @@ class PressFeedbackTest {
 
         pressAndSettle()
 
-        assertEquals(PRESSED_SIZE, contentWidthDp(), absoluteTolerance = SIZE_TOLERANCE)
+        assertEquals(PRESSED_SIZE, drawnWidthDp(), absoluteTolerance = SIZE_TOLERANCE)
     }
 
     @Test
@@ -59,7 +59,7 @@ class PressFeedbackTest {
         setFeedbackContent(pressFeedback = PressFeedback()) { PressClickableBox() }
 
         pressAndSettle()
-        val pressedWidth = contentWidthDp()
+        val pressedWidth = drawnWidthDp()
         releaseTouch()
         tapElement()
 
@@ -71,13 +71,7 @@ class PressFeedbackTest {
     fun pressPressClickable_nearTheEdgeWithSmallMove_stillClicks() = runDesktopComposeUiTest {
         setFeedbackContent { PressClickableBox() }
 
-        onNodeWithTag(ELEMENT_TAG).performTouchInput { down(Offset(x = 1f, y = centerY)) }
-        mainClock.advanceTimeBy(SHORT_PRESS_MILLIS)
-        onNodeWithTag(ELEMENT_TAG).performTouchInput {
-            moveBy(Offset(x = 0f, y = 1f))
-            up()
-        }
-        waitForIdle()
+        pressNearTheEdgeWithSmallMove()
 
         assertEquals(1, clickCount)
     }
@@ -121,7 +115,7 @@ class PressFeedbackTest {
 
         pressAndSettle()
 
-        assertEquals(FULL_SIZE, contentWidthDp(), absoluteTolerance = SIZE_TOLERANCE)
+        assertEquals(FULL_SIZE, drawnWidthDp(), absoluteTolerance = SIZE_TOLERANCE)
         assertNotEquals(restingColor, centerColor())
     }
 
@@ -201,7 +195,7 @@ class PressFeedbackTest {
 
     @Test
     fun tapPlainClickable_withHaptic_playsTapHaptic() = runDesktopComposeUiTest {
-        setFeedbackContent { Box(modifier = Modifier.size(FULL_SIZE.dp).testTag(ELEMENT_TAG).clickable { clickCount++ }) }
+        setFeedbackContent { PlainClickableBox() }
 
         tapElement()
 
@@ -211,7 +205,7 @@ class PressFeedbackTest {
 
     @Test
     fun moveAwayFromPlainClickable_withHaptic_staysSilent() = runDesktopComposeUiTest {
-        setFeedbackContent { Box(modifier = Modifier.size(FULL_SIZE.dp).testTag(ELEMENT_TAG).clickable { clickCount++ }) }
+        setFeedbackContent { PlainClickableBox() }
 
         onNodeWithTag(ELEMENT_TAG).performTouchInput {
             down(center)
@@ -228,7 +222,7 @@ class PressFeedbackTest {
         setFeedbackContent { FeedbackButton() }
 
         pressAndSettle()
-        val pressedWidth = contentWidthDp()
+        val pressedWidth = drawnWidthDp()
         releaseTouch()
         tapElement()
 
@@ -241,7 +235,7 @@ class PressFeedbackTest {
         setFeedbackContent(pressFeedback = PressFeedback()) { FeedbackButton() }
 
         pressAndSettle()
-        val pressedWidth = contentWidthDp()
+        val pressedWidth = drawnWidthDp()
         releaseTouch()
         tapElement()
 
@@ -251,19 +245,10 @@ class PressFeedbackTest {
 
     @Test
     fun customIconButton_withFeedback_shrinksAndPlaysTapHaptic() = runDesktopComposeUiTest {
-        setFeedbackContent {
-            CustomIconButton(
-                buttonSize = FULL_SIZE.dp,
-                iconModifier = Modifier.size(FULL_SIZE.dp).testTag(CONTENT_TAG),
-                modifier = Modifier.testTag(ELEMENT_TAG),
-                icon = Res.drawable.shared_ic_arrow_next,
-                iconDescription = "",
-                onClick = { clickCount++ }
-            )
-        }
+        setFeedbackContent { FeedbackIconButton() }
 
         pressAndSettle()
-        val pressedWidth = contentWidthDp()
+        val pressedWidth = drawnWidthDp()
         releaseTouch()
         mainClock.advanceTimeBy(SETTLE_MILLIS)
         tapElement()
@@ -272,17 +257,106 @@ class PressFeedbackTest {
         assertEquals(TAP_HAPTIC, hapticFeedback.performedTypes.filter { it == HapticFeedbackType.VirtualKey })
     }
 
-    @Composable
-    private fun FeedbackButton() {
-        Box(modifier = Modifier.size(FULL_SIZE.dp)) {
-            CustomButton(
-                modifier = Modifier.size(FULL_SIZE.dp).testTag(ELEMENT_TAG),
-                contentPadding = PaddingValues(0.dp),
-                textModifier = Modifier.size(FULL_SIZE.dp).testTag(CONTENT_TAG),
-                text = "",
-                onClick = { clickCount++ }
-            )
+    @Test
+    fun pressCustomButton_nearTheEdgeWithSmallMove_stillClicks() = runDesktopComposeUiTest {
+        setFeedbackContent { FeedbackButton() }
+
+        pressNearTheEdgeWithSmallMove()
+
+        assertEquals(1, clickCount)
+    }
+
+    @Test
+    fun pressCustomIconButton_nearTheEdgeWithSmallMove_stillClicks() = runDesktopComposeUiTest {
+        setFeedbackContent { FeedbackIconButton() }
+
+        pressNearTheEdgeWithSmallMove()
+
+        assertEquals(1, clickCount)
+    }
+
+    @Test
+    fun pressCustomButton_whileLoading_keepsSizeAndStaysSilent() = runDesktopComposeUiTest {
+        setFeedbackContent { FeedbackButton(isLoading = true) }
+
+        onNodeWithTag(ELEMENT_TAG).performTouchInput { down(center) }
+        mainClock.autoAdvance = false
+        mainClock.advanceTimeBy(SHORT_PRESS_MILLIS)
+        val pressedWidth = drawnWidthDp()
+        onNodeWithTag(ELEMENT_TAG).performTouchInput { up() }
+        mainClock.advanceTimeBy(SHORT_PRESS_MILLIS)
+
+        assertEquals(FULL_SIZE, pressedWidth, absoluteTolerance = SIZE_TOLERANCE)
+        assertEquals(0, clickCount)
+        assertEquals(emptyList(), hapticFeedback.performedTypes)
+    }
+
+    @Test
+    fun pressCustomIconButton_whenDisabled_keepsSizeAndStaysSilent() = runDesktopComposeUiTest {
+        setFeedbackContent { FeedbackIconButton(isEnabled = false) }
+
+        onNodeWithTag(ELEMENT_TAG).performTouchInput { down(center) }
+        mainClock.advanceTimeBy(SHORT_PRESS_MILLIS)
+        val pressedWidth = drawnWidthDp()
+        releaseTouch()
+
+        assertEquals(FULL_SIZE, pressedWidth, absoluteTolerance = SIZE_TOLERANCE)
+        assertEquals(0, clickCount)
+        assertEquals(emptyList(), hapticFeedback.performedTypes)
+    }
+
+    @Test
+    fun tapPlainClickable_insideTwoProviders_playsOneTapHaptic() = runDesktopComposeUiTest {
+        setFeedbackContent {
+            ProvidePressFeedback(pressFeedback = PressFeedback(isHapticEnabled = true)) { PlainClickableBox() }
         }
+
+        tapElement()
+
+        assertEquals(TAP_HAPTIC, hapticFeedback.performedTypes)
+    }
+
+    @Test
+    fun tapPlainClickable_whenInnerProviderTurnsHapticOff_staysSilent() = runDesktopComposeUiTest {
+        setFeedbackContent {
+            ProvidePressFeedback(pressFeedback = PressFeedback()) { PlainClickableBox() }
+        }
+
+        tapElement()
+
+        assertEquals(1, clickCount)
+        assertEquals(emptyList(), hapticFeedback.performedTypes)
+    }
+
+    @Composable
+    private fun PlainClickableBox() {
+        Box(modifier = Modifier.size(FULL_SIZE.dp).testTag(ELEMENT_TAG).clickable { clickCount++ })
+    }
+
+    @Composable
+    private fun FeedbackButton(isLoading: Boolean = false) {
+        CustomButton(
+            modifier = Modifier.size(FULL_SIZE.dp).testTag(ELEMENT_TAG),
+            containerColor = Color.Red,
+            shape = RoundedCornerShape(0.dp),
+            text = "",
+            isLoading = isLoading,
+            onClick = { clickCount++ }
+        )
+    }
+
+    @Composable
+    private fun FeedbackIconButton(isEnabled: Boolean = true) {
+        CustomIconButton(
+            modifier = Modifier.testTag(ELEMENT_TAG),
+            isEnabled = isEnabled,
+            buttonSize = FULL_SIZE.dp,
+            backgroundColor = Color.Red,
+            iconTint = Color.Red,
+            icon = Res.drawable.shared_ic_arrow_next,
+            iconDescription = "",
+            onClick = { clickCount++ }
+        )
     }
 
     @Composable
@@ -299,7 +373,7 @@ class PressFeedbackTest {
                     onClick = { clickCount++ }
                 )
         ) {
-            Box(modifier = Modifier.size(FULL_SIZE.dp).testTag(CONTENT_TAG).background(Color.Red))
+            Box(modifier = Modifier.size(FULL_SIZE.dp).background(Color.Red))
         }
     }
 
@@ -314,6 +388,16 @@ class PressFeedbackTest {
                 }
             }
         }
+    }
+
+    private fun ComposeUiTest.pressNearTheEdgeWithSmallMove() {
+        onNodeWithTag(ELEMENT_TAG).performTouchInput { down(Offset(x = 1f, y = centerY)) }
+        mainClock.advanceTimeBy(SHORT_PRESS_MILLIS)
+        onNodeWithTag(ELEMENT_TAG).performTouchInput {
+            moveBy(Offset(x = 0f, y = 1f))
+            up()
+        }
+        waitForIdle()
     }
 
     private fun ComposeUiTest.pressAndSettle() {
@@ -331,8 +415,16 @@ class PressFeedbackTest {
         waitForIdle()
     }
 
-    private fun ComposeUiTest.contentWidthDp(): Float =
-        onNodeWithTag(CONTENT_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.width / density.density
+    /** Width of the red element in the middle row of the picture, so it also sees a shrink that only affects drawing. */
+    private fun ComposeUiTest.drawnWidthDp(): Float {
+        val image = onRoot().captureToImage().toPixelMap()
+        val centerRow = (FULL_SIZE / 2 * density.density).toInt()
+        val redPixelCount = (0 until image.width).count { x ->
+            val color = image[x, centerRow]
+            color.red > 0.5f && color.green < 0.5f && color.alpha > 0.5f
+        }
+        return redPixelCount / density.density
+    }
 
     private fun ComposeUiTest.centerColor(): Color {
         val image = onRoot().captureToImage().toPixelMap()
@@ -342,11 +434,10 @@ class PressFeedbackTest {
 
     private companion object {
         const val ELEMENT_TAG = "element"
-        const val CONTENT_TAG = "content"
         const val FULL_SIZE = 100f
         const val PRESSED_SCALE = 0.8f
         const val PRESSED_SIZE = 80f
-        const val SIZE_TOLERANCE = 0.5f
+        const val SIZE_TOLERANCE = 1.5f
         const val SETTLE_MILLIS = 1_000L
         const val SHORT_PRESS_MILLIS = 200L
         const val DEBOUNCE_MILLIS = 600L

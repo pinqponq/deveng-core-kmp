@@ -12,10 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -26,8 +23,8 @@ import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import core.presentation.haptics.TapHapticIndication
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import core.presentation.haptics.withoutTapHaptic
+import core.util.rememberDebouncedClick
 
 private const val PRESSED_ALPHA = 0.7f
 private val DIM_LAYER_MARGIN = 32.dp
@@ -36,7 +33,8 @@ private val DIM_LAYER_MARGIN = 32.dp
  * How pressable elements answer a press. The default changes nothing.
  *
  * @param pressedScale Scale of the element while it is pressed. 1 keeps the full size.
- * @param isHapticEnabled Whether a completed tap plays the light tap haptic.
+ * @param isHapticEnabled Whether a completed tap plays the light tap haptic. A press held as long as a long press stays
+ * silent, even when it ends in a click.
  */
 @Immutable
 data class PressFeedback(
@@ -63,7 +61,8 @@ fun ProvidePressFeedback(
     pressFeedback: PressFeedback,
     content: @Composable () -> Unit
 ) {
-    val themeIndication = LocalIndication.current
+    // An outer ProvidePressFeedback already added its haptic, and this one replaces it.
+    val themeIndication = LocalIndication.current.withoutTapHaptic()
     val indication = remember(themeIndication, pressFeedback.isHapticEnabled) {
         if (pressFeedback.isHapticEnabled && themeIndication is IndicationNodeFactory) {
             TapHapticIndication(visualIndication = themeIndication)
@@ -84,11 +83,12 @@ fun ProvidePressFeedback(
  * Put it before the background, border and content padding. The touch area keeps its full size while the element shrinks.
  *
  * @param shape Shape that clips the element and its press highlight. Pass null for an element with a shadow or with
- * content outside its bounds: nothing is clipped and there is no highlight. While [LocalReduceMotion] is on, such an
- * element dims instead of shrinking.
+ * content outside its bounds: nothing is clipped. Such an element shows the press highlight only when
+ * [PressFeedback.pressedScale] is 1. Otherwise it shrinks, or dims while [LocalReduceMotion] is on.
  * @param enabled Whether the element reacts to presses.
  * @param role Kind of element for accessibility services.
- * @param debounceMillis Minimum gap between two accepted clicks. 0 accepts every click.
+ * @param debounceMillis Minimum gap between two accepted clicks. 0 accepts every click. A tap inside the gap still
+ * gives the press feedback.
  * @param onLongClick Callback invoked on a long press.
  * @param onClick Callback invoked on a click.
  */
@@ -103,8 +103,7 @@ fun Modifier.pressClickable(
 ): Modifier {
     val pressFeedback = LocalPressFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    val coroutineScope = rememberCoroutineScope()
-    var isClickAccepted by remember { mutableStateOf(true) }
+    val debouncedClick = rememberDebouncedClick(debounceMillis = debounceMillis, onClick = onClick)
 
     val pressable = this
         .combinedClickable(
@@ -113,20 +112,10 @@ fun Modifier.pressClickable(
             enabled = enabled,
             role = role,
             onLongClick = onLongClick,
-            onClick = {
-                if (debounceMillis <= 0L) {
-                    onClick()
-                } else if (isClickAccepted) {
-                    isClickAccepted = false
-                    onClick()
-                    coroutineScope.launch {
-                        delay(debounceMillis)
-                        isClickAccepted = true
-                    }
-                }
-            }
+            onClick = debouncedClick
         )
         .pressScale(interactionSource = interactionSource, pressedScale = pressFeedback.pressedScale)
+
     if (shape != null) {
         return pressable
             .clip(shape)
