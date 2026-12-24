@@ -26,6 +26,7 @@ import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalZeroShutterLag
 import androidx.camera.core.FocusMeteringAction
@@ -564,6 +565,7 @@ actual class CameraController(
             Log.e("CameraK", "==> Use case binding failed for $cameraDeviceType: ${exc.message}")
             exc.printStackTrace()
             camera = null
+            boundVendorExtension = null
             if (isSwitchingDeviceType) {
                 isSwitchingDeviceType = false
                 onDeviceTypeSwitchTransition?.invoke(false)
@@ -1014,8 +1016,9 @@ actual class CameraController(
     }
 
     actual fun getCameraSessionDetails(): Map<String, String> = buildMap {
+        val cameraInfo = camera?.cameraInfo ?: return@buildMap
         try {
-            putCameraDetails()
+            putCameraDetails(cameraInfo)
             previewView?.previewStreamState?.value?.let { state -> put("viewfinderState", state.name) }
             preview?.resolutionInfo?.let { info -> put("viewfinderStreamSize", info.resolution.toString()) }
             imageCapture?.resolutionInfo?.let { info -> put("photoSize", info.resolution.toString()) }
@@ -1026,8 +1029,7 @@ actual class CameraController(
     }
 
     @OptIn(ExperimentalCamera2Interop::class)
-    private fun MutableMap<String, String>.putCameraDetails() {
-        val cameraInfo = camera?.cameraInfo ?: return
+    private fun MutableMap<String, String>.putCameraDetails(cameraInfo: CameraInfo) {
         val camera2Info = Camera2CameraInfo.from(cameraInfo)
         val cameraState = cameraInfo.cameraState.value
         put("cameraId", camera2Info.cameraId)

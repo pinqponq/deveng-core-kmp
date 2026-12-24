@@ -37,7 +37,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -373,7 +372,7 @@ fun DefaultCameraPreview(
     val scope = rememberCoroutineScope()
     /** True from photo shutter pipeline until [onImageCaptured] returns; avoids thumbnail taps before [thumbnailSaveInProgress] can flip. */
     var awaitingThumbnailUnlockAfterCapture by remember { mutableStateOf(false) }
-    var photosAwaitingAnswerCount by remember { mutableIntStateOf(0) }
+    val pendingPhotoCounter = remember { PendingPhotoCounter() }
     val thumbnailBusy = thumbnailSaveInProgress || awaitingThumbnailUnlockAfterCapture
     val recordingUiState by (stateHolder?.uiState?.collectAsState(CameraUIState())
         ?: remember { mutableStateOf(CameraUIState()) })
@@ -607,11 +606,10 @@ fun DefaultCameraPreview(
         // the disabled-shutter recomposition ever lands. Setting the flag synchronously here
         // (not after the capture resolves) closes that race down to a single Compose frame.
         if (!isShutterUsable(isShutterEnabled, singleCaptureModeEnabled, hasClaimedSingleCapture)) return@capturePhoto
-        if (!isPhotoTapAccepted(isBurstCaptureEnabled, isPhotoAwaitingAnswer = photosAwaitingAnswerCount > 0)) return@capturePhoto
+        if (!pendingPhotoCounter.isTapAccepted(isBurstCaptureEnabled)) return@capturePhoto
         if (!controller.isAcceptingPhotoCapture) return@capturePhoto
         if (singleCaptureModeEnabled) hasClaimedSingleCapture = true
         awaitingThumbnailUnlockAfterCapture = true
-        photosAwaitingAnswerCount++
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val mode = controller.getFlashMode() ?: FlashMode.OFF
@@ -623,10 +621,12 @@ fun DefaultCameraPreview(
                 }
                 // Queue CameraX capture before engagement callbacks / recomposition so the frame
                 // matches the tap instant (Android ZSL + no main-queue deferral).
-                val result = takeQueuedPicture(
-                    onCaptureQueued = onPhotoCaptureEngaged,
-                    takePicture = { controller.takePictureToFile(timeout = photoCaptureTimeout) },
-                )
+                val result = pendingPhotoCounter.countWhile {
+                    takeQueuedPicture(
+                        onCaptureQueued = onPhotoCaptureEngaged,
+                        takePicture = { controller.takePictureToFile(timeout = photoCaptureTimeout) },
+                    )
+                }
                 if (result is ImageCaptureResult.Success) {
                     lastCapturedBitmap = result.bitmap
                     lastCapturedWithFrontLens = currentCameraLens == CameraLens.FRONT
@@ -649,7 +649,6 @@ fun DefaultCameraPreview(
                 onPhotoCaptureFailed(t)
             } finally {
                 awaitingThumbnailUnlockAfterCapture = false
-                photosAwaitingAnswerCount--
             }
         }
     }
