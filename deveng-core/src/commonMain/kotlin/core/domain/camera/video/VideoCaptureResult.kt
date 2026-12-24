@@ -13,7 +13,7 @@ sealed class VideoCaptureResult {
     /**
      * Recording completed successfully.
      *
-     * @property filePath Absolute path to the saved video file.
+     * @property filePath Absolute path to the saved video file. On the web a `blob:` address of the recording.
      * @property durationMs Actual recorded duration in milliseconds.
      * @property thumbnailBitmap Optional thumbnail (e.g. preview frame captured after recording start). Use for preview without platform-specific extraction.
      */

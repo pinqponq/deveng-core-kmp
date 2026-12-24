@@ -15,14 +15,18 @@ import core.domain.camera.plugins.CameraPlugin
 import core.domain.camera.result.ImageCaptureResult
 import core.domain.camera.video.VideoCaptureResult
 import core.domain.camera.video.VideoConfiguration
+import core.util.CustomLogger
+import core.util.web.ViewportBounds
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.js.JsAny
+import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlinx.browser.document
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,8 +62,11 @@ import org.w3c.dom.HTMLVideoElement
  *
  * ## Video recording
  *
- * WebM-via-MediaRecorder is not implemented yet; `startRecording` throws and
- * `stopRecording` returns an error result.
+ * Recording uses the browser's `MediaRecorder`. The file type depends on the browser: WebM where the browser can
+ * write it, MP4 otherwise. The browser has no file system, so [VideoCaptureResult.Success.filePath] is a `blob:`
+ * address that a `<video>` or `fetch` can read until the page closes or `URL.revokeObjectURL` is called with it.
+ * Like the photo, the recording of the front camera is not flipped. When the user refuses the microphone, the
+ * recording has no sound.
  */
 @OptIn(ExperimentalTime::class)
 actual class CameraController internal constructor(
@@ -76,6 +83,8 @@ actual class CameraController internal constructor(
 
     private var currentLens: CameraLens = initialLens
     private var mediaStream: JsAny? = null
+    private var activeRecording: WasmVideoRecording? = null
+    private var previewBounds: ViewportBounds? = null
 
     /**
      * Full-viewport `<video>` mounted behind the Compose canvas on
@@ -167,7 +176,15 @@ actual class CameraController internal constructor(
         }
     }
 
+    /** Moves the preview to [bounds]; null puts it back over the whole browser window. */
+    internal fun updatePreviewBounds(bounds: ViewportBounds?) {
+        previewBounds = bounds
+        applyPreviewStyle()
+    }
+
     actual fun stopSession() {
+        activeRecording?.discard()
+        activeRecording = null
         stopTracks()
         video.unsafeCast<WasmHtmlVideoSrc>().srcObject = null
         try {
@@ -213,26 +230,58 @@ actual class CameraController internal constructor(
         isFrontCamera: Boolean,
     ): ImageBitmap? = null
 
+    /** Returns the name of the recording; the address of the file is in the result of [stopRecording]. */
     actual suspend fun startRecording(configuration: VideoConfiguration): String {
-        throw UnsupportedOperationException(
-            "Video recording on WASM is not implemented yet; use photo mode.",
+        check(activeRecording == null) { "A recording is already running." }
+        val microphone = if (configuration.enableAudio) openMicrophoneOrNull() else null
+        // The camera can be closed or switched while the browser asks for the microphone, so it is read afterwards.
+        val cameraStream = mediaStream ?: run {
+            microphone?.let(::wasmStopAllTracks)
+            throw IllegalStateException("The browser camera is not open.")
+        }
+        activeRecording = WasmVideoRecording.start(
+            cameraStream = cameraStream,
+            microphoneStream = microphone,
+            videoBitsPerSecond = configuration.quality.bitrateBps,
         )
+        return "${configuration.filePrefix}_${Clock.System.now().toEpochMilliseconds()}"
     }
 
-    actual suspend fun stopRecording(): VideoCaptureResult =
-        VideoCaptureResult.Error(IllegalStateException("Not recording"))
+    actual suspend fun stopRecording(): VideoCaptureResult {
+        val recording = activeRecording
+            ?: return VideoCaptureResult.Error(IllegalStateException("No active recording"))
+        activeRecording = null
+        return recording.stop()
+    }
 
-    /** No recording pipeline on WASM, so there is nothing to post-process. */
     actual suspend fun applyRecordingPostProcessing(result: VideoCaptureResult): VideoCaptureResult = result
 
-    actual suspend fun pauseRecording() {}
-    actual suspend fun resumeRecording() {}
+    actual suspend fun pauseRecording() {
+        activeRecording?.pause()
+    }
+
+    actual suspend fun resumeRecording() {
+        activeRecording?.resume()
+    }
+
+    private suspend fun openMicrophoneOrNull(): JsAny? = try {
+        requestUserMedia(wasmConstraintsMicrophone())
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: Exception) {
+        CustomLogger.log("Web recording has no sound, the microphone was not opened: ${error.stackTraceToString()}")
+        null
+    }
+
+    private fun applyPreviewStyle() {
+        video.setAttribute("style", wasmPreviewVideoStyle(currentLens, previewBounds))
+    }
 
     private suspend fun openCamera() {
         stopTracks()
         val stream = getUserMediaSwitchingLens(currentLens)
         mediaStream = stream
-        video.setAttribute("style", wasmPreviewVideoStyle(currentLens))
+        applyPreviewStyle()
         wasmSetVideoSrcObject(video, stream)
         runCatching { awaitVoidPromise(wasmVideoPlayPromise(video)) }
     }
@@ -260,17 +309,20 @@ actual class CameraController internal constructor(
         mediaStream = null
     }
 
-    private suspend fun getUserMediaSwitchingLens(lens: CameraLens): JsAny = suspendCoroutine { cont ->
+    private suspend fun getUserMediaSwitchingLens(lens: CameraLens): JsAny = requestUserMedia(
+        when (lens) {
+            CameraLens.FRONT -> wasmConstraintsUserFacing()
+            else -> wasmConstraintsEnvironmentFacing()
+        }
+    )
+
+    private suspend fun requestUserMedia(constraints: JsAny): JsAny = suspendCoroutine { cont ->
         val md = wasmNavigatorMediaDevices()
         if (md == null) {
             cont.resumeWithException(
                 IllegalStateException("Camera API unavailable. Use HTTPS or localhost."),
             )
             return@suspendCoroutine
-        }
-        val constraints = when (lens) {
-            CameraLens.FRONT -> wasmConstraintsUserFacing()
-            else -> wasmConstraintsEnvironmentFacing()
         }
         val p = md.getUserMedia(constraints)
         p.then(
@@ -308,7 +360,7 @@ actual class CameraController internal constructor(
 }
 
 /** Stops every track on a [MediaStream] passed as [JsAny] (interop). */
-private fun wasmStopAllTracks(stream: JsAny) {
+internal fun wasmStopAllTracks(stream: JsAny) {
     TracksOwner.stop(stream)
 }
 
