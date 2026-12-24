@@ -15,6 +15,9 @@ internal actual fun rememberCameraFrameAspectRatio(controller: CameraController)
 }
 
 @Composable
+internal actual fun rememberCameraOpenFailure(controller: CameraController): Throwable? = null
+
+@Composable
 internal actual fun CameraFrameSurface(controller: CameraController, modifier: Modifier) {
     CameraPreviewView(controller = controller, modifier = modifier)
 }

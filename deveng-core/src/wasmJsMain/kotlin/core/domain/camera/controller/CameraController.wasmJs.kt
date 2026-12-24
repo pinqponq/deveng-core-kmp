@@ -31,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image
@@ -83,6 +84,7 @@ actual class CameraController internal constructor(
 
     private var currentLens: CameraLens = initialLens
     private var mediaStream: JsAny? = null
+    internal val openFailure = MutableStateFlow<Throwable?>(null)
     private var activeRecording: WasmVideoRecording? = null
     private var previewBounds: ViewportBounds? = null
 
@@ -149,9 +151,7 @@ actual class CameraController internal constructor(
 
     actual fun toggleCameraLens() {
         currentLens = if (currentLens == CameraLens.BACK) CameraLens.FRONT else CameraLens.BACK
-        scope.launch {
-            runCatching { openCamera() }
-        }
+        scope.launch { openCameraReportingFailure() }
     }
 
     actual fun getCameraLens(): CameraLens? = currentLens
@@ -171,9 +171,7 @@ actual class CameraController internal constructor(
         if (video.parentNode == null) {
             document.documentElement?.appendChild(video)
         }
-        scope.launch {
-            runCatching { openCamera() }
-        }
+        scope.launch { openCameraReportingFailure() }
     }
 
     /** Moves the preview to [bounds]; null puts it back over the whole browser window. */
@@ -275,6 +273,18 @@ actual class CameraController internal constructor(
 
     private fun applyPreviewStyle() {
         video.setAttribute("style", wasmPreviewVideoStyle(currentLens, previewBounds))
+    }
+
+    private suspend fun openCameraReportingFailure() {
+        openFailure.value = null
+        try {
+            openCamera()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            CustomLogger.log("Web camera could not be opened: ${error.stackTraceToString()}")
+            openFailure.value = error
+        }
     }
 
     private suspend fun openCamera() {

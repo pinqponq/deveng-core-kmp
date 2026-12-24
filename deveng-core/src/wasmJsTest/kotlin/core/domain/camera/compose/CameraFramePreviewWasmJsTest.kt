@@ -79,9 +79,25 @@ class CameraFramePreviewWasmJsTest {
         assertTrue(controller.video.getAttribute("style").orEmpty().contains("scaleX(-1)"))
     }
 
+    @Test
+    fun framePreview_browserRefusesTheCamera_isReported() = runComposeUiTest {
+        val failures = mutableListOf<Throwable>()
+        setContent { Preview(onCameraUnavailable = failures::add) }
+        waitForIdle()
+
+        controller.openFailure.value = IllegalStateException("refused")
+        waitForIdle()
+
+        assertEquals(listOf("refused"), failures.map { it.message })
+    }
+
     @androidx.compose.runtime.Composable
-    private fun Preview() {
-        CameraFramePreview(controller = controller, modifier = Modifier.size(SPACE_EDGE.dp)) {
+    private fun Preview(onCameraUnavailable: (Throwable) -> Unit = {}) {
+        CameraFramePreview(
+            controller = controller,
+            modifier = Modifier.size(SPACE_EDGE.dp),
+            onCameraUnavailable = onCameraUnavailable,
+        ) {
             Box(Modifier.fillMaxSize().testTag(OVERLAY_TAG))
         }
     }

@@ -3,6 +3,7 @@ package core.domain.camera.compose
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,10 @@ internal actual fun rememberCameraFrameAspectRatio(controller: CameraController)
     }
     return aspectRatio
 }
+
+@Composable
+internal actual fun rememberCameraOpenFailure(controller: CameraController): Throwable? =
+    controller.openFailure.collectAsState().value
 
 /**
  * [CameraPreviewView] shows a part of a `<video>` that covers the whole browser window. Here the `<video>` gets the

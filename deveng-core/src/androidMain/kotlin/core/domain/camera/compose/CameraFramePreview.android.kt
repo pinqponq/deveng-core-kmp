@@ -8,6 +8,9 @@ import core.domain.camera.controller.CameraController
 internal actual fun rememberCameraFrameAspectRatio(controller: CameraController): Float? = phoneCameraFrameAspectRatio()
 
 @Composable
+internal actual fun rememberCameraOpenFailure(controller: CameraController): Throwable? = null
+
+@Composable
 internal actual fun CameraFrameSurface(controller: CameraController, modifier: Modifier) {
     CameraPreviewView(controller = controller, modifier = modifier)
 }
