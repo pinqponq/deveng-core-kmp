@@ -52,8 +52,9 @@ actual fun InlineVideoPlayer(
     DisposableEffect(video) {
         val reportFirstFrame: (Event) -> Unit = { currentOnFirstFrameShown() }
         val reportFailure: (Event) -> Unit = {
-            currentOnPlaybackFailed(IllegalStateException("The browser cannot play the video."))
+            currentOnPlaybackFailed(IllegalStateException("The browser cannot play the video: ${video.describeError()}"))
         }
+
         video.addEventListener(FIRST_FRAME_EVENT, reportFirstFrame)
         video.addEventListener(FAILURE_EVENT, reportFailure)
         ensureWasmCameraBootstrap()
@@ -106,6 +107,11 @@ private fun HTMLVideoElement.moveTo(bounds: ViewportBounds) {
     style.width = "${bounds.width}px"
     style.height = "${bounds.height}px"
 }
+
+private fun HTMLVideoElement.describeError(): String = describeMediaError(this)
+
+private fun describeMediaError(video: HTMLVideoElement): String =
+    js("video.error ? video.error.code + ' ' + video.error.message : 'no details'")
 
 private fun HTMLVideoElement.playLoggingRefusal() {
     play().catch { error ->

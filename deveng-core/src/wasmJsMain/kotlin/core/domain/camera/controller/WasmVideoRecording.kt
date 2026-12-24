@@ -9,15 +9,26 @@ import kotlin.js.JsAny
 import kotlin.time.Duration
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
+import org.w3c.dom.url.URL
 
 /** One recording with the browser's `MediaRecorder`. It owns the microphone, which it closes when it ends. */
 internal class WasmVideoRecording private constructor(
     private val recorder: JsAny,
     private val microphoneStream: JsAny?,
 ) {
+    /** Completes when the browser writes the recording. */
+    val recordingStart = CompletableDeferred<Unit>()
     private var recordedBeforePause = Duration.ZERO
-    private var runningSince: TimeMark? = TimeSource.Monotonic.markNow()
+    private var runningSince: TimeMark? = null
+
+    init {
+        onMediaRecorderStarted(recorder) {
+            runningSince = TimeSource.Monotonic.markNow()
+            recordingStart.complete(Unit)
+        }
+    }
 
     suspend fun stop(): VideoCaptureResult {
         val duration = recordedDuration()
@@ -28,7 +39,7 @@ internal class WasmVideoRecording private constructor(
                     closeMicrophone()
                     val result = address?.let { VideoCaptureResult.Success(it, duration.inWholeMilliseconds) }
                         ?: VideoCaptureResult.Error(IllegalStateException("The browser recorded no data."))
-                    if (continuation.isActive) continuation.resume(result)
+                    if (continuation.isActive) continuation.resume(result) else address?.let(URL::revokeObjectURL)
                 },
             )
         }
@@ -85,6 +96,9 @@ private fun startMediaRecorder(cameraStream: JsAny, microphoneStream: JsAny?, vi
 }
 """
 )
+
+// The recorder's start event comes later than the call of start(), so the listener is never too late.
+private fun onMediaRecorderStarted(recorder: JsAny, onStarted: () -> Unit): Unit = js("{ recorder.onstart = () => onStarted(); }")
 
 // The browser stops the recorder itself when the camera is unplugged or its permission is withdrawn. The recorded
 // data is complete then, so it is used as it is.

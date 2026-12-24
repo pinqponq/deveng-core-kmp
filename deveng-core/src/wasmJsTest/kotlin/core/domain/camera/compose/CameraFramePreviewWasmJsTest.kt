@@ -5,6 +5,9 @@ package core.domain.camera.compose
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -85,10 +88,23 @@ class CameraFramePreviewWasmJsTest {
         setContent { Preview(onCameraUnavailable = failures::add) }
         waitForIdle()
 
-        controller.openFailure.value = IllegalStateException("refused")
+        controller.reportOpenFailure(IllegalStateException("refused"))
         waitForIdle()
 
-        assertEquals(listOf("refused"), failures.map { it.message })
+        assertEquals(listOf<String?>("refused"), failures.map { it.message })
+    }
+
+    @Test
+    fun framePreview_leavingTheScreen_putsThePreviewBackOverTheWholeWindow() = runComposeUiTest {
+        var isShown by mutableStateOf(true)
+        setContent { if (isShown) Preview() }
+        setFrameSize(controller.video, width = 1280, height = 640)
+        waitForIdle()
+
+        isShown = false
+        waitForIdle()
+
+        assertEquals("100vw", controller.video.style.width)
     }
 
     @androidx.compose.runtime.Composable

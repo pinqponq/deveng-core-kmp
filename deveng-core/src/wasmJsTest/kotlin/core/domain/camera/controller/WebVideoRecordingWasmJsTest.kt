@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalWasmJsInterop::class)
+@file:OptIn(ExperimentalWasmJsInterop::class, ExperimentalCoroutinesApi::class)
 
 package core.domain.camera.controller
 
@@ -16,7 +16,12 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -56,7 +61,7 @@ class WebVideoRecordingWasmJsTest {
     fun startRecording_withSound_opensTheMicrophoneAndStopClosesIt() = runTest {
         openCamera()
         controller.startRecording(VideoConfiguration(enableAudio = true))
-        recordUntilDataCanExist()
+        realDelay(RECORDING_MILLIS)
         assertEquals("live", microphoneTrackState())
 
         assertIs<VideoCaptureResult.Success>(controller.stopRecording())
@@ -99,6 +104,54 @@ class WebVideoRecordingWasmJsTest {
     }
 
     @Test
+    fun startRecording_twiceWhileTheBrowserAsksForTheMicrophone_startsOnlyOneRecording() = runTest {
+        openCamera()
+        val firstStart = async { controller.startRecording(VideoConfiguration(enableAudio = true)) }
+        runCurrent()
+
+        assertFailsWith<IllegalStateException> { controller.startRecording(VideoConfiguration(enableAudio = true)) }
+
+        firstStart.await()
+        assertEquals("live", microphoneTrackState())
+    }
+
+    @Test
+    fun toggleCameraLens_whileRecording_keepsTheCamera() = runTest {
+        openCamera()
+        controller.startRecording(VideoConfiguration(enableAudio = false))
+
+        controller.toggleCameraLens()
+
+        assertEquals(CameraLens.FRONT, controller.getCameraLens())
+    }
+
+    @Test
+    fun resumeRecording_afterAPause_countsTheTimeAgain() = runTest {
+        openCamera()
+        controller.startRecording(VideoConfiguration(enableAudio = false))
+        controller.awaitRecordedData()
+        controller.pauseRecording()
+        controller.resumeRecording()
+        recordUntilDataCanExist()
+
+        val result = assertIs<VideoCaptureResult.Success>(controller.stopRecording())
+
+        assertTrue(result.durationMs >= RECORDING_MILLIS)
+    }
+
+    @Test
+    fun startSession_whenTheBrowserRefusesTheCamera_reportsTheFailure() = runTest {
+        refuseCamera()
+
+        controller.startSession()
+
+        val failure = withContext(Dispatchers.Default) {
+            withTimeout(CAMERA_TIMEOUT_MILLIS) { controller.openFailure.filterNotNull().first() }
+        }
+        assertEquals("refused", failure.message)
+    }
+
+    @Test
     fun stopRecording_withoutARecording_returnsAnError() = runTest {
         assertIs<VideoCaptureResult.Error>(controller.stopRecording())
     }
@@ -134,8 +187,13 @@ class WebVideoRecordingWasmJsTest {
         }
     }
 
-    private suspend fun recordUntilDataCanExist() = realDelay(RECORDING_MILLIS)
+    private suspend fun recordUntilDataCanExist() {
+        controller.awaitRecordedData()
+        realDelay(RECORDING_MILLIS)
+    }
 
+    // The fake microphone gives no sound, and the browser reports the start only once every track has data. Recordings
+    // with sound therefore wait without awaitRecordedData().
     // The browser's recorder runs in real time, so the virtual time of runTest cannot move it.
     private suspend fun realDelay(millis: Long) = withContext(Dispatchers.Default) { delay(millis) }
 
@@ -156,12 +214,13 @@ private fun installFakeCamera(): Unit = js(
     canvas.height = 48;
     const context = canvas.getContext('2d');
     const audio = new AudioContext();
-    const fake = { getUserMedia: media.getUserMedia, audio: audio, microphone: null, isMicrophoneRefused: false };
+    const fake = { getUserMedia: media.getUserMedia, audio: audio, microphone: null, isMicrophoneRefused: false, isCameraRefused: false };
     fake.timer = setInterval(() => {
         context.fillStyle = 'rgb(' + (Date.now() % 255) + ',80,80)';
         context.fillRect(0, 0, 64, 48);
     }, 30);
     media.getUserMedia = (constraints) => {
+        if (constraints.video && fake.isCameraRefused) return Promise.reject(new Error('refused'));
         if (constraints.video) return Promise.resolve(canvas.captureStream(30));
         if (fake.isMicrophoneRefused) return Promise.reject(new Error('refused'));
         fake.microphone = audio.createMediaStreamDestination().stream;
@@ -184,6 +243,8 @@ private fun removeFakeCamera(): Unit = js(
 )
 
 private fun refuseMicrophone(): Unit = js("{ globalThis.devengFakeCamera.isMicrophoneRefused = true; }")
+
+private fun refuseCamera(): Unit = js("{ globalThis.devengFakeCamera.isCameraRefused = true; }")
 
 private fun microphoneTrackState(): String = js(
     "globalThis.devengFakeCamera.microphone ? globalThis.devengFakeCamera.microphone.getAudioTracks()[0].readyState : 'none'"

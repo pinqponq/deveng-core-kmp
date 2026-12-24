@@ -51,7 +51,7 @@ actual fun InlineVideoPlayer(
     DisposableEffect(playerHost) {
         var isFirstFrameReported = false
         playerHost.onEvent = { event ->
-            if (event is MediaPlayerEvent.CurrentTimeChange && !isFirstFrameReported) {
+            if (event is MediaPlayerEvent.BufferChange && !event.isBuffering && !isFirstFrameReported) {
                 isFirstFrameReported = true
                 currentOnFirstFrameShown()
             }

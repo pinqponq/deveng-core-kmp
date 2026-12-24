@@ -21,6 +21,7 @@ import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerActionAtItemEndNone
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
+import platform.AVFoundation.AVPlayerItemFailedToPlayToEndTimeNotification
 import platform.AVFoundation.AVPlayerItemStatusFailed
 import platform.AVFoundation.AVPlayerLayer
 import platform.AVFoundation.actionAtItemEnd
@@ -28,6 +29,7 @@ import platform.AVFoundation.currentItem
 import platform.AVFoundation.muted
 import platform.AVFoundation.pause
 import platform.AVFoundation.play
+import platform.AVFoundation.preventsDisplaySleepDuringVideoPlayback
 import platform.AVFoundation.seekToTime
 import platform.AVFoundation.status
 import platform.CoreGraphics.CGRectZero
@@ -66,33 +68,29 @@ actual fun InlineVideoPlayer(
         ) { _ ->
             if (currentIsLooping) player.seekToTime(kCMTimeZero.readValue())
         }
+        val failureObserver = NSNotificationCenter.defaultCenter.addObserverForName(
+            name = AVPlayerItemFailedToPlayToEndTimeNotification,
+            `object` = player.currentItem,
+            queue = NSOperationQueue.mainQueue,
+        ) { _ -> currentOnPlaybackFailed(player.playbackFailure()) }
         onDispose {
             NSNotificationCenter.defaultCenter.removeObserver(endObserver)
+            NSNotificationCenter.defaultCenter.removeObserver(failureObserver)
+            InlineVideoAudioSession.stopSound(player)
             player.pause()
             playerView.playerLayer.player = null
         }
     }
 
     LaunchedEffect(player, isMuted) {
-        useInlineVideoAudioSession(isMuted)
+        InlineVideoAudioSession.prepareFor(player, isMuted)
         player.muted = isMuted
     }
 
     LaunchedEffect(player, isPlaying) { if (isPlaying) player.play() else player.pause() }
 
     LaunchedEffect(player) {
-        while (!playerView.playerLayer.readyForDisplay) {
-            val item = player.currentItem
-            if (item == null || item.status == AVPlayerItemStatusFailed) {
-                currentOnPlaybackFailed(
-                    IllegalStateException("The video cannot be played: ${item?.error?.localizedDescription}")
-                )
-                return@LaunchedEffect
-            }
-
-            delay(FIRST_FRAME_POLL_INTERVAL_MILLIS)
-        }
-        currentOnFirstFrameShown()
+        if (playerView.awaitFirstFrame(player)) currentOnFirstFrameShown() else currentOnPlaybackFailed(player.playbackFailure())
     }
 
     UIKitView(
@@ -109,8 +107,13 @@ actual fun InlineVideoPlayer(
 private fun createInlinePlayer(videoUrl: String): AVPlayer {
     val address = if (videoUrl.startsWith("/")) NSURL.fileURLWithPath(videoUrl) else NSURL.URLWithString(videoUrl)
     val item = address?.let { AVPlayerItem(uRL = it) }
-    return AVPlayer(playerItem = item).apply { actionAtItemEnd = AVPlayerActionAtItemEndNone }
+    return AVPlayer(playerItem = item).apply {
+        actionAtItemEnd = AVPlayerActionAtItemEndNone
+        preventsDisplaySleepDuringVideoPlayback = false
+    }
 }
+
+private fun AVPlayer.playbackFailure() = IllegalStateException("The video cannot be played: ${currentItem?.error}")
 
 private class InlineVideoPlayerView : UIView(frame = CGRectZero.readValue()) {
     val playerLayer = AVPlayerLayer()
@@ -118,6 +121,17 @@ private class InlineVideoPlayerView : UIView(frame = CGRectZero.readValue()) {
     init {
         playerLayer.videoGravity = AVLayerVideoGravityResizeAspectFill
         layer.addSublayer(playerLayer)
+    }
+
+    /** False when the video cannot be loaded. */
+    suspend fun awaitFirstFrame(player: AVPlayer): Boolean {
+        while (!playerLayer.readyForDisplay) {
+            val item = player.currentItem
+            if (item == null || item.status == AVPlayerItemStatusFailed) return false
+            delay(FIRST_FRAME_POLL_INTERVAL_MILLIS)
+        }
+
+        return true
     }
 
     // Without this the layer glides to its new size with the system's default animation while a list scrolls.

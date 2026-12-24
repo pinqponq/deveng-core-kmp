@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
  *
  * The player does not stop by itself when the app goes to the background: set [isPlaying] to false then.
  *
+ * A video with sound pauses the music of other apps. When another app then takes the sound, the video plays on silently.
  * On iOS a muted video lets the music of other apps play on, and the sound is heard also when the silent switch is on.
  * On the web the element is placed behind the Compose canvas, like [core.presentation.component.mediaviewer.MediaViewerVideoPage]
  * does, so an ancestor with an alpha below 1 hides it.

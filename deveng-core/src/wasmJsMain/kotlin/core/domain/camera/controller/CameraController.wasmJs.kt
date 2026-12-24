@@ -31,7 +31,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image
@@ -84,8 +88,11 @@ actual class CameraController internal constructor(
 
     private var currentLens: CameraLens = initialLens
     private var mediaStream: JsAny? = null
-    internal val openFailure = MutableStateFlow<Throwable?>(null)
-    private var activeRecording: WasmVideoRecording? = null
+    private val _openFailure = MutableStateFlow<Throwable?>(null)
+    internal val openFailure: StateFlow<Throwable?> = _openFailure.asStateFlow()
+    internal var activeRecording: WasmVideoRecording? = null
+        private set
+    private var isRecordingStarting = false
     private var previewBounds: ViewportBounds? = null
 
     /**
@@ -150,6 +157,11 @@ actual class CameraController internal constructor(
     actual fun getTorchMode(): TorchMode? = null
 
     actual fun toggleCameraLens() {
+        if (activeRecording != null || isRecordingStarting) {
+            CustomLogger.log("The camera is not switched while it records, because that ends the recorded picture.")
+            return
+        }
+
         currentLens = if (currentLens == CameraLens.BACK) CameraLens.FRONT else CameraLens.BACK
         scope.launch { openCameraReportingFailure() }
     }
@@ -174,7 +186,6 @@ actual class CameraController internal constructor(
         scope.launch { openCameraReportingFailure() }
     }
 
-    /** Moves the preview to [bounds]; null puts it back over the whole browser window. */
     internal fun updatePreviewBounds(bounds: ViewportBounds?) {
         previewBounds = bounds
         applyPreviewStyle()
@@ -230,19 +241,30 @@ actual class CameraController internal constructor(
 
     /** Returns the name of the recording; the address of the file is in the result of [stopRecording]. */
     actual suspend fun startRecording(configuration: VideoConfiguration): String {
-        check(activeRecording == null) { "A recording is already running." }
+        check(activeRecording == null && !isRecordingStarting) { "A recording is already running." }
+        isRecordingStarting = true
+        try {
+            activeRecording = openRecording(configuration)
+        } finally {
+            isRecordingStarting = false
+        }
+
+        return "${configuration.filePrefix}_${Clock.System.now().toEpochMilliseconds()}"
+    }
+
+    private suspend fun openRecording(configuration: VideoConfiguration): WasmVideoRecording {
         val microphone = if (configuration.enableAudio) openMicrophoneOrNull() else null
         // The camera can be closed or switched while the browser asks for the microphone, so it is read afterwards.
         val cameraStream = mediaStream ?: run {
             microphone?.let(::wasmStopAllTracks)
             throw IllegalStateException("The browser camera is not open.")
         }
-        activeRecording = WasmVideoRecording.start(
+
+        return WasmVideoRecording.start(
             cameraStream = cameraStream,
             microphoneStream = microphone,
             videoBitsPerSecond = configuration.quality.bitrateBps,
         )
-        return "${configuration.filePrefix}_${Clock.System.now().toEpochMilliseconds()}"
     }
 
     actual suspend fun stopRecording(): VideoCaptureResult {
@@ -276,20 +298,29 @@ actual class CameraController internal constructor(
     }
 
     private suspend fun openCameraReportingFailure() {
-        openFailure.value = null
+        _openFailure.value = null
         try {
             openCamera()
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Exception) {
-            CustomLogger.log("Web camera could not be opened: ${error.stackTraceToString()}")
-            openFailure.value = error
+            reportOpenFailure(error)
         }
+    }
+
+    internal fun reportOpenFailure(error: Exception) {
+        CustomLogger.log("Web camera could not be opened: ${error.stackTraceToString()}")
+        _openFailure.value = error
     }
 
     private suspend fun openCamera() {
         stopTracks()
         val stream = getUserMediaSwitchingLens(currentLens)
+        if (!currentCoroutineContext().isActive) {
+            // The browser answers the camera request even after the screen has closed.
+            wasmStopAllTracks(stream)
+            throw CancellationException("The camera screen closed before the browser opened the camera")
+        }
         mediaStream = stream
         applyPreviewStyle()
         wasmSetVideoSrcObject(video, stream)

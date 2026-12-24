@@ -23,8 +23,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+
+// A recording without data still has to stop at its maximum duration.
+private const val RECORDED_DATA_TIMEOUT_MILLIS = 10_000L
 
 /**
  * Pure Kotlin state holder for camera operations.
@@ -566,7 +570,7 @@ class CameraKStateHolder(
 
                 // Start duration ticker with pause-aware elapsed tracking
                 recordingTimerJob = coroutineScope.launch {
-                    currentController.awaitRecordedData()
+                    withTimeoutOrNull(RECORDED_DATA_TIMEOUT_MILLIS) { currentController.awaitRecordedData() }
                     var startMs = Clock.System.now().toEpochMilliseconds()
                     var pausedAccumulatorMs = 0L
                     var pauseStartMs = 0L
@@ -612,7 +616,7 @@ class CameraKStateHolder(
                         } ?: break
 
                         path = chainedPath
-                        currentController.awaitRecordedData()
+                        withTimeoutOrNull(RECORDED_DATA_TIMEOUT_MILLIS) { currentController.awaitRecordedData() }
                         startMs = Clock.System.now().toEpochMilliseconds()
                         pausedAccumulatorMs = 0L
                         pauseStartMs = 0L

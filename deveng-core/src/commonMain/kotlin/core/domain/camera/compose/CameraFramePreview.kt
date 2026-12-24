@@ -21,7 +21,8 @@ import core.domain.camera.controller.CameraController
  *
  * On the web and on desktop the shape of the frame is known only after the camera delivers its first picture. Until
  * then neither the preview nor [frameOverlay] is shown. On Android and iOS the camera has to be configured with
- * [core.domain.camera.enums.AspectRatio.RATIO_9_16], which is the default.
+ * [core.domain.camera.enums.AspectRatio.RATIO_9_16], which is the default, and with a target resolution of at most
+ * 1080 x 1920: for larger photos iOS can switch to 4:3 frames.
  *
  * @param controller The initialized camera controller.
  * @param modifier Modifier to be applied to the space the frame is centered in.
@@ -59,6 +60,5 @@ internal expect fun rememberCameraFrameAspectRatio(controller: CameraController)
 @Composable
 internal expect fun rememberCameraOpenFailure(controller: CameraController): Throwable?
 
-/** Draws the camera frames into bounds that have the shape of the frame. */
 @Composable
 internal expect fun CameraFrameSurface(controller: CameraController, modifier: Modifier)
