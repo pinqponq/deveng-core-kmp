@@ -177,8 +177,8 @@ actual class CameraController(
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         cameraProviderFuture.addListener({
             try {
-                cameraProvider = cameraProviderFuture.get()
-                val provider = cameraProvider ?: return@addListener
+                val provider = cameraProviderFuture.get()
+                cameraProvider = provider
                 val extensionsFuture = ExtensionsManager.getInstanceAsync(context, provider)
                 extensionsFuture.addListener(
                     {
@@ -193,13 +193,20 @@ actual class CameraController(
                     ContextCompat.getMainExecutor(context),
                 )
             } catch (exc: Exception) {
-                Log.e("CameraK", "==> Use case binding failed for $cameraDeviceType: ${exc.message}")
-                exc.printStackTrace()
-                camera = null
-                boundVendorExtension = null
-                onCameraReady()
+                endFailedBinding(cause = exc, onCameraReady = onCameraReady)
             }
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    private fun endFailedBinding(cause: Exception, onCameraReady: () -> Unit) {
+        Log.e("CameraK", "==> Use case binding failed for $cameraDeviceType: ${cause.message}", cause)
+        camera = null
+        boundVendorExtension = null
+        if (isSwitchingDeviceType) {
+            isSwitchingDeviceType = false
+            onDeviceTypeSwitchTransition?.invoke(false)
+        }
+        onCameraReady()
     }
 
     /**
@@ -563,15 +570,7 @@ actual class CameraController(
                 onDeviceTypeSwitchTransition?.invoke(false)
             }
         } catch (exc: Exception) {
-            Log.e("CameraK", "==> Use case binding failed for $cameraDeviceType: ${exc.message}")
-            exc.printStackTrace()
-            camera = null
-            boundVendorExtension = null
-            if (isSwitchingDeviceType) {
-                isSwitchingDeviceType = false
-                onDeviceTypeSwitchTransition?.invoke(false)
-            }
-            onCameraReady()
+            endFailedBinding(cause = exc, onCameraReady = onCameraReady)
         }
     }
 
