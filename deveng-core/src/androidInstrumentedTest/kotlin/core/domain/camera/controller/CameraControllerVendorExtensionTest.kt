@@ -46,7 +46,7 @@ class CameraControllerVendorExtensionTest {
     }
 
     @Test
-    fun setStillCaptureModeOverride_withoutTheVendorExtension_takesAPhotoOfTheSameSize() = withBoundCamera { controller ->
+    fun setStillCaptureModeOverride_withoutTheVendorExtension_takesAPhotoOfTheSameSize() = withBoundCamera { controller, _ ->
         val sizeBefore = controller.getCameraSessionDetails()["photoSize"]
 
         controller.setStillCaptureModeOverride(StillCaptureMode.MAXIMIZE_QUALITY, isVendorExtensionEnabled = false)
@@ -57,7 +57,16 @@ class CameraControllerVendorExtensionTest {
     }
 
     @Test
-    fun getCameraSessionDetails_withABoundCamera_reportsTheCameraAndTheViewfinder() = withBoundCamera { controller ->
+    fun setStillCaptureModeOverride_whileAnEarlierBindIsStillRunning_waitsForItsOwnBind() = withBoundCamera { controller, previewView ->
+        controller.bindCamera(previewView)
+
+        controller.setStillCaptureModeOverride(StillCaptureMode.MINIMIZE_LATENCY)
+
+        assertIs<ImageCaptureResult.Success>(controller.takePictureToFile())
+    }
+
+    @Test
+    fun getCameraSessionDetails_withABoundCamera_reportsTheCameraAndTheViewfinder() = withBoundCamera { controller, _ ->
         controller.takePictureToFile()
 
         val details = controller.getCameraSessionDetails()
@@ -67,7 +76,7 @@ class CameraControllerVendorExtensionTest {
         assertTrue("cameraId" in details && "photoSize" in details && "hardwareLevel" in details)
     }
 
-    private fun withBoundCamera(test: suspend (CameraController) -> Unit) {
+    private fun withBoundCamera(test: suspend (CameraController, PreviewView) -> Unit) {
         val testResult = CompletableDeferred<Unit>()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
@@ -84,7 +93,7 @@ class CameraControllerVendorExtensionTest {
                     testResult.completeWith(
                         runCatching {
                             cameraReady.await()
-                            test(controller)
+                            test(controller, previewView)
                         },
                     )
                 }

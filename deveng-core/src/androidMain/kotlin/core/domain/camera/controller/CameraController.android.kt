@@ -195,6 +195,9 @@ actual class CameraController(
             } catch (exc: Exception) {
                 Log.e("CameraK", "==> Use case binding failed for $cameraDeviceType: ${exc.message}")
                 exc.printStackTrace()
+                camera = null
+                boundVendorExtension = null
+                onCameraReady()
             }
         }, ContextCompat.getMainExecutor(context))
     }
