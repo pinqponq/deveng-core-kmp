@@ -68,12 +68,12 @@ class VideoRecordingDurationTest {
 
     private fun recordUntilTheMaximumDuration(): VideoCaptureResult.Success {
         val finishedRecording = CompletableDeferred<VideoCaptureResult>()
+        var stateHolder: CameraKStateHolder? = null
         val activity = instrumentation.startActivitySync(
             Intent(instrumentation.targetContext, ComponentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ) as ComponentActivity
         instrumentation.runOnMainSync {
             activity.setContent {
-                var stateHolder: CameraKStateHolder? = null
                 val cameraState by rememberCameraKState(
                     config = CameraConfiguration(cameraLens = CameraLens.BACK),
                     onHolder = { holder -> stateHolder = holder },
