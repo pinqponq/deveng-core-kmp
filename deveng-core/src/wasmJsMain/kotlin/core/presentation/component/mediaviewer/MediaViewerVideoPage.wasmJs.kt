@@ -14,12 +14,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -28,6 +22,8 @@ import core.presentation.component.mediaviewer.internal.VideoControls
 import core.presentation.component.mediaviewer.internal.VideoPlaybackState
 import core.presentation.component.mediaviewer.internal.VideoSeekPosition
 import core.util.CustomLogger
+import core.util.web.clearCanvas
+import core.util.web.onViewportBoundsChange
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlinx.browser.document
 import kotlinx.coroutines.delay
@@ -150,19 +146,14 @@ actual fun MediaViewerVideoPage(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .drawBehind { drawRect(color = Color.Transparent, blendMode = BlendMode.Clear) }
+            .clearCanvas()
             .semantics { contentDescription = videoContentDescription }
-            .onGloballyPositioned { coordinates ->
-                val position = coordinates.positionInWindow()
-                // The size in the window, so a scaled ancestor (zoom, swipe-to-dismiss) scales the video too.
-                val size = coordinates.localToWindow(
-                    Offset(x = coordinates.size.width.toFloat(), y = coordinates.size.height.toFloat()),
-                ) - position
+            .onViewportBoundsChange(density) { bounds ->
                 videoSurface.updateBounds(
-                    left = (position.x / density).toDouble(),
-                    top = (position.y / density).toDouble(),
-                    width = (size.x / density).toDouble(),
-                    height = (size.y / density).toDouble(),
+                    left = bounds.left,
+                    top = bounds.top,
+                    width = bounds.width,
+                    height = bounds.height,
                 )
             },
     ) {
@@ -323,7 +314,7 @@ private fun startPlayback(mediaId: Int, video: HTMLVideoElement) {
     }
 }
 
-private fun releaseElement(video: HTMLVideoElement): Unit = js(
+internal fun releaseElement(video: HTMLVideoElement): Unit = js(
     """
 {
     video.pause();

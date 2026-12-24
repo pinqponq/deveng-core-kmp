@@ -374,6 +374,7 @@ internal fun App() {
         var showQrScannerScreen by remember { mutableStateOf(false) }
         var showScrollToEdgeScreen by remember { mutableStateOf(false) }
         var showPaginatedListStatesScreen by remember { mutableStateOf(false) }
+        var showInlineVideoScreen by remember { mutableStateOf(false) }
         var showSwipeToReplyScreen by remember { mutableStateOf(false) }
         var showMediaViewerScreen by remember { mutableStateOf(false) }
         var showNavigationBarScreen by remember { mutableStateOf(false) }
@@ -405,6 +406,7 @@ internal fun App() {
             showScrollToEdgeScreen -> ScrollToEdgeDemoScreen(onBack = { showScrollToEdgeScreen = false })
             showPaginatedListStatesScreen -> PaginatedListStatesDemoScreen(onBack = { showPaginatedListStatesScreen = false })
             showComponentLayoutThemeScreen -> ComponentLayoutThemeDemoScreen(onBack = { showComponentLayoutThemeScreen = false })
+            showInlineVideoScreen -> InlineVideoDemoScreen(onBack = { showInlineVideoScreen = false })
             showSwipeToReplyScreen -> SwipeToReplyDemoScreen(onBack = { showSwipeToReplyScreen = false })
             showMediaViewerScreen -> MediaViewerDemoScreen(onBack = { showMediaViewerScreen = false })
             showNavigationBarScreen -> NavigationBarDemoScreen(onBack = { showNavigationBarScreen = false })
@@ -419,6 +421,7 @@ internal fun App() {
                 onOpenScrollToEdge = { showScrollToEdgeScreen = true },
                 onOpenPaginatedListStates = { showPaginatedListStatesScreen = true },
                 onOpenComponentLayoutTheme = { showComponentLayoutThemeScreen = true },
+                onOpenInlineVideo = { showInlineVideoScreen = true },
                 onOpenSwipeToReply = { showSwipeToReplyScreen = true },
                 onOpenMediaViewer = { showMediaViewerScreen = true },
                 onOpenNavigationBar = { showNavigationBarScreen = true },
@@ -779,6 +782,7 @@ private fun ThemingDemo(
     onOpenScrollToEdge: () -> Unit = {},
     onOpenPaginatedListStates: () -> Unit = {},
     onOpenComponentLayoutTheme: () -> Unit = {},
+    onOpenInlineVideo: () -> Unit = {},
     onOpenSwipeToReply: () -> Unit = {},
     onOpenMediaViewer: () -> Unit = {},
     onOpenNavigationBar: () -> Unit = {},
@@ -1203,6 +1207,13 @@ private fun ThemingDemo(
                             text = "Open Component Layout Theme Demo",
                             containerColor = Color(0xFF5D4037),
                             onClick = onOpenComponentLayoutTheme
+                        )
+
+                        CustomButton(
+                            modifier = launcherButtonModifier,
+                            text = "Inline video and framed camera",
+                            containerColor = Color(0xFF00796B),
+                            onClick = onOpenInlineVideo
                         )
 
                         CustomButton(

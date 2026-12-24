@@ -3,6 +3,7 @@ package core.domain.camera.state
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.ImageBitmap
 import core.domain.camera.controller.CameraController
+import core.domain.camera.controller.awaitRecordedData
 import core.domain.camera.result.ImageCaptureResult
 import core.domain.camera.video.VideoCaptureResult
 import core.domain.camera.video.VideoConfiguration
@@ -22,8 +23,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+
+// A recording without data still has to stop at its maximum duration.
+private const val RECORDED_DATA_TIMEOUT_MILLIS = 10_000L
 
 /**
  * Pure Kotlin state holder for camera operations.
@@ -531,6 +536,8 @@ class CameraKStateHolder(
     /**
      * Starts video recording.
      * Emits [CameraKEvent.RecordingStarted] on success.
+     * [CameraUIState.recordingDurationMs] counts from the first recorded picture, so the time the camera needs to
+     * start is not taken off the recording.
      * If [VideoConfiguration.maxDurationMs] > 0, auto-stops and emits
      * [CameraKEvent.RecordingMaxDurationReached] followed by [CameraKEvent.RecordingStopped].
      *
@@ -563,6 +570,7 @@ class CameraKStateHolder(
 
                 // Start duration ticker with pause-aware elapsed tracking
                 recordingTimerJob = coroutineScope.launch {
+                    withTimeoutOrNull(RECORDED_DATA_TIMEOUT_MILLIS) { currentController.awaitRecordedData() }
                     var startMs = Clock.System.now().toEpochMilliseconds()
                     var pausedAccumulatorMs = 0L
                     var pauseStartMs = 0L
@@ -608,6 +616,7 @@ class CameraKStateHolder(
                         } ?: break
 
                         path = chainedPath
+                        withTimeoutOrNull(RECORDED_DATA_TIMEOUT_MILLIS) { currentController.awaitRecordedData() }
                         startMs = Clock.System.now().toEpochMilliseconds()
                         pausedAccumulatorMs = 0L
                         pauseStartMs = 0L

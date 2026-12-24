@@ -310,6 +310,21 @@ fun MyApp() {
 
 Tinder-style swipeable card stack: `SwipeCards`, `SwipeCardsState`, `rememberSwipeCardsState`, `SwipeCardsScope` (`items` / `itemsIndexed`). Use `showSwipeButtons` with `negativeButtonIcon`, `positiveButtonIcon`, `revertButtonIcon` for overlay buttons. Revert is normally driven by internal state (`state.canRevert`, `popLastSwipe`, `animateBackSwipe`). When the **list content changes** (e.g. you remove an item after committing a previous swipe), the internal revert state is lost and the built-in revert button would disappear. Pass **`pendingRevertKey`** with the pending item's key (same id you use in `items`/`itemsIndexed`) so the revert button stays visible and a click calls `onRevert(pendingRevertKey)`.
 
+### InlineVideoPlayer
+
+Plays a short video inside other content, for example a list row: no controls, muted and looping by default, cut to its bounds, and it follows `Modifier.clip`, scrolling and overlays. Draw a poster over it until `onFirstFrameShown`, and set `isPlaying = false` while the app is in the background. For a full-screen video with controls use `MediaViewer`.
+
+```kotlin
+InlineVideoPlayer(
+    videoUrl = videoUrl,
+    videoContentDescription = "Video",
+    modifier = Modifier.size(180.dp).clip(RoundedCornerShape(20.dp)),
+    isMuted = isMuted,
+)
+```
+
+The sample's **Inline video and framed camera** screen shows it in a list next to `CameraFramePreview`.
+
 ### NavigationMenu bar modes
 
 `MenuMode.BottomBar` renders a compact bar at the bottom; `MenuMode.SideBar` renders the same bar as a narrow column at the start or end (`MenuAlignment`). Both take an optional sliding `NavigationMenuIndicator` (color, shape, inset or fixed size, animation spec) and a `barItemContent` slot to draw an item differently (e.g. a center logo). `isBarItemRippleEnabled = false` turns off the press ripple of the bar items (default: on). `NavigationBarPlacement` picks bottom vs. side from the window size (`currentNavigationBarPlacement()`, built on `currentDeviceScreenType()`), and `contentPadding(barThickness)` keeps screen content clear of the bar.
@@ -577,7 +592,7 @@ val pagedList = response.mapItems { dto -> MyItem(dto.id, dto.name) }
 
 ## Camera
 
-The core module provides a full camera implementation for **Android**, **iOS**, and **Desktop** (Compose-first API). Capture returns in-memory bytes and an optional bitmap; the **app** is responsible for saving the photo (including adding location EXIF and notifying the Gallery on Android). On **WASM/JS** the camera is unsupported (no-op / error state).
+The core module provides a full camera implementation for **Android**, **iOS**, and **Desktop** (Compose-first API). Capture returns in-memory bytes and an optional bitmap; the **app** is responsible for saving the photo (including adding location EXIF and notifying the Gallery on Android). On **WASM/JS** the browser camera is used for preview, photos and video recording; flash, zoom, focus and exposure do nothing there.
 
 ### Quick implementation guide
 
@@ -721,6 +736,24 @@ when (val state = cameraState) {
 }
 ```
 
+### Showing exactly what is recorded
+
+`CameraPreviewView` fills its space and can hide the edges of the picture. `CameraFramePreview` shows the whole camera frame, and its `frameOverlay` has the size of that frame. Use it to mark the part of a photo or recording that is used later, for example the square in the middle:
+
+```kotlin
+CameraFramePreview(
+    controller = state.controller,
+    modifier = Modifier.fillMaxSize(),
+    onCameraUnavailable = { error -> /* web only: the browser did not open the camera */ },
+) {
+    Box(Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(1f).border(2.dp, Color.White))
+}
+```
+
+### Video recording
+
+`CameraKStateHolder.startRecording(VideoConfiguration(maxDurationMs = 4_000))` records and stops by itself. The time counts from the first recorded picture, so the time the camera needs to start is not taken off the recording. `CameraKEvent.RecordingStopped` carries the file. On the web `filePath` is a `blob:` address: read it with `fetch` or play it, and free it with `URL.revokeObjectURL`. The browser records WebM or, where it cannot, MP4.
+
 ### Capture result
 
 - **`takePictureToFile()`** — Returns **`ImageCaptureResult.Success(byteArray, bitmap)`**. Does not write to disk; the app saves using `PhotoSaveUtils.savePhoto`.
@@ -744,7 +777,7 @@ when (val state = cameraState) {
 | **Android** | Camera and storage permissions in core's manifest. Call `PhotoSaveUtils.setApplicationContext(applicationContext)` so saved photos appear in Gallery. |
 | **iOS** | Add usage descriptions in `Info.plist`: `NSCameraUsageDescription`, `NSPhotoLibraryAddUsageDescription`, `NSMicrophoneUsageDescription` (for video). |
 | **Desktop** | No extra setup. |
-| **WASM** | Camera not supported; `rememberCameraKState` returns an error state. |
+| **WASM** | Serve the page over HTTPS or from `localhost`. The browser asks for the camera and, for a recording with sound, the microphone. |
 
 ### Packages
 
