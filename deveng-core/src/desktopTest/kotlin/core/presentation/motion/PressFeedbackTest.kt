@@ -183,6 +183,19 @@ class PressFeedbackTest {
     }
 
     @Test
+    fun holdPressClickable_withoutLongClick_clicksOnRelease() = runDesktopComposeUiTest {
+        setFeedbackContent {
+            Box(modifier = Modifier.size(FULL_SIZE.dp).testTag(ELEMENT_TAG).pressClickable { clickCount++ })
+        }
+
+        pressAndSettle()
+        releaseTouch()
+
+        assertEquals(1, clickCount)
+        assertEquals(emptyList(), hapticFeedback.performedTypes)
+    }
+
+    @Test
     fun tapAfterLongPress_playsTapHaptic() = runDesktopComposeUiTest {
         setFeedbackContent { PressClickableBox() }
 

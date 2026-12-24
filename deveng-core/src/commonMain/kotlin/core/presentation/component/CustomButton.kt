@@ -1,7 +1,6 @@
 package core.presentation.component
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,10 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import core.presentation.haptics.TapHapticIndication
-import core.presentation.motion.LocalPressFeedback
-import core.presentation.motion.PressFeedback
-import core.presentation.motion.pressDrawScale
+import core.presentation.motion.pressFeedback
 import core.presentation.theme.ButtonTheme
 import core.presentation.theme.CoreSemiBoldTextStyle
 import core.presentation.theme.LocalComponentTheme
@@ -114,16 +110,9 @@ fun CustomButton(
     val finalContentColor = contentColor ?: buttonTheme.contentColor
     val finalDisabledContentColor = disabledContentColor ?: buttonTheme.disabledContentColor
     val interactionSource = remember { MutableInteractionSource() }
-    val pressFeedback = if (isLoading) PressFeedback() else LocalPressFeedback.current
-    val tapHaptic = remember { TapHapticIndication() }
 
     Button(
-        modifier = modifier
-            .pressDrawScale(interactionSource = interactionSource, pressedScale = pressFeedback.pressedScale)
-            .indication(
-                interactionSource = interactionSource,
-                indication = if (pressFeedback.isHapticEnabled) tapHaptic else null
-            ),
+        modifier = modifier.pressFeedback(interactionSource = interactionSource, isEnabled = !isLoading),
         interactionSource = interactionSource,
         enabled = enabled,
         colors = ButtonColors(

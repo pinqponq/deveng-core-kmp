@@ -132,6 +132,25 @@ fun Modifier.pressClickable(
         .indication(interactionSource = interactionSource, indication = tapHaptic)
 }
 
+/**
+ * Gives a component that has its own clickable, such as a Material button, the feedback of [LocalPressFeedback]: its
+ * drawing shrinks while pressed, so the touch area stays the same, and a completed tap plays the haptic.
+ *
+ * @param interactionSource Interaction source of the component's clickable.
+ * @param isEnabled Pass false while the component ignores clicks.
+ */
+@Composable
+fun Modifier.pressFeedback(
+    interactionSource: InteractionSource,
+    isEnabled: Boolean = true
+): Modifier {
+    val pressFeedback = if (isEnabled) LocalPressFeedback.current else PressFeedback()
+    val tapHaptic = if (pressFeedback.isHapticEnabled) TapHapticIndication() else null
+    return this
+        .pressDrawScale(interactionSource = interactionSource, pressedScale = pressFeedback.pressedScale)
+        .indication(interactionSource = interactionSource, indication = tapHaptic)
+}
+
 @Composable
 private fun Modifier.pressDim(
     interactionSource: InteractionSource,

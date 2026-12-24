@@ -10,9 +10,6 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * A click handler that calls [onClick] and then ignores further clicks for [debounceMillis].
- */
 @Composable
 internal fun rememberDebouncedClick(debounceMillis: Long, onClick: () -> Unit): () -> Unit {
     val currentOnClick by rememberUpdatedState(onClick)

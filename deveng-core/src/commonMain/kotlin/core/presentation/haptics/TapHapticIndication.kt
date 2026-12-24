@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 
+// Inside a scrollable container Compose reports a press up to this much after the touch.
+private const val SCROLLABLE_PRESS_DELAY_MILLIS = 100L
+
 /**
  * Plays the light tap haptic when a tap is completed and draws [visualIndication]. The haptic waits for the release,
  * so a touch that turns into a scroll stays silent. A press as long as a long press stays silent too, because
@@ -55,7 +58,7 @@ private class TapHapticIndicationNode(
         when (interaction) {
             is PressInteraction.Press -> {
                 isLongPress = false
-                delay(currentValueOf(LocalViewConfiguration).longPressTimeoutMillis)
+                delay(currentValueOf(LocalViewConfiguration).longPressTimeoutMillis - SCROLLABLE_PRESS_DELAY_MILLIS)
                 isLongPress = true
             }
 
