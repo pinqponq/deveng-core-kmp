@@ -148,8 +148,6 @@ actual class CameraController(
     /** Mirrors Photo / Video tab; drives [attachVideoToCameraSession] for both lenses. */
     private var captureModeIsVideo: Boolean = false
 
-    private var bindAwaitContinuation: CancellableContinuation<Unit>? = null
-
     private var stillCaptureModeOverride: StillCaptureMode? = null
 
     private var isVendorExtensionEnabled = true
@@ -556,7 +554,7 @@ actual class CameraController(
 
             applyImageCaptureFlashAndTorchForCurrentState()
 
-            finishCameraReady(onCameraReady)
+            onCameraReady()
             if (isSwitchingDeviceType) {
                 isSwitchingDeviceType = false
                 onDeviceTypeSwitchTransition?.invoke(false)
@@ -570,7 +568,7 @@ actual class CameraController(
                 isSwitchingDeviceType = false
                 onDeviceTypeSwitchTransition?.invoke(false)
             }
-            finishCameraReady(onCameraReady)
+            onCameraReady()
         }
     }
 
@@ -580,26 +578,11 @@ actual class CameraController(
         attachVideoToCameraSession = captureModeIsVideo
     }
 
-    private fun finishCameraReady(onCameraReady: () -> Unit) {
-        onCameraReady()
-        bindAwaitContinuation?.let { cont ->
-            if (cont.isActive) {
-                cont.resume(Unit)
-            }
-            bindAwaitContinuation = null
-        }
-    }
-
     private suspend fun rebindCameraSession() {
         val view = previewView ?: return
-        suspendCancellableCoroutine { cont ->
-            bindAwaitContinuation = cont
-            cont.invokeOnCancellation {
-                if (bindAwaitContinuation === cont) {
-                    bindAwaitContinuation = null
-                }
-            }
-            bindCamera(view)
+        suspendCancellableCoroutine { continuation ->
+            // An earlier bind can still finish meanwhile, so only this bind's own callback ends the wait.
+            bindCamera(view) { if (continuation.isActive) continuation.resume(Unit) }
         }
     }
 
