@@ -330,6 +330,7 @@ private fun formatRecordingProgress(elapsedMs: Long, maxDurationMs: Long): Strin
  * @param shutterGlowColor When set, the shutter's outer ring takes this color and a candle-like glow of it flickers around the button, e.g. to show the next capture goes somewhere special. Null (default) keeps the plain white shutter.
  * @param isShutterFlashEnabled When false, taking a photo does not briefly darken the preview. Defaults to true.
  * @param isShutterEnabled When false, the shutter takes no photo and starts no recording, for example while the app takes a photo itself. An in-progress recording can still be stopped.
+ * @param isBurstCaptureEnabled When false, a shutter tap is ignored while the camera has not answered the photo before it. When true (default), the next photo can already be requested, up to the limit of the platform (see [CameraController.isAcceptingPhotoCapture]).
  * @param shutterCenterContent Drawn inside the shutter's inner circle (e.g. an icon and a "Send" label) while not recording. Null (default) keeps the plain inner circle.
  * @param extraBottomChromePadding Additional bottom padding added below the bottom control chrome (zoom chips, shutter, gallery, mode row), on top of the default gap, to lift it above a host overlay such as a floating bottom navigation bar. Defaults to 0.dp (no change); hosts with such an overlay pass a positive value.
  * @param modifier Modifier for the root layout.
@@ -363,6 +364,7 @@ fun DefaultCameraPreview(
     shutterCenterContent: (@Composable () -> Unit)? = null,
     isShutterFlashEnabled: Boolean = true,
     isShutterEnabled: Boolean = true,
+    isBurstCaptureEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -601,6 +603,7 @@ fun DefaultCameraPreview(
         // the disabled-shutter recomposition ever lands. Setting the flag synchronously here
         // (not after the capture resolves) closes that race down to a single Compose frame.
         if (!isShutterUsable(isShutterEnabled, singleCaptureModeEnabled, hasClaimedSingleCapture)) return@capturePhoto
+        if (!isPhotoTapAccepted(isBurstCaptureEnabled, isPhotoAwaitingAnswer = awaitingThumbnailUnlockAfterCapture)) return@capturePhoto
         if (!controller.isAcceptingPhotoCapture) return@capturePhoto
         if (singleCaptureModeEnabled) hasClaimedSingleCapture = true
         awaitingThumbnailUnlockAfterCapture = true

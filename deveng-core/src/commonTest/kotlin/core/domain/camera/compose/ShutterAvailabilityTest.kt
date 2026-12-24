@@ -61,4 +61,19 @@ class ShutterAvailabilityTest {
             ),
         )
     }
+
+    @Test
+    fun isPhotoTapAccepted_withoutBurstCaptureWhileAPhotoAwaitsItsAnswer_returnsFalse() {
+        assertFalse(isPhotoTapAccepted(isBurstCaptureEnabled = false, isPhotoAwaitingAnswer = true))
+    }
+
+    @Test
+    fun isPhotoTapAccepted_withoutBurstCaptureAndNoPhotoAwaitingItsAnswer_returnsTrue() {
+        assertTrue(isPhotoTapAccepted(isBurstCaptureEnabled = false, isPhotoAwaitingAnswer = false))
+    }
+
+    @Test
+    fun isPhotoTapAccepted_withBurstCaptureWhileAPhotoAwaitsItsAnswer_returnsTrue() {
+        assertTrue(isPhotoTapAccepted(isBurstCaptureEnabled = true, isPhotoAwaitingAnswer = true))
+    }
 }

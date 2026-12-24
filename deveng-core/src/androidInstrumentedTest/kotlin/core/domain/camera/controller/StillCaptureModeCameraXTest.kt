@@ -26,4 +26,9 @@ class StillCaptureModeCameraXTest {
     fun toImageCaptureMode_withMaximizeQuality_returnsCameraXMaximizeQuality() {
         assertEquals(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY, StillCaptureMode.MAXIMIZE_QUALITY.toImageCaptureMode())
     }
+
+    @Test
+    fun toImageCaptureMode_withViewfinderFrame_returnsCameraXMinimizeLatency() {
+        assertEquals(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY, StillCaptureMode.VIEWFINDER_FRAME.toImageCaptureMode())
+    }
 }

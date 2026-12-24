@@ -651,7 +651,7 @@ private fun CameraContent(onBack: () -> Unit) {
                                 }
 
                                 is ImageCaptureResult.Error ->
-                                    println("Error: ${result.exception.message} mode=${stillCaptureModePickerState.currentMode}")
+                                    println("Error: ${result.exception.message} mode=${stillCaptureModePickerState.currentMode} session=${state.controller.getCameraSessionDetails()}")
                             }
                         },
                         onGalleryClick = { /* TODO: open gallery */ },
@@ -721,6 +721,7 @@ private val StillCaptureModeOverrideLabels: List<Pair<StillCaptureMode?, String>
     StillCaptureMode.ZERO_SHUTTER_LAG to "ZSL",
     StillCaptureMode.MINIMIZE_LATENCY to "Min latency",
     StillCaptureMode.MAXIMIZE_QUALITY to "Max quality",
+    StillCaptureMode.VIEWFINDER_FRAME to "Viewfinder",
 )
 
 private class StillCaptureModePickerState {

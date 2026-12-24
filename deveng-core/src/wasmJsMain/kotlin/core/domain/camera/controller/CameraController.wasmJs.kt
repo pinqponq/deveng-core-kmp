@@ -216,6 +216,8 @@ actual class CameraController internal constructor(
 
     actual fun getStillCaptureMode(): StillCaptureMode? = null
 
+    actual fun getCameraSessionDetails(): Map<String, String> = emptyMap()
+
     actual suspend fun setStillCaptureModeOverride(mode: StillCaptureMode?) {}
 
     actual fun applyCaptureModeSessionPreset(isVideoMode: Boolean) {}

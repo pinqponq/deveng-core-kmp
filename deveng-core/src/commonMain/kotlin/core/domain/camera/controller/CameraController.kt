@@ -56,6 +56,12 @@ expect class CameraController {
     suspend fun takePictureToFile(): ImageCaptureResult
 
     /**
+     * Facts about the open camera session for an error log, such as the camera id, the state of the camera and the
+     * viewfinder, and the chosen photo size. Empty on iOS, desktop and web, and before the camera is bound.
+     */
+    fun getCameraSessionDetails(): Map<String, String>
+
+    /**
      * Toggles the flash mode between ON, OFF, and AUTO.
      */
     fun toggleFlashMode()
