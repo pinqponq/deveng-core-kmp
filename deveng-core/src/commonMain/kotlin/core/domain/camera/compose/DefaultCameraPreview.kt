@@ -297,7 +297,7 @@ private fun formatRecordingDuration(ms: Long): String {
 }
 
 /** When [maxDurationMs] > 0, shows `elapsed / max`; otherwise elapsed only. */
-private fun formatRecordingProgress(elapsedMs: Long, maxDurationMs: Long): String {
+internal fun formatRecordingProgress(elapsedMs: Long, maxDurationMs: Long): String {
     val elapsed = formatRecordingDuration(elapsedMs)
     if (maxDurationMs <= 0L) return elapsed
     return "$elapsed / ${formatRecordingDuration(maxDurationMs)}"
@@ -1111,6 +1111,10 @@ fun DefaultCameraPreview(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (stateHolder != null) {
+                        val recordingProgressText = formatRecordingProgress(
+                            elapsedMs = recordingUiState.recordingDurationMs,
+                            maxDurationMs = maxVideoRecordingDurationMs,
+                        )
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -1144,8 +1148,7 @@ fun DefaultCameraPreview(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         ) {
                                             RecordingTimerText(
-                                                elapsedMs = recordingUiState.recordingDurationMs,
-                                                maxDurationMs = maxVideoRecordingDurationMs,
+                                                text = recordingProgressText,
                                                 fontSize = 13.sp,
                                             )
                                             Box(
@@ -1175,8 +1178,7 @@ fun DefaultCameraPreview(
                                     }
                                     recordingUiState.isRecording -> {
                                         RecordingTimerText(
-                                            elapsedMs = recordingUiState.recordingDurationMs,
-                                            maxDurationMs = maxVideoRecordingDurationMs,
+                                            text = recordingProgressText,
                                             fontSize = 16.sp,
                                         )
                                     }
@@ -1329,12 +1331,11 @@ internal fun cameraModeLabelColor(isSelected: Boolean): Color =
 
 @Composable
 internal fun RecordingTimerText(
-    elapsedMs: Long,
-    maxDurationMs: Long,
+    text: String,
     fontSize: TextUnit,
 ) {
     Text(
-        text = formatRecordingProgress(elapsedMs = elapsedMs, maxDurationMs = maxDurationMs),
+        text = text,
         color = Color.White,
         style = CoreRegularTextStyle().copy(
             fontSize = fontSize,

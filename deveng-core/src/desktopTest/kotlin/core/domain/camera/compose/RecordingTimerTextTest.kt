@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
@@ -34,24 +33,10 @@ import kotlin.test.assertEquals
 class RecordingTimerTextTest {
 
     @Test
-    fun render_withMaxDuration_showsElapsedAndMax() = runDesktopComposeUiTest {
-        setContent { AppTheme { RecordingTimerText(ELAPSED_MS, MAX_DURATION_MS, VIDEO_MODE_FONT_SIZE) } }
-
-        onNodeWithText(ELAPSED_AND_MAX_TEXT).assertIsDisplayed()
-    }
-
-    @Test
-    fun render_withoutMaxDuration_showsElapsedOnly() = runDesktopComposeUiTest {
-        setContent { AppTheme { RecordingTimerText(ELAPSED_MS, UNLIMITED_DURATION_MS, VIDEO_MODE_FONT_SIZE) } }
-
-        onNodeWithText(ELAPSED_TEXT).assertIsDisplayed()
-    }
-
-    @Test
     fun render_onAnyPicture_drawsWhiteTextWithOverlayShadowInGivenSize() = runDesktopComposeUiTest {
-        setContent { AppTheme { RecordingTimerText(ELAPSED_MS, MAX_DURATION_MS, PHOTO_MODE_FONT_SIZE) } }
+        setContent { AppTheme { RecordingTimerText(TIMER_TEXT, PHOTO_MODE_FONT_SIZE) } }
 
-        val textStyle = textStyleOf(ELAPSED_AND_MAX_TEXT)
+        val textStyle = textStyleOf(TIMER_TEXT)
 
         assertEquals(cameraOverlayTextShadow(density = density), textStyle.shadow)
         assertEquals(Color.White, textStyle.color)
@@ -80,8 +65,8 @@ class RecordingTimerTextTest {
                         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        RecordingTimerText(ELAPSED_MS, MAX_DURATION_MS, VIDEO_MODE_FONT_SIZE)
-                        RecordingTimerText(ELAPSED_MS, MAX_DURATION_MS, PHOTO_MODE_FONT_SIZE)
+                        RecordingTimerText(TIMER_TEXT, VIDEO_MODE_FONT_SIZE)
+                        RecordingTimerText(TIMER_TEXT, PHOTO_MODE_FONT_SIZE)
                     }
                 }
             }
@@ -96,11 +81,7 @@ class RecordingTimerTextTest {
     }
 
     private companion object {
-        const val ELAPSED_MS = 2_000L
-        const val MAX_DURATION_MS = 35_000L
-        const val UNLIMITED_DURATION_MS = 0L
-        const val ELAPSED_TEXT = "0:02"
-        const val ELAPSED_AND_MAX_TEXT = "0:02 / 0:35"
+        const val TIMER_TEXT = "0:02 / 0:35"
         const val SCREENSHOT_WIDTH_PX = 320
         const val SCREENSHOT_HEIGHT_PX = 160
         val VIDEO_MODE_FONT_SIZE = 13.sp
