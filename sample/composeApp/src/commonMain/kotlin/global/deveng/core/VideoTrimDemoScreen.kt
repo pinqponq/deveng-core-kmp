@@ -160,7 +160,7 @@ private fun TrimmedVideo(result: VideoTrimResult.Success, pickedSizeText: String
     describeResult(result, pickedSizeText).forEach { Text(text = it, style = CoreRegularTextStyle(), color = MaterialTheme.colorScheme.onSurface) }
 
     // The player fills its bounds, so they need the shape of the picture to show all of it.
-    Box(modifier = Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.TopCenter) {
         InlineVideoPlayer(
             videoUrl = result.filePath,
             videoContentDescription = "Trimmed video",

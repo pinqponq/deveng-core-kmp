@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -75,7 +76,14 @@ internal fun VideoTimeline(
                         .excludeFromSystemGestures()
                         .pointerInput(controller) { detectTimelineGestures(controller) { currentGeometry } }
                         .drawBehind {
-                            drawThumbnails(uiState.thumbnailRanges, uiState.window, geometry, theme, thumbnailCache::imageNear)
+                            drawThumbnails(
+                                thumbnailRanges = uiState.thumbnailRanges,
+                                selection = uiState.selection,
+                                window = uiState.window,
+                                geometry = geometry,
+                                theme = theme,
+                                imageNear = thumbnailCache::imageNear,
+                            )
                             drawSelection(uiState.selection, uiState.window, geometry, theme)
                             drawPlayhead(controller.positionMillis, uiState.window, geometry, theme)
                         },
@@ -102,7 +110,10 @@ internal fun VideoTimeline(
                 )
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = theme.handleWidth),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 WindowTimeText(text = texts.timelineTime(uiState.window.startMillis), theme = theme)
                 WindowTimeText(text = texts.timelineTime(uiState.window.endMillis), theme = theme)
             }
