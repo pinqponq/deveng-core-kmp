@@ -190,10 +190,12 @@ class VideoTrimControllerTest {
 
         player.positionMillis = VIDEO_DURATION - 40
         player.isAtVideoEnd = true
+        player.pause()
         advanceTimeBy(ONE_POSITION_UPDATE)
 
         assertEquals(0, player.positionMillis)
         assertFalse(player.isAtVideoEnd)
+        assertTrue(player.isPlaying)
         controller.pause()
     }
 

@@ -277,6 +277,30 @@ class VideoTrimScreenTest {
     }
 
     @Test
+    fun dragZoomedTimeline_withTwoFingers_movesItToTheStart() = runScreenTest {
+        setContent { TestVideoTrimScreen(platform) }
+        waitForIdle()
+        zoomIntoMiddle()
+
+        repeat(2 * DRAGS_TO_THE_START) {
+            onNodeWithContentDescription("Video preview").performTouchInput {
+                down(0, timelineMiddle() - Offset(DRAG_PIXELS, 0f))
+                down(1, timelineMiddle())
+                repeat(DRAG_STEP_COUNT) {
+                    updatePointerBy(0, Offset(DRAG_PIXELS / DRAG_STEP_COUNT, 0f))
+                    updatePointerBy(1, Offset(DRAG_PIXELS / DRAG_STEP_COUNT, 0f))
+                    move()
+                }
+                up(0)
+                up(1)
+            }
+        }
+
+        assertEquals(0f, startHandle().timeMillis())
+        assertFalse(platform.player.isPlaying)
+    }
+
+    @Test
     fun setHandleTime_withScreenReader_movesTheHandle() = runScreenTest {
         setContent { TestVideoTrimScreen(platform) }
 

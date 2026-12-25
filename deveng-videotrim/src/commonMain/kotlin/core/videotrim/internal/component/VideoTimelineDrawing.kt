@@ -21,11 +21,18 @@ private const val GRIP_WIDTH_SHARE = 0.18f
 
 internal fun DrawScope.drawThumbnails(
     thumbnailRanges: List<VideoTimeRange>,
+    selection: VideoTimeRange,
     window: VideoTimeRange,
     geometry: VideoTimelineGeometry,
     theme: VideoTrimTheme,
     imageNear: (timeMillis: Long) -> ImageBitmap?,
-) = clipToTimeline(geometry, theme) {
+) = clipToTimeline(
+    geometry = geometry,
+    theme = theme,
+    // A handle at the edge covers it with a straight side.
+    isStartRounded = selection.startMillis != window.startMillis,
+    isEndRounded = selection.endMillis != window.endMillis,
+) {
     drawRect(theme.timelineBackgroundColor)
     thumbnailRanges.forEach { range ->
         val image = imageNear(range.startMillis) ?: return@forEach

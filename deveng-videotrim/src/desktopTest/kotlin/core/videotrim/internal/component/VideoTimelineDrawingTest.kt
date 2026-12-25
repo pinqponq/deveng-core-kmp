@@ -23,13 +23,14 @@ private const val MIDDLE = 20
 /** The handles are 20 px wide, which leaves 200 px for the 200 seconds of the video: one second is one pixel. */
 class VideoTimelineDrawingTest {
     private val wholeVideo = VideoTimeRange(0, 200_000)
+    private val middlePart = VideoTimeRange(60_000, 140_000)
     private val geometry = VideoTimelineGeometry(widthPixels = WIDTH.toFloat(), handleWidthPixels = 20f)
 
     @Test
     fun thumbnails_fillTheirPartsBetweenTheHandles() {
         val left = createImage(10, 10, Color.Red)
         val pixels = draw {
-            drawThumbnails(listOf(VideoTimeRange(0, 100_000), VideoTimeRange(100_000, 200_000)), wholeVideo, geometry, TestTheme) {
+            drawThumbnails(listOf(VideoTimeRange(0, 100_000), VideoTimeRange(100_000, 200_000)), middlePart, wholeVideo, geometry, TestTheme) {
                 left.takeIf { _ -> it == 0L }
             }
         }
@@ -46,6 +47,15 @@ class VideoTimelineDrawingTest {
     }
 
     @Test
+    fun thumbnails_nextToAHandle_haveNoRoundCorner() {
+        val pixels = draw { drawThumbnails(emptyList(), wholeVideo, wholeVideo, geometry, TestTheme) { null } }
+
+        listOf(20 to 0, 20 to 39, 219 to 0, 219 to 39).forEach { (x, y) ->
+            assertEquals(TestTheme.timelineBackgroundColor, pixels[x, y])
+        }
+    }
+
+    @Test
     fun thumbnail_isCutAroundItsMiddleToKeepItsShape() {
         // 40 px of a 100 px high part show the middle 40 % of a tall picture and the full width.
         val tall = createImage(100, 100, Color.Red).also { image ->
@@ -55,13 +65,13 @@ class VideoTimelineDrawingTest {
             Canvas(image).drawRect(40f, 0f, 60f, 100f, Paint().apply { color = Color.Blue })
         }
 
-        val tallPixels = draw { drawThumbnails(listOf(VideoTimeRange(50_000, 150_000)), wholeVideo, geometry, TestTheme) { tall } }
+        val tallPixels = draw { drawThumbnails(listOf(VideoTimeRange(50_000, 150_000)), middlePart, wholeVideo, geometry, TestTheme) { tall } }
         assertEquals(Color.Red, tallPixels[120, 5])
         assertEquals(Color.Blue, tallPixels[120, 12])
         assertEquals(Color.Blue, tallPixels[72, 27])
         assertEquals(Color.Red, tallPixels[120, 35])
 
-        val widePixels = draw { drawThumbnails(listOf(VideoTimeRange(50_000, 70_000)), wholeVideo, geometry, TestTheme) { wide } }
+        val widePixels = draw { drawThumbnails(listOf(VideoTimeRange(50_000, 70_000)), middlePart, wholeVideo, geometry, TestTheme) { wide } }
         assertEquals(Color.Red, widePixels[72, MIDDLE])
         assertEquals(Color.Blue, widePixels[80, MIDDLE])
         assertEquals(Color.Red, widePixels[88, MIDDLE])
@@ -69,7 +79,7 @@ class VideoTimelineDrawingTest {
 
     @Test
     fun selection_hasBordersAndHandlesAndDarkensTheRest() {
-        val pixels = draw { drawSelection(VideoTimeRange(60_000, 140_000), wholeVideo, geometry, TestTheme) }
+        val pixels = draw { drawSelection(middlePart, wholeVideo, geometry, TestTheme) }
 
         assertEquals(TestTheme.unselectedPartColor, pixels[40, MIDDLE])
         assertEquals(TestTheme.selectionColor, pixels[62, MIDDLE])
