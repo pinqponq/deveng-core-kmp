@@ -1,0 +1,145 @@
+package global.deveng.core
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.deveng.calf.io.getSize
+import com.deveng.calf.picker.FilePickerFileType
+import com.deveng.calf.picker.FilePickerSettings
+import com.deveng.calf.picker.rememberFilePickerLauncher
+import core.presentation.component.chips.ChipItem
+import core.presentation.component.CustomButton
+import core.presentation.component.CustomIconButton
+import core.presentation.component.videoplayer.InlineVideoPlayer
+import core.presentation.theme.CoreRegularTextStyle
+import core.videotrim.VideoTrimLimits
+import core.videotrim.VideoTrimResult
+import core.videotrim.VideoTrimScreen
+import core.videotrim.VideoTrimTexts
+import core.videotrim.formatVideoTrimDuration
+import core.videotrim.formatVideoTrimMegabytes
+import deveng_core_kmp.sample.composeapp.generated.resources.Res
+import deveng_core_kmp.sample.composeapp.generated.resources.ic_arrow_left
+
+private const val BYTES_PER_MEGABYTE = 1_000_000L
+private const val MAX_DURATION_SECONDS = 60
+private const val MAX_DURATION_MILLIS = MAX_DURATION_SECONDS * 1_000L
+
+private val VideoTrimDemoTexts = VideoTrimTexts(
+    title = "Trim video",
+    closeButtonDescription = "Close",
+    videoDescription = "Video preview",
+    playButtonDescription = "Play selection",
+    pauseButtonDescription = "Pause",
+    startHandleDescription = "Start of the selection",
+    endHandleDescription = "End of the selection",
+    selectionDuration = { "Selected ${formatVideoTrimDuration(it)}" },
+    estimatedSize = { "About ${formatVideoTrimMegabytes(it)} MB" },
+    durationLimitExceeded = "Choose $MAX_DURATION_SECONDS seconds or less",
+    sizeLimitExceeded = "This part is too large, choose a shorter one",
+    confirmButton = "Use this part",
+    trimProgress = { "Preparing the video, $it%" },
+    cancelButton = "Cancel",
+    trimFailed = "The video could not be trimmed",
+    loadFailed = "The video could not be opened",
+    retryButton = "Try again",
+    unsupported = "Trimming works on Android and iOS",
+)
+
+private enum class VideoTrimDemoLimits(val title: String, val limits: VideoTrimLimits) {
+    SIZE_AND_LENGTH(
+        title = "20 MB, 60 seconds",
+        limits = VideoTrimLimits(maxSizeBytes = 20 * BYTES_PER_MEGABYTE, maxDurationMillis = MAX_DURATION_MILLIS),
+    ),
+    SMALL_SIZE(title = "2 MB", limits = VideoTrimLimits(maxSizeBytes = 2 * BYTES_PER_MEGABYTE)),
+    NO_LIMIT(title = "No limit", limits = VideoTrimLimits()),
+}
+
+/** Picks a video, opens `VideoTrimScreen` with the chosen limits and plays the trimmed file. */
+@Composable
+internal fun VideoTrimDemoScreen(onBack: () -> Unit) {
+    var demoLimits by remember { mutableStateOf(VideoTrimDemoLimits.SIZE_AND_LENGTH) }
+    var pickedVideoPath by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<VideoTrimResult.Success?>(null) }
+    var pickedSizeText by remember { mutableStateOf("") }
+    val screenModifier = Modifier
+        .fillMaxSize()
+        .background(MaterialTheme.colorScheme.surface)
+        .windowInsetsPadding(WindowInsets.safeDrawing)
+
+    val pickerLauncher = rememberFilePickerLauncher(
+        type = FilePickerFileType.Video,
+        settings = FilePickerSettings(maxFileSizeBytes = demoLimits.limits.maxSizeBytes, isFileOverLimitCopied = true),
+        onResult = { files ->
+            val file = files.firstOrNull() ?: return@rememberFilePickerLauncher
+            pickedSizeText = file.getSize()?.let { "${formatVideoTrimMegabytes(it)} MB" } ?: "unknown size"
+            result = null
+            pickedVideoPath = file.toPickedVideoPath()
+        },
+    )
+
+    val videoPath = pickedVideoPath
+    if (videoPath != null) {
+        VideoTrimScreen(
+            sourcePath = videoPath,
+            limits = demoLimits.limits,
+            texts = VideoTrimDemoTexts,
+            onTrimmed = {
+                result = it
+                pickedVideoPath = null
+            },
+            onClose = { pickedVideoPath = null },
+            modifier = screenModifier,
+        )
+        return
+    }
+
+    Column(modifier = screenModifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        CustomIconButton(icon = Res.drawable.ic_arrow_left, iconDescription = "Back", onClick = onBack)
+
+        Text(text = "Limits of the trimmed video", style = CoreRegularTextStyle(), color = MaterialTheme.colorScheme.onSurface)
+
+        VideoTrimDemoLimits.entries.forEach { entry ->
+            ChipItem(text = entry.title, isSelected = entry == demoLimits, onClick = { demoLimits = entry })
+        }
+
+        CustomButton(modifier = Modifier.fillMaxWidth(), text = "Pick a video", onClick = pickerLauncher::launch)
+
+        result?.let { TrimmedVideo(result = it, pickedSizeText = pickedSizeText) }
+    }
+}
+
+@Composable
+private fun TrimmedVideo(result: VideoTrimResult.Success, pickedSizeText: String) {
+    val metadata = result.sourceMetadata
+    val lines = listOf(
+        "Picked $pickedSizeText, ${formatVideoTrimDuration(metadata.durationMillis)}",
+        "Kept ${formatVideoTrimDuration(result.startMillis)} to ${formatVideoTrimDuration(result.endMillis)}",
+        "New file: ${formatVideoTrimMegabytes(result.sizeBytes)} MB",
+        "Recorded: ${metadata.captureTime ?: "not in the file"}",
+        "Location: ${metadata.location?.let { "${it.latitude}, ${it.longitude}" } ?: "not in the file"}",
+    )
+    lines.forEach { Text(text = it, style = CoreRegularTextStyle(), color = MaterialTheme.colorScheme.onSurface) }
+
+    InlineVideoPlayer(
+        videoUrl = result.filePath,
+        videoContentDescription = "Trimmed video",
+        modifier = Modifier.fillMaxWidth().height(280.dp),
+    )
+}

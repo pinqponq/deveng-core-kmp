@@ -60,6 +60,7 @@ kotlin {
             implementation(project(":deveng-pinqloq"))
             implementation(project(":deveng-crash"))
             implementation(project(":deveng-filepicker"))
+            implementation(project(":deveng-videotrim"))
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material3)

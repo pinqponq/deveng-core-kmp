@@ -1,0 +1,45 @@
+package core.videotrim.internal
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import core.videotrim.VideoTrimmer
+
+/** What [core.videotrim.VideoTrimScreen] needs from the platform. */
+internal interface VideoTrimPlatform {
+    val trimmer: VideoTrimmer
+
+    fun createPlayer(sourcePath: String): VideoTrimPlayer
+
+    fun createThumbnailLoader(sourcePath: String, heightPixels: Int): VideoThumbnailLoader
+}
+
+internal interface VideoTrimPlayer {
+    val positionMillis: Long
+
+    /** True after the last picture of the video was played, until the next [seekTo]. */
+    val isAtVideoEnd: Boolean
+
+    fun play()
+
+    fun pause()
+
+    /** Returns when the picture at exactly [positionMillis] is visible. */
+    suspend fun seekTo(positionMillis: Long)
+
+    fun release()
+
+    /** Shows the whole picture, upright and in its own shape. */
+    @Composable
+    fun Picture(modifier: Modifier)
+}
+
+internal interface VideoThumbnailLoader {
+    /** Null when the video has no readable picture near [timeMillis]. */
+    suspend fun load(timeMillis: Long): ImageBitmap?
+
+    fun release()
+}
+
+@Composable
+internal expect fun rememberVideoTrimPlatform(): VideoTrimPlatform

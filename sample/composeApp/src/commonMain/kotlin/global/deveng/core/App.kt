@@ -388,6 +388,7 @@ internal fun App() {
         var showBaseViewModelScreen by remember { mutableStateOf(false) }
         var showPinqloqScreen by remember { mutableStateOf(false) }
         var showFilePickerScreen by remember { mutableStateOf(false) }
+        var showVideoTrimScreen by remember { mutableStateOf(false) }
         var showVisibleScreenPollerScreen by remember { mutableStateOf(false) }
         var showComponentLayoutThemeScreen by remember { mutableStateOf(false) }
         var showRewardedAdScreen by remember { mutableStateOf(false) }
@@ -399,6 +400,7 @@ internal fun App() {
             showBaseViewModelScreen -> BaseViewModelDemoScreen(onBack = { showBaseViewModelScreen = false })
             showPinqloqScreen -> PinqloqDemoScreen(onBack = { showPinqloqScreen = false })
             showFilePickerScreen -> FilePickerDemoScreen(onBack = { showFilePickerScreen = false })
+            showVideoTrimScreen -> VideoTrimDemoScreen(onBack = { showVideoTrimScreen = false })
             showVisibleScreenPollerScreen -> VisibleScreenPollerDemoScreen(onBack = { showVisibleScreenPollerScreen = false })
             showMotionScreen -> MotionDemoScreen(onBack = { showMotionScreen = false })
             showAtmosphereScreen -> AtmosphereDemoScreen(onBack = { showAtmosphereScreen = false })
@@ -435,6 +437,7 @@ internal fun App() {
                 onOpenBaseViewModel = { showBaseViewModelScreen = true },
                 onOpenPinqloq = { showPinqloqScreen = true },
                 onOpenFilePicker = { showFilePickerScreen = true },
+                onOpenVideoTrim = { showVideoTrimScreen = true },
                 onOpenVisibleScreenPoller = { showVisibleScreenPollerScreen = true },
                 onOpenRewardedAd = { showRewardedAdScreen = true },
             )
@@ -796,6 +799,7 @@ private fun ThemingDemo(
     onOpenBaseViewModel: () -> Unit = {},
     onOpenPinqloq: () -> Unit = {},
     onOpenFilePicker: () -> Unit = {},
+    onOpenVideoTrim: () -> Unit = {},
     onOpenVisibleScreenPoller: () -> Unit = {},
     onOpenRewardedAd: () -> Unit = {},
 ) {
@@ -1305,6 +1309,13 @@ private fun ThemingDemo(
                             text = "Open File Picker Demo",
                             containerColor = Color(0xFF1565C0),
                             onClick = onOpenFilePicker
+                        )
+
+                        CustomButton(
+                            modifier = launcherButtonModifier,
+                            text = "Open Video Trim Demo",
+                            containerColor = Color(0xFF1565C0),
+                            onClick = onOpenVideoTrim
                         )
 
                         CustomButton(
