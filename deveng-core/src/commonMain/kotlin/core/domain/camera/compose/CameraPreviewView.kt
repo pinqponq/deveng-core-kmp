@@ -61,11 +61,11 @@ fun CameraPreviewView(
             modifier = Modifier.fillMaxSize(),
             onPictureVisibilityChange = { isPictureVisible = it },
         )
+
         if (!isPictureVisible) placeholder()
     }
 }
 
-/** Draws the camera feed and reports whether a camera picture is on the screen. */
 @Composable
 internal expect fun ObservedCameraPreview(
     controller: CameraController,

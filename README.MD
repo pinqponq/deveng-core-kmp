@@ -753,7 +753,7 @@ CameraPreviewView(controller = state.controller, modifier = Modifier.fillMaxSize
 }
 ```
 
-Show the same content for `CameraKState.Initializing`, so nothing changes on the screen until the picture is there. The sample's camera screen does this.
+Show the same content for `CameraKState.Initializing`, so nothing changes on the screen until the picture is there. The sample shows both: "Open Camera" and "Open Custom Camera Preview".
 
 ### Showing exactly what is recorded
 

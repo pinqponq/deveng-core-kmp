@@ -64,6 +64,7 @@ internal actual fun ObservedCameraPreview(
             PICTURE_VISIBILITY_EVENTS.forEach { event -> video.removeEventListener(event, reportPictureVisibility) }
         }
     }
+
     Box(modifier = modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawRect(

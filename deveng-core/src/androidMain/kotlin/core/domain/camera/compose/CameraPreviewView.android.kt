@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -25,6 +26,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Observer
 import core.domain.camera.controller.CameraController
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
+
+/** The frozen picture of a device switch goes away after this time also when the camera sends no new picture. */
+private val FROZEN_PICTURE_TIMEOUT = 2.seconds
 
 /**
  * Android implementation of stateless camera preview.
@@ -46,6 +53,7 @@ internal actual fun ObservedCameraPreview(
     val context = LocalContext.current
     var transitionBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showTransitionOverlay by remember { mutableStateOf(false) }
+    var isDeviceTypeSwitching by remember { mutableStateOf(false) }
     val overlayAlpha by animateFloatAsState(
         targetValue = if (showTransitionOverlay && transitionBitmap != null) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
@@ -72,8 +80,16 @@ internal actual fun ObservedCameraPreview(
         previewView.previewStreamState.observeForever(streamStateObserver)
         onDispose { previewView.previewStreamState.removeObserver(streamStateObserver) }
     }
+
     val isPictureVisible = isStreaming || showTransitionOverlay
-    LaunchedEffect(isPictureVisible) { currentOnPictureVisibilityChange(isPictureVisible) }
+    LaunchedEffect(controller, isPictureVisible) { currentOnPictureVisibilityChange(isPictureVisible) }
+    LaunchedEffect(showTransitionOverlay, isDeviceTypeSwitching) {
+        if (showTransitionOverlay && !isDeviceTypeSwitching) {
+            withTimeoutOrNull(FROZEN_PICTURE_TIMEOUT) { snapshotFlow { isStreaming }.first { it } }
+            showTransitionOverlay = false
+        }
+    }
+
     LaunchedEffect(showTransitionOverlay, transitionBitmap) {
         if (!showTransitionOverlay && transitionBitmap != null) {
             delay(280)
@@ -85,12 +101,11 @@ internal actual fun ObservedCameraPreview(
     }
     DisposableEffect(controller, previewView) {
         controller.onDeviceTypeSwitchTransition = { switching ->
+            isDeviceTypeSwitching = switching
             if (switching) {
                 transitionBitmap?.recycle()
                 transitionBitmap = previewView.bitmap?.copy(Bitmap.Config.ARGB_8888, false)
                 showTransitionOverlay = transitionBitmap != null
-            } else {
-                showTransitionOverlay = false
             }
         }
         controller.bindCamera(previewView) {
@@ -98,6 +113,8 @@ internal actual fun ObservedCameraPreview(
         }
         onDispose {
             controller.onDeviceTypeSwitchTransition = null
+            isDeviceTypeSwitching = false
+            showTransitionOverlay = false
             transitionBitmap?.recycle()
             transitionBitmap = null
             // Cleanup is handled by the state holder

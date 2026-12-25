@@ -304,6 +304,73 @@ private fun formatRecordingProgress(elapsedMs: Long, maxDurationMs: Long): Strin
 }
 
 /**
+ * Keeps the signature that existed before `previewPlaceholder` was added, so libraries compiled against an older
+ * version still find this method at runtime. New code calls the overload with `previewPlaceholder`.
+ */
+@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
+@Composable
+fun DefaultCameraPreview(
+    controller: CameraController,
+    onImageCaptured: (ImageCaptureResult) -> Unit,
+    onGalleryClick: (() -> Unit)? = null,
+    onLastPhotoClick: ((ImageBitmap) -> Unit)? = null,
+    initialThumbnailBitmap: ImageBitmap? = null,
+    thumbnailSaveInProgress: Boolean = false,
+    onPhotoCaptureEngaged: () -> Unit = {},
+    onPhotoCaptureFailed: (Throwable) -> Unit = {},
+    photoCaptureTimeout: Duration? = null,
+    thumbnailTopEndContent: @Composable () -> Unit = {},
+    showLastCaptureThumbnail: Boolean = true,
+    singleCaptureModeEnabled: Boolean = false,
+    stateHolder: CameraKStateHolder? = null,
+    maxVideoRecordingDurationMs: Long = 0L,
+    shouldChainNewVideoSegmentAtMaxDuration: Boolean = false,
+    onRecordingStarted: (() -> Unit)? = null,
+    onRecordingStopped: ((VideoCaptureResult) -> Unit)? = null,
+    lastRecordedVideoThumbnail: ImageBitmap? = null,
+    captureModeSelection: CameraCaptureModeSelection? = null,
+    showTapToFocusExclusionDebugOverlay: Boolean = false,
+    hostPlatform: Platform = Platform.ANDROID,
+    extraBottomChromePadding: Dp = 0.dp,
+    shutterGlowColor: Color? = null,
+    shutterCenterContent: (@Composable () -> Unit)? = null,
+    isShutterFlashEnabled: Boolean = true,
+    isShutterEnabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    DefaultCameraPreview(
+        controller = controller,
+        onImageCaptured = onImageCaptured,
+        onGalleryClick = onGalleryClick,
+        onLastPhotoClick = onLastPhotoClick,
+        initialThumbnailBitmap = initialThumbnailBitmap,
+        thumbnailSaveInProgress = thumbnailSaveInProgress,
+        onPhotoCaptureEngaged = onPhotoCaptureEngaged,
+        onPhotoCaptureFailed = onPhotoCaptureFailed,
+        photoCaptureTimeout = photoCaptureTimeout,
+        thumbnailTopEndContent = thumbnailTopEndContent,
+        showLastCaptureThumbnail = showLastCaptureThumbnail,
+        singleCaptureModeEnabled = singleCaptureModeEnabled,
+        stateHolder = stateHolder,
+        maxVideoRecordingDurationMs = maxVideoRecordingDurationMs,
+        shouldChainNewVideoSegmentAtMaxDuration = shouldChainNewVideoSegmentAtMaxDuration,
+        onRecordingStarted = onRecordingStarted,
+        onRecordingStopped = onRecordingStopped,
+        lastRecordedVideoThumbnail = lastRecordedVideoThumbnail,
+        captureModeSelection = captureModeSelection,
+        showTapToFocusExclusionDebugOverlay = showTapToFocusExclusionDebugOverlay,
+        hostPlatform = hostPlatform,
+        extraBottomChromePadding = extraBottomChromePadding,
+        shutterGlowColor = shutterGlowColor,
+        shutterCenterContent = shutterCenterContent,
+        isShutterFlashEnabled = isShutterFlashEnabled,
+        isShutterEnabled = isShutterEnabled,
+        previewPlaceholder = null,
+        modifier = modifier,
+    )
+}
+
+/**
  * Default camera preview with built-in controls: flash / low-light / switch (root overlay), zoom chips,
  * gallery button, and capture button. Use this when you want a ready-to-use camera UI.
  *
@@ -679,6 +746,7 @@ fun DefaultCameraPreview(
                     placeholder = previewPlaceholder,
                 )
             }
+
             if (isCompositionGridVisible) {
                 CameraCompositionGridOverlay(
                     modifier = Modifier.fillMaxSize().zIndex(0.5f),

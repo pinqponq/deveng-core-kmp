@@ -46,6 +46,7 @@ internal actual fun ObservedCameraPreview(
             delay(PREVIEWING_CHECK_INTERVAL)
         }
     }
+
     CameraPreviewSurface(controller = controller, modifier = modifier)
 }
 

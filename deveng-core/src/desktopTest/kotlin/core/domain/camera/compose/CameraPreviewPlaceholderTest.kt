@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -51,7 +50,7 @@ class CameraPreviewPlaceholderTest {
     fun previewView_newController_showsThePlaceholderAgain() = runComposeUiTest {
         val firstController = cameraController()
         var controller by mutableStateOf(firstController)
-        setContent { key(controller) { PreviewView(controller = controller) } }
+        setContent { PreviewView(controller = controller) }
         firstController.deliverPicture()
         waitUntilPlaceholderIsGone()
 
@@ -59,6 +58,10 @@ class CameraPreviewPlaceholderTest {
         waitForIdle()
 
         onNodeWithTag(PLACEHOLDER_TAG).assertIsDisplayed()
+
+        controller.deliverPicture()
+
+        waitUntilPlaceholderIsGone()
     }
 
     @Test
@@ -73,6 +76,7 @@ class CameraPreviewPlaceholderTest {
                 )
             }
         }
+
         onNodeWithTag(PLACEHOLDER_TAG).assertIsDisplayed()
 
         controller.deliverPicture()
