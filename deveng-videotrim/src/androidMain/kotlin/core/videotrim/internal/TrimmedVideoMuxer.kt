@@ -10,8 +10,10 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.container.Mp4OrientationData
 import androidx.media3.muxer.Mp4Muxer
 import androidx.media3.muxer.Muxer
+import androidx.media3.muxer.MuxerException
 import androidx.media3.muxer.SeekableMuxerOutput
 import androidx.media3.transformer.DefaultMuxer
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
 
 private const val INDEX_SIZE_SHARE = 0.02
@@ -37,7 +39,12 @@ internal class TrimmedVideoMuxer private constructor(private val muxer: Mp4Muxer
             (estimatedSizeBytes * INDEX_SIZE_SHARE).toLong().coerceIn(SMALLEST_INDEX_SIZE_BYTES, LARGEST_INDEX_SIZE_BYTES)
 
         override fun create(path: String): Muxer {
-            val muxer = Mp4Muxer.Builder(SeekableMuxerOutput.of(FileOutputStream(path)))
+            val outputStream = try {
+                FileOutputStream(path)
+            } catch (error: FileNotFoundException) {
+                throw MuxerException("The new file cannot be created", error)
+            }
+            val muxer = Mp4Muxer.Builder(SeekableMuxerOutput.of(outputStream))
                 .experimentalSetFreeSpaceAfterFileTypeBox(indexSizeBytes.toInt())
                 .build()
 

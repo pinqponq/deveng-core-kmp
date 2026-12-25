@@ -15,6 +15,21 @@ internal const val TEST_VIDEO_CAPTURE_TIME = "2026-06-04T08:15:30Z"
  */
 internal fun testVideoBytes(): ByteArray = Base64.decode(TEST_VIDEO_BASE64)
 
+/** The same video as a phone held upright stores it: the pictures lie on their side and the file says to turn them. */
+internal fun portraitTestVideoBytes(): ByteArray {
+    val bytes = testVideoBytes()
+    val videoTrackHeader = bytes.indexOf("tkhd".encodeToByteArray())
+    QUARTER_TURN_MATRIX.hexToByteArray().copyInto(bytes, destinationOffset = videoTrackHeader + MATRIX_OFFSET)
+
+    return bytes
+}
+
+private fun ByteArray.indexOf(part: ByteArray): Int =
+    (0..size - part.size).first { start -> part.indices.all { this[start + it] == part[it] } }
+
+private const val MATRIX_OFFSET = 44
+private const val QUARTER_TURN_MATRIX = "00000000" + "00010000" + "00000000" + "ffff0000" + "00000000" + "00000000" + "00780000" + "00000000" + "40000000"
+
 private const val TEST_VIDEO_BASE64 =
     "AAAAFGZ0eXBxdCAgAAACAHF0ICAAAAAId2lkZQAAJDVtZGF0AAACqwYF//+n3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NSByMzIyMi" +
     "BiMzU2MDVhIC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyNSAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gy" +
