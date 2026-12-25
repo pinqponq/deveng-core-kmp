@@ -6,8 +6,8 @@ import android.view.TextureView
 import androidx.media3.common.VideoSize
 
 /**
- * Covers its bounds with the picture of a video. Without its crop the picture is stretched to the bounds, so the view
- * is transparent until the crop is set and the first frame of the video is there.
+ * Without its crop the video is stretched to the bounds of the view, so the view is transparent until the crop is set
+ * and the first frame of the video is there.
  */
 internal class CoverTextureView(
     context: Context,

@@ -51,6 +51,7 @@ class InlineVideoPlayerAndroidTest {
                 )
             }
         }
+
         assertEquals(Picture(alpha = 1f, verticalScale = PORTRAIT_VERTICAL_SCALE), awaitShownPicture())
 
         videoUrl = copyAssetToFile(SQUARE_VIDEO)
