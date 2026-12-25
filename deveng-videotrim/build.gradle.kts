@@ -49,6 +49,7 @@ kotlin {
             implementation(libs.androidx.media3.common)
             implementation(libs.androidx.media3.effect)
             implementation(libs.androidx.media3.exoplayer)
+            implementation(libs.androidx.media3.muxer)
             implementation(libs.androidx.media3.transformer)
             implementation(libs.kotlinx.coroutines.android)
         }
@@ -63,6 +64,11 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
         }
+
+        // The same tests run with the real encoder of each platform.
+        androidInstrumentedTest { kotlin.srcDir("src/platformTest/kotlin") }
+
+        iosTest { kotlin.srcDir("src/platformTest/kotlin") }
 
         val desktopTest by getting
 
@@ -87,7 +93,14 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+}
+
+dependencies {
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(kotlin("test-junit"))
 }
 
 publishing {

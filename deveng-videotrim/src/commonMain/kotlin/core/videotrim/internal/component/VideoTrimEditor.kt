@@ -9,12 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import core.presentation.component.CustomButton
 import core.presentation.component.CustomIconButton
-import core.presentation.theme.CoreMediumTextStyle
-import core.presentation.theme.CoreRegularTextStyle
-import core.presentation.theme.CoreSemiBoldTextStyle
 import core.videotrim.VideoTrimTexts
 import core.videotrim.VideoTrimTheme
 import core.videotrim.internal.VideoThumbnailLoader
@@ -23,11 +19,6 @@ import core.videotrim.internal.VideoTrimUiState
 import global.deveng.deveng_videotrim.generated.resources.Res
 import global.deveng.deveng_videotrim.generated.resources.videotrim_ic_pause
 import global.deveng.deveng_videotrim.generated.resources.videotrim_ic_play
-
-private val PlayButtonSize = 48.dp
-private val DurationTextSize = 18.sp
-private val SizeTextSize = 14.sp
-private val ErrorTextSize = 14.sp
 
 @Composable
 internal fun VideoTrimEditor(
@@ -51,7 +42,7 @@ internal fun VideoTrimEditor(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CustomIconButton(
-            buttonSize = PlayButtonSize,
+            buttonSize = theme.playButtonSize,
             icon = if (uiState.isPlaying) Res.drawable.videotrim_ic_pause else Res.drawable.videotrim_ic_play,
             iconDescription = if (uiState.isPlaying) texts.pauseButtonDescription else texts.playButtonDescription,
             iconTint = theme.playButtonIconColor,
@@ -64,12 +55,12 @@ internal fun VideoTrimEditor(
         Column {
             Text(
                 text = texts.selectionDuration(uiState.selection.durationMillis),
-                style = CoreSemiBoldTextStyle().copy(fontSize = DurationTextSize),
+                style = theme.selectionDurationTextStyle,
                 color = theme.contentColor,
             )
             Text(
                 text = texts.estimatedSize(uiState.estimatedSizeBytes),
-                style = CoreRegularTextStyle().copy(fontSize = SizeTextSize),
+                style = theme.estimatedSizeTextStyle,
                 color = theme.secondaryContentColor,
             )
         }
@@ -78,7 +69,7 @@ internal fun VideoTrimEditor(
     // An empty line keeps the timeline under the finger where it is when a message appears during a drag.
     Text(
         text = uiState.errorText(texts).orEmpty(),
-        style = CoreMediumTextStyle().copy(fontSize = ErrorTextSize),
+        style = theme.errorTextStyle,
         color = theme.errorColor,
     )
 

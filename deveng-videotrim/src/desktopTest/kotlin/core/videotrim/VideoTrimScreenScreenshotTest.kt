@@ -32,6 +32,10 @@ class VideoTrimScreenScreenshotTest {
         capture("video_trim_editing_dark", selectedEndMillis = 45_000f, isDarkTheme = true)
 
     @Test
+    fun overTheLimit_withLargeText_matchesBaseline() =
+        capture("video_trim_over_limit_large_text", selectedEndMillis = 80_000f, fontScale = 1.5f)
+
+    @Test
     fun overTheLimit_matchesBaseline() = capture("video_trim_over_limit", selectedEndMillis = 80_000f)
 
     @Test
@@ -62,9 +66,10 @@ class VideoTrimScreenScreenshotTest {
         selectedEndMillis: Float? = null,
         clickedText: String? = null,
         isDarkTheme: Boolean = false,
+        fontScale: Float = 1f,
     ) = runDesktopComposeUiTest(width = PHONE_SCREENSHOT_WIDTH_PX, height = PHONE_SCREENSHOT_HEIGHT_PX) {
         setContent {
-            CompositionLocalProvider(LocalDensity provides Density(PHONE_SCREENSHOT_DENSITY)) {
+            CompositionLocalProvider(LocalDensity provides Density(PHONE_SCREENSHOT_DENSITY, fontScale)) {
                 TestVideoTrimScreen(platform, VideoTrimLimits(maxDurationMillis = 60_000), isDarkTheme)
             }
         }

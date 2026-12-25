@@ -4,10 +4,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import core.presentation.theme.CoreMediumTextStyle
+import core.presentation.theme.CoreRegularTextStyle
+import core.presentation.theme.CoreSemiBoldTextStyle
 
-/** Styling for [VideoTrimScreen]: colors, timeline sizes and paddings. Buttons and texts follow the core component theme. */
+/** Styling for [VideoTrimScreen]: colors, text styles, sizes and paddings. Buttons follow the core component theme. */
 @Immutable
 data class VideoTrimTheme(
     val backgroundColor: Color,
@@ -22,6 +27,13 @@ data class VideoTrimTheme(
     val playheadColor: Color,
     val playButtonBackgroundColor: Color,
     val playButtonIconColor: Color,
+    val titleTextStyle: TextStyle,
+    val messageTextStyle: TextStyle,
+    val selectionDurationTextStyle: TextStyle,
+    val estimatedSizeTextStyle: TextStyle,
+    val errorTextStyle: TextStyle,
+    val timelineTimeTextStyle: TextStyle,
+    val playButtonSize: Dp = 48.dp,
     val timelineHeight: Dp = 56.dp,
     val timelineCornerRadius: Dp = 8.dp,
     val handleWidth: Dp = 16.dp,
@@ -35,7 +47,10 @@ object VideoTrimDefaults {
     private const val UNSELECTED_PART_ALPHA = 0.6f
     private const val SECONDARY_CONTENT_ALPHA = 0.7f
 
-    /** Colors from the app's [MaterialTheme]. */
+    /**
+     * Colors from the app's [MaterialTheme] and text styles from the core typography. The playhead is white because it lies
+     * on the pictures of the video.
+     */
     @Composable
     fun theme(): VideoTrimTheme {
         val colorScheme = MaterialTheme.colorScheme
@@ -53,6 +68,12 @@ object VideoTrimDefaults {
             playheadColor = Color.White,
             playButtonBackgroundColor = colorScheme.primary,
             playButtonIconColor = colorScheme.onPrimary,
+            titleTextStyle = CoreSemiBoldTextStyle().copy(fontSize = 18.sp),
+            messageTextStyle = CoreMediumTextStyle().copy(fontSize = 16.sp),
+            selectionDurationTextStyle = CoreSemiBoldTextStyle().copy(fontSize = 18.sp),
+            estimatedSizeTextStyle = CoreRegularTextStyle().copy(fontSize = 14.sp),
+            errorTextStyle = CoreMediumTextStyle().copy(fontSize = 14.sp),
+            timelineTimeTextStyle = CoreRegularTextStyle().copy(fontSize = 12.sp),
         )
     }
 }

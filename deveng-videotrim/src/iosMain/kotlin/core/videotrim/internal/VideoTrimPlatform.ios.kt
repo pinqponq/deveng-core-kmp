@@ -4,6 +4,7 @@ package core.videotrim.internal
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import core.videotrim.VideoMetadata
 import core.videotrim.VideoTrimmer
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -25,7 +26,10 @@ private object IosVideoTrimPlatform : VideoTrimPlatform {
         partEncoder = IosVideoPartEncoder(),
     )
 
-    override fun createPlayer(sourcePath: String): VideoTrimPlayer = IosVideoTrimPlayer(createVideoAsset(sourcePath))
+    override fun createPlayer(sourcePath: String, metadata: VideoMetadata): VideoTrimPlayer = IosVideoTrimPlayer(
+        asset = createVideoAsset(sourcePath),
+        pictureAspectRatio = metadata.widthPixels.toFloat() / metadata.heightPixels,
+    )
 
     override fun createThumbnailLoader(sourcePath: String, heightPixels: Int): VideoThumbnailLoader =
         IosVideoThumbnailLoader(createVideoAsset(sourcePath), heightPixels)

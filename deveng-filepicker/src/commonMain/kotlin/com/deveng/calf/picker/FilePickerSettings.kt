@@ -171,5 +171,4 @@ fun rememberFilePickerSettings(
     isFileOverLimitCopied = false,
 )
 
-/** Files above this size are returned without a local copy. Null when every file is copied. */
 internal fun FilePickerSettings.sizeLimitForCopyBytes(): Long? = maxFileSizeBytes.takeUnless { isFileOverLimitCopied }
