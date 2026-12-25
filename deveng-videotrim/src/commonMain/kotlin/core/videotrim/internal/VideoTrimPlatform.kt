@@ -43,3 +43,6 @@ internal interface VideoThumbnailLoader {
 
 @Composable
 internal expect fun rememberVideoTrimPlatform(): VideoTrimPlatform
+
+/** Keeps the system's own edge gestures away, so that dragging a handle at the screen edge does not go back. */
+internal expect fun Modifier.excludeFromSystemGestures(): Modifier

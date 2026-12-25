@@ -10,17 +10,17 @@ appId: ${APP_ID}
 - tapOn: "Pause"
 # the start handle to about one third of the video, the end handle to about two thirds
 - swipe:
-    start: "6%,72%"
-    end: "36%,72%"
+    start: "6%,74%"
+    end: "36%,74%"
     duration: 1500
 - takeScreenshot: videotrim-02-start-moved
 - swipe:
-    start: "94%,72%"
-    end: "64%,72%"
+    start: "94%,74%"
+    end: "64%,74%"
     duration: 1500
 # a tap inside the selection plays from there, and the selection starts again at its end
 - tapOn:
-    point: "55%,72%"
+    point: "55%,74%"
 - assertVisible: "Pause"
 - tapOn: "Pause"
 - takeScreenshot: videotrim-03-end-moved

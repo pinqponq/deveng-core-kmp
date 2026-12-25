@@ -2,8 +2,10 @@ package core.videotrim.internal
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import core.videotrim.VideoTrimmer
@@ -29,3 +31,5 @@ private class AndroidVideoTrimPlatform(private val context: Context) : VideoTrim
 }
 
 internal fun String.toVideoUri(): Uri = if (startsWith("/")) Uri.fromFile(File(this)) else toUri()
+
+internal actual fun Modifier.excludeFromSystemGestures(): Modifier = systemGestureExclusion()

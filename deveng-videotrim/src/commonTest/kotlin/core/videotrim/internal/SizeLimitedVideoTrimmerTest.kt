@@ -42,7 +42,16 @@ class SizeLimitedVideoTrimmerTest {
 
         assertEquals("output2.mp4", assertIs<VideoTrimResult.Success>(result).filePath)
         assertEquals(setOf("output2.mp4"), files.existingPaths)
-        assertEquals(listOf(4_600_000L, 3_750_000L), files.plans.map { it.estimatedSizeBytes })
+        assertEquals(listOf(3_552_000, 3_185_057), files.plans.map { it.videoBitrate })
+    }
+
+    @Test
+    fun trim_whenTheEncoderWritesTwiceTheSize_asksForLessThanHalf() = runTest {
+        files.encodedSizesBytes += listOf(2 * MAX_SIZE_BYTES, MAX_SIZE_BYTES)
+
+        assertIs<VideoTrimResult.Success>(trimmer.trim(request))
+
+        assertEquals(listOf(3_552_000, 1_566_634), files.plans.map { it.videoBitrate })
     }
 
     @Test

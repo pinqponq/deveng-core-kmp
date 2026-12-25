@@ -3,6 +3,8 @@
 package core.videotrim.internal
 
 import android.content.Context
+import android.media.MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
+import android.media.MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
 import android.os.Build
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
@@ -19,6 +21,7 @@ import androidx.media3.transformer.DefaultMuxer
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
+import androidx.media3.transformer.EncoderUtil
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
@@ -58,7 +61,7 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
         outputPath: String,
         onProgress: (Float) -> Unit,
     ) = withContext(Dispatchers.Main) {
-        val transformer = createTransformer(plan)
+        val transformer = createTransformer(request, plan)
         coroutineScope {
             val progressJob = launch { reportProgress(transformer, onProgress) }
             transformer.export(createComposition(request, plan), outputPath)
@@ -68,9 +71,9 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
 
     // Requesting a bit rate also makes the Transformer encode every picture again. Without it the file could keep the
     // pictures between the last key frame and the start, only hidden from the player.
-    private fun createTransformer(plan: VideoEncodingPlan): Transformer {
+    private fun createTransformer(request: VideoTrimRequest, plan: VideoEncodingPlan): Transformer {
         val encoderFactory = DefaultEncoderFactory.Builder(context)
-            .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(plan.videoBitrate).build())
+            .setRequestedVideoEncoderSettings(videoEncoderSettings(request, plan))
             .apply {
                 plan.audioBitrate?.let { bitrate ->
                     setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(bitrate).build())
@@ -85,6 +88,19 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
             .setMuxerFactory(MuxerWithoutMetadata.Factory(DefaultMuxer.Factory()))
             .build()
     }
+
+    // With a variable bit rate Android keeps a minimum quality and writes far more than asked for at low bit rates.
+    private fun videoEncoderSettings(request: VideoTrimRequest, plan: VideoEncodingPlan): VideoEncoderSettings {
+        val isConstantBitrateUsed = request.maxSizeBytes != null && isConstantBitrateSupported()
+
+        return VideoEncoderSettings.Builder()
+            .setBitrate(plan.videoBitrate)
+            .setBitrateMode(if (isConstantBitrateUsed) BITRATE_MODE_CBR else BITRATE_MODE_VBR)
+            .build()
+    }
+
+    private fun isConstantBitrateSupported(): Boolean = EncoderUtil.getSupportedEncoders(MimeTypes.VIDEO_H264)
+        .any { EncoderUtil.isBitrateModeSupported(it, MimeTypes.VIDEO_H264, BITRATE_MODE_CBR) }
 
     private fun createComposition(request: VideoTrimRequest, plan: VideoEncodingPlan): Composition {
         val clippingConfiguration = MediaItem.ClippingConfiguration.Builder()

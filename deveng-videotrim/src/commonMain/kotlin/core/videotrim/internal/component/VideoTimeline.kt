@@ -47,6 +47,7 @@ import core.videotrim.internal.VideoThumbnailLoader
 import core.videotrim.internal.VideoTimeRange
 import core.videotrim.internal.VideoTrimController
 import core.videotrim.internal.VideoTrimHandle
+import core.videotrim.internal.excludeFromSystemGestures
 import core.videotrim.internal.thumbnailRanges
 import kotlin.math.abs
 
@@ -86,6 +87,7 @@ internal fun VideoTimeline(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .excludeFromSystemGestures()
                     .pointerInput(controller) { detectTimelineGestures(controller) { currentGeometry } }
                     .drawBehind {
                         drawThumbnails(thumbnailRanges, uiState.window, geometry, theme, thumbnailCache::imageNear)

@@ -5,21 +5,20 @@ appId: ${APP_ID}
 - tapOn: "2 MB"
 - startRecording: videotrim-size-limit
 - runFlow: subflows/pick-video.yaml
-- takeScreenshot: videotrim-limit-01-first-selection
 - swipe:
     from: "End of the selection"
     direction: RIGHT
     duration: 1500
 - assertVisible: "This part is too large, choose a shorter one"
-- takeScreenshot: videotrim-limit-02-too-large
-- swipe:
-    from: "End of the selection"
-    direction: LEFT
-    duration: 1500
+- takeScreenshot: videotrim-limit-01-too-large
+# the screen opens again with the longest part that fits
+- tapOn: "Close"
+- runFlow: subflows/pick-video.yaml
 - assertNotVisible: "This part is too large, choose a shorter one"
+- takeScreenshot: videotrim-limit-02-first-selection
 - tapOn: "Use this part"
 - extendedWaitUntil:
     visible: "New file: .*"
-    timeout: 180000
+    timeout: 240000
 - takeScreenshot: videotrim-limit-03-trimmed
 - stopRecording

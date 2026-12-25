@@ -13,7 +13,7 @@ class VideoEncodingPlannerTest {
         val plan = VideoEncodingPlanner.createPlan(testVideoMetadata(), TEN_SECONDS, maxSizeBytes = null)
 
         assertEquals(
-            VideoEncodingPlan(1920, 1080, videoBitrate = 8_000_000, audioBitrate = 128_000, estimatedSizeBytes = 10_160_000),
+            VideoEncodingPlan(1920, 1080, videoBitrate = 8_000_000, audioBitrate = 128_000, estimatedSizeBytes = 10_160_000, estimatedAudioSizeBytes = 160_000),
             plan,
         )
     }
@@ -86,10 +86,12 @@ class VideoEncodingPlannerTest {
     }
 
     @Test
-    fun createPlan_withSmallerShare_staysFurtherBelowTheLimit() {
-        val plan = VideoEncodingPlanner.createPlan(testVideoMetadata(), TEN_SECONDS, maxSizeBytes = 5_000_000, sizeLimitShare = 0.5)
+    fun createPlan_forAnotherAttempt_acceptsLowerQualityWithASmallerPicture() {
+        val plan = VideoEncodingPlanner.createPlan(testVideoMetadata(), TEN_SECONDS, 2_000_000, retryVideoBitrate = 50_000)
 
-        assertEquals(2_500_000, plan?.estimatedSizeBytes)
+        assertEquals(426 to 240, plan?.widthPixels to plan?.heightPixels)
+        assertEquals(50_000, plan?.videoBitrate)
+        assertNull(VideoEncodingPlanner.createPlan(testVideoMetadata(), TEN_SECONDS, 2_000_000, retryVideoBitrate = 0))
     }
 
     @Test

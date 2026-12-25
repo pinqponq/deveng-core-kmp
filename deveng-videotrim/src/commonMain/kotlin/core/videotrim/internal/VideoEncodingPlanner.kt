@@ -12,9 +12,10 @@ private const val PREFERRED_BITS_PER_PIXEL = 0.15
 private const val MINIMUM_BITS_PER_PIXEL = 0.04
 
 // Encoders miss the requested bit rate by a few percent, and the container needs some space too.
-internal const val DEFAULT_SIZE_LIMIT_SHARE = 0.92
+private const val SIZE_LIMIT_SHARE = 0.92
 
 private val SHORT_SIDES_PIXELS = listOf(2160, 1440, 1080, 720, 540, 480, 360)
+private val RETRY_SHORT_SIDES_PIXELS = SHORT_SIDES_PIXELS + 240
 
 internal data class VideoEncodingPlan(
     val widthPixels: Int,
@@ -22,6 +23,7 @@ internal data class VideoEncodingPlan(
     val videoBitrate: Int,
     val audioBitrate: Int?,
     val estimatedSizeBytes: Long,
+    val estimatedAudioSizeBytes: Long,
 )
 
 /**
@@ -30,19 +32,26 @@ internal data class VideoEncodingPlan(
  * for its size.
  */
 internal object VideoEncodingPlanner {
-    /** Null when the part does not fit under [maxSizeBytes] even with the smallest picture. */
+    /**
+     * Null when the part does not fit under [maxSizeBytes] even with the smallest picture. Another attempt with
+     * [retryVideoBitrate] accepts a lower quality instead, because the user was already told that the part fits.
+     */
     fun createPlan(
         metadata: VideoMetadata,
         durationMillis: Long,
         maxSizeBytes: Long?,
-        sizeLimitShare: Double = DEFAULT_SIZE_LIMIT_SHARE,
+        retryVideoBitrate: Int? = null,
     ): VideoEncodingPlan? {
         val preferredBitrate = metadata.preferredVideoBitrate()
         val fittingBitrate = maxSizeBytes?.let { limit ->
-            limit * sizeLimitShare * BITS_PER_BYTE / durationMillis.toSeconds() - metadata.audioBitrate()
+            limit * SIZE_LIMIT_SHARE * BITS_PER_BYTE / durationMillis.toSeconds() - metadata.audioBitrate()
         }
-        val videoBitrate = min(preferredBitrate, fittingBitrate ?: preferredBitrate)
-        val pictureSize = metadata.pictureSizes().firstOrNull { videoBitrate >= metadata.minimumVideoBitrate(it) } ?: return null
+        val videoBitrate = listOfNotNull(preferredBitrate, fittingBitrate, retryVideoBitrate?.toDouble()).min()
+        if (videoBitrate < 1) return null
+        val pictureSizes = metadata.pictureSizes(if (retryVideoBitrate == null) SHORT_SIDES_PIXELS else RETRY_SHORT_SIDES_PIXELS)
+        val pictureSize = pictureSizes.firstOrNull { videoBitrate >= metadata.minimumVideoBitrate(it) }
+            ?: pictureSizes.last().takeIf { retryVideoBitrate != null }
+            ?: return null
 
         return VideoEncodingPlan(
             widthPixels = pictureSize.widthPixels,
@@ -50,6 +59,7 @@ internal object VideoEncodingPlanner {
             videoBitrate = videoBitrate.toInt(),
             audioBitrate = AUDIO_BITRATE.takeIf { metadata.hasAudio },
             estimatedSizeBytes = metadata.sizeBytes(videoBitrate, durationMillis),
+            estimatedAudioSizeBytes = metadata.sizeBytes(videoBitrate = 0.0, durationMillis),
         )
     }
 
@@ -60,13 +70,13 @@ internal object VideoEncodingPlanner {
 
         val smallestSizeBytes = metadata.sizeBytes(metadata.smallestVideoBitrate(), durationMillis)
 
-        return ceil(smallestSizeBytes / DEFAULT_SIZE_LIMIT_SHARE).toLong()
+        return ceil(smallestSizeBytes / SIZE_LIMIT_SHARE).toLong()
     }
 
     fun longestFittingDurationMillis(metadata: VideoMetadata, maxSizeBytes: Long): Long {
         val smallestBitrate = metadata.smallestVideoBitrate() + metadata.audioBitrate()
 
-        return (maxSizeBytes * DEFAULT_SIZE_LIMIT_SHARE * BITS_PER_BYTE / smallestBitrate * MILLIS_PER_SECOND).toLong()
+        return (maxSizeBytes * SIZE_LIMIT_SHARE * BITS_PER_BYTE / smallestBitrate * MILLIS_PER_SECOND).toLong()
     }
 
     private fun VideoMetadata.sizeBytes(videoBitrate: Double, durationMillis: Long): Long =
@@ -91,9 +101,9 @@ internal object VideoEncodingPlanner {
 
     private fun VideoMetadata.smallestVideoBitrate(): Double = minimumVideoBitrate(pictureSizes().last())
 
-    private fun VideoMetadata.pictureSizes(): List<PictureSize> {
+    private fun VideoMetadata.pictureSizes(shortSidesPixels: List<Int> = SHORT_SIDES_PIXELS): List<PictureSize> {
         val shortSide = min(widthPixels, heightPixels)
-        val smallerSizes = SHORT_SIDES_PIXELS.filter { it < shortSide }.map { smallerShortSide ->
+        val smallerSizes = shortSidesPixels.filter { it < shortSide }.map { smallerShortSide ->
             val scale = smallerShortSide.toDouble() / shortSide
             PictureSize((widthPixels * scale).toEvenPixels(), (heightPixels * scale).toEvenPixels())
         }
