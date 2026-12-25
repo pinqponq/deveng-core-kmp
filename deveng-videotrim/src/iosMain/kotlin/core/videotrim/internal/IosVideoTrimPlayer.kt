@@ -1,0 +1,108 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
+package core.videotrim.internal
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
+import androidx.compose.ui.viewinterop.UIKitView
+import kotlin.coroutines.resume
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.readValue
+import kotlinx.coroutines.suspendCancellableCoroutine
+import platform.AVFoundation.AVAsset
+import platform.AVFoundation.AVLayerVideoGravityResizeAspect
+import platform.AVFoundation.AVPlayer
+import platform.AVFoundation.AVPlayerActionAtItemEndPause
+import platform.AVFoundation.AVPlayerItem
+import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
+import platform.AVFoundation.AVPlayerLayer
+import platform.AVFoundation.actionAtItemEnd
+import platform.AVFoundation.currentTime
+import platform.AVFoundation.pause
+import platform.AVFoundation.play
+import platform.AVFoundation.replaceCurrentItemWithPlayerItem
+import platform.AVFoundation.seekToTime
+import platform.CoreGraphics.CGRectZero
+import platform.CoreMedia.kCMTimeZero
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
+import platform.QuartzCore.CATransaction
+import platform.UIKit.UIView
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
+
+internal class IosVideoTrimPlayer(asset: AVAsset) : VideoTrimPlayer {
+    private val item = AVPlayerItem(asset = asset)
+    private val player = AVPlayer(playerItem = item).apply { actionAtItemEnd = AVPlayerActionAtItemEndPause }
+    private val endObserver = NSNotificationCenter.defaultCenter.addObserverForName(
+        name = AVPlayerItemDidPlayToEndTimeNotification,
+        `object` = item,
+        queue = NSOperationQueue.mainQueue,
+    ) { _ -> isAtVideoEnd = true }
+
+    override var isAtVideoEnd: Boolean = false
+        private set
+
+    override val positionMillis: Long
+        get() = player.currentTime().toMillis()
+
+    override fun play() = player.play()
+
+    override fun pause() = player.pause()
+
+    override suspend fun seekTo(positionMillis: Long) {
+        isAtVideoEnd = false
+        suspendCancellableCoroutine { continuation ->
+            player.seekToTime(
+                time = positionMillis.toMediaTime(),
+                toleranceBefore = kCMTimeZero.readValue(),
+                toleranceAfter = kCMTimeZero.readValue(),
+            ) { _ ->
+                dispatch_async(dispatch_get_main_queue()) { if (continuation.isActive) continuation.resume(Unit) }
+            }
+        }
+    }
+
+    override fun release() {
+        NSNotificationCenter.defaultCenter.removeObserver(endObserver)
+        player.pause()
+        player.replaceCurrentItemWithPlayerItem(null)
+    }
+
+    @Composable
+    override fun Picture(modifier: Modifier) {
+        val pictureView = remember { VideoPictureView() }
+
+        DisposableEffect(pictureView) {
+            pictureView.playerLayer.player = player
+            onDispose { pictureView.playerLayer.player = null }
+        }
+
+        UIKitView(
+            factory = { pictureView },
+            modifier = modifier,
+            properties = UIKitInteropProperties(interactionMode = null, isNativeAccessibilityEnabled = false),
+        )
+    }
+}
+
+private class VideoPictureView : UIView(frame = CGRectZero.readValue()) {
+    val playerLayer = AVPlayerLayer()
+
+    init {
+        playerLayer.videoGravity = AVLayerVideoGravityResizeAspect
+        layer.addSublayer(playerLayer)
+    }
+
+    // Without this the layer glides to its new size with the system's default animation.
+    override fun layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        playerLayer.frame = bounds
+        CATransaction.commit()
+    }
+}

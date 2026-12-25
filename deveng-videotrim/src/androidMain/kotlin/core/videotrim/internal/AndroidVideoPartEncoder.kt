@@ -1,0 +1,151 @@
+@file:OptIn(UnstableApi::class)
+
+package core.videotrim.internal
+
+import android.content.Context
+import android.os.Build
+import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Metadata
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Presentation
+import androidx.media3.muxer.Muxer
+import androidx.media3.transformer.AudioEncoderSettings
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.DefaultMuxer
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
+import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
+import core.videotrim.VideoTrimRequest
+import java.io.File
+import java.util.UUID
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+
+private const val OUTPUT_FOLDER = "video_trim"
+private const val PROGRESS_INTERVAL_MILLIS = 200L
+private const val PERCENT = 100f
+
+internal class AndroidVideoPartEncoder(private val context: Context) : VideoPartEncoder {
+    override fun createOutputPath(): String {
+        val folder = File(context.cacheDir, OUTPUT_FOLDER).apply { mkdirs() }
+
+        return File(folder, "${UUID.randomUUID()}.mp4").absolutePath
+    }
+
+    override fun delete(filePath: String) {
+        File(filePath).delete()
+    }
+
+    // A Transformer works only on the thread that created it, and that thread needs a looper.
+    override suspend fun encode(
+        request: VideoTrimRequest,
+        plan: VideoEncodingPlan,
+        outputPath: String,
+        onProgress: (Float) -> Unit,
+    ) = withContext(Dispatchers.Main) {
+        val transformer = createTransformer(plan)
+        coroutineScope {
+            val progressJob = launch { reportProgress(transformer, onProgress) }
+            transformer.export(createComposition(request, plan), outputPath)
+            progressJob.cancel()
+        }
+    }
+
+    // Requesting a bit rate also makes the Transformer encode every picture again. Without it the file could keep the
+    // pictures between the last key frame and the start, only hidden from the player.
+    private fun createTransformer(plan: VideoEncodingPlan): Transformer {
+        val encoderFactory = DefaultEncoderFactory.Builder(context)
+            .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(plan.videoBitrate).build())
+            .apply {
+                plan.audioBitrate?.let { bitrate ->
+                    setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(bitrate).build())
+                }
+            }
+            .build()
+
+        return Transformer.Builder(context)
+            .setVideoMimeType(MimeTypes.VIDEO_H264)
+            .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .setEncoderFactory(encoderFactory)
+            .setMuxerFactory(MuxerWithoutMetadata.Factory(DefaultMuxer.Factory()))
+            .build()
+    }
+
+    private fun createComposition(request: VideoTrimRequest, plan: VideoEncodingPlan): Composition {
+        val clippingConfiguration = MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionMs(request.startMillis)
+            .setEndPositionMs(request.endMillis)
+            .build()
+        val mediaItem = MediaItem.Builder()
+            .setUri(request.sourcePath.toVideoUri())
+            .setClippingConfiguration(clippingConfiguration)
+            .build()
+        val pictureSize =
+            Presentation.createForWidthAndHeight(plan.widthPixels, plan.heightPixels, Presentation.LAYOUT_SCALE_TO_FIT)
+        val editedMediaItem = EditedMediaItem.Builder(mediaItem)
+            .setEffects(Effects(emptyList(), listOf(pictureSize)))
+            .build()
+
+        return Composition.Builder(EditedMediaItemSequence.Builder(editedMediaItem).build())
+            .setHdrMode(hdrMode())
+            .build()
+    }
+
+    // H.264 holds standard colors only. OpenGL converts HDR on every device from Android 10 on, older ones need the decoder.
+    private fun hdrMode(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL
+    } else {
+        Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC
+    }
+
+    private suspend fun Transformer.export(composition: Composition, outputPath: String) =
+        suspendCancellableCoroutine { continuation ->
+            addListener(
+                object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) = continuation.resume(Unit)
+
+                    override fun onError(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                        exportException: ExportException,
+                    ) = continuation.resumeWithException(exportException)
+                }
+            )
+            continuation.invokeOnCancellation { ContextCompat.getMainExecutor(context).execute(::cancel) }
+            start(composition, outputPath)
+        }
+
+    private suspend fun reportProgress(transformer: Transformer, onProgress: (Float) -> Unit) {
+        val progressHolder = ProgressHolder()
+        while (true) {
+            if (transformer.getProgress(progressHolder) == Transformer.PROGRESS_STATE_AVAILABLE) {
+                onProgress(progressHolder.progress / PERCENT)
+            }
+            delay(PROGRESS_INTERVAL_MILLIS)
+        }
+    }
+}
+
+/** Without this the location of the source would be copied into the new file. */
+private class MuxerWithoutMetadata(private val muxer: Muxer) : Muxer by muxer {
+    override fun addMetadataEntry(metadataEntry: Metadata.Entry) = Unit
+
+    class Factory(private val muxerFactory: Muxer.Factory) : Muxer.Factory by muxerFactory {
+        override fun create(path: String): Muxer = MuxerWithoutMetadata(muxerFactory.create(path))
+    }
+}
