@@ -18,7 +18,8 @@ class AndroidVideoTrimmerTest : VideoTrimmerPlatformTest() {
     override fun writeFile(name: String, bytes: ByteArray): String =
         File(context.cacheDir, name).apply { writeBytes(bytes) }.absolutePath
 
-    override fun fileExists(path: String): Boolean = File(path).exists()
+    override fun findFilesStartingWith(path: String): List<String> =
+        File(path).parentFile?.listFiles().orEmpty().map(File::getPath).filter { it.startsWith(path) }
 
     override fun readGreenPictures(path: String): List<Boolean> {
         val retriever = MediaMetadataRetriever()

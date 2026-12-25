@@ -49,7 +49,12 @@ class IosVideoTrimmerTest : VideoTrimmerPlatformTest() {
         return path
     }
 
-    override fun fileExists(path: String): Boolean = NSFileManager.defaultManager.fileExistsAtPath(path)
+    override fun findFilesStartingWith(path: String): List<String> {
+        val folder = path.substringBeforeLast("/")
+        val names = NSFileManager.defaultManager.contentsOfDirectoryAtPath(folder, error = null).orEmpty()
+
+        return names.map { "$folder/$it" }.filter { it.startsWith(path) }
+    }
 
     override fun readGreenPictures(path: String): List<Boolean> {
         val asset = createVideoAsset(path)

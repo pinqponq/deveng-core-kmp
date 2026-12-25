@@ -34,7 +34,7 @@ abstract class VideoTrimmerPlatformTest {
 
     abstract fun writeFile(name: String, bytes: ByteArray): String
 
-    abstract fun fileExists(path: String): Boolean
+    abstract fun findFilesStartingWith(path: String): List<String>
 
     /** True for each picture of the file that is green, in the order they are shown. */
     abstract fun readGreenPictures(path: String): List<Boolean>
@@ -63,6 +63,7 @@ abstract class VideoTrimmerPlatformTest {
     fun trim_keepsExactlyTheChosenPicturesAndNothingAboutTheSource() = runBlocking {
         val result = assertIs<VideoTrimResult.Success>(trim(VideoTrimRequest(sourcePath, 1_000, 2_000)))
 
+        assertEquals(listOf(result.filePath), findFilesStartingWith(result.filePath))
         val pictures = readGreenPictures(result.filePath)
         assertTrue(pictures.size in 29..30, "${pictures.size} pictures")
         assertTrue(pictures.all { it }, "A picture from outside the part is in the file: $pictures")
@@ -101,7 +102,7 @@ abstract class VideoTrimmerPlatformTest {
     fun trim_whenCancelled_leavesNoFile() = runBlocking {
         val isStarted = CompletableDeferred<Unit>()
         val job = launch(Dispatchers.Default) {
-            trimmer.trim(VideoTrimRequest(sourcePath, 0, TEST_VIDEO_DURATION_MILLIS)) { isStarted.complete(Unit) }
+            trimmer.trim(VideoTrimRequest(sourcePath, 0, TEST_VIDEO_DURATION_MILLIS)) { _, _ -> isStarted.complete(Unit) }
         }
         isStarted.await()
 
@@ -112,7 +113,7 @@ abstract class VideoTrimmerPlatformTest {
 
     private suspend fun trim(request: VideoTrimRequest): VideoTrimResult = trimmer.trim(request)
 
-    private fun assertNoOutputLeft() = assertEquals(emptyList(), outputPaths.filter(::fileExists))
+    private fun assertNoOutputLeft() = assertEquals(emptyList(), outputPaths.flatMap(::findFilesStartingWith))
 }
 
 private class RecordingPartEncoder(
