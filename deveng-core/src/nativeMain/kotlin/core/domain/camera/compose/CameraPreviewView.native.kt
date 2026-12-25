@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitViewController
 import core.domain.camera.controller.CameraController
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 
 private val PREVIEWING_CHECK_INTERVAL = 50.milliseconds
@@ -41,8 +42,14 @@ internal actual fun ObservedCameraPreview(
     // AVFoundation announces a change of isPreviewing only through key-value observing, and a Kotlin class
     // cannot override the Objective-C method that receives it, so the value is read repeatedly.
     LaunchedEffect(controller) {
+        val firstPictureGate = FirstPictureGate(timeSource = TimeSource.Monotonic)
         while (true) {
-            currentOnPictureVisibilityChange(controller.getCameraPreviewLayer()?.isPreviewing() == true)
+            currentOnPictureVisibilityChange(
+                firstPictureGate.isPictureVisible(
+                    isPreviewing = controller.getCameraPreviewLayer()?.isPreviewing() == true,
+                    isAdjustingExposure = controller.isAdjustingExposure(),
+                ),
+            )
             delay(PREVIEWING_CHECK_INTERVAL)
         }
     }

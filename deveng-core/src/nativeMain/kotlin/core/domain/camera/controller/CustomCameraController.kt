@@ -1001,6 +1001,8 @@ class CustomCameraController(
         }
     }
 
+    fun isAdjustingExposure(): Boolean = currentCamera?.isAdjustingExposure() == true
+
     @OptIn(ExperimentalForeignApi::class)
     fun switchCamera() {
         guard(captureSession != null) { return@guard }

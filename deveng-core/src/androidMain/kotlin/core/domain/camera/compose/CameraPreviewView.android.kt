@@ -26,6 +26,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Observer
 import core.domain.camera.controller.CameraController
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
@@ -85,7 +86,8 @@ internal actual fun ObservedCameraPreview(
     LaunchedEffect(controller, isPictureVisible) { currentOnPictureVisibilityChange(isPictureVisible) }
     LaunchedEffect(showTransitionOverlay, isDeviceTypeSwitching) {
         if (showTransitionOverlay && !isDeviceTypeSwitching) {
-            withTimeoutOrNull(FROZEN_PICTURE_TIMEOUT) { snapshotFlow { isStreaming }.first { it } }
+            // The switch ends when the new camera is bound. The stream of the old camera stops shortly after that.
+            withTimeoutOrNull(FROZEN_PICTURE_TIMEOUT) { snapshotFlow { isStreaming }.dropWhile { it }.first { it } }
             showTransitionOverlay = false
         }
     }
