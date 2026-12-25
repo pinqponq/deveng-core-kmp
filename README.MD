@@ -752,7 +752,7 @@ CameraFramePreview(
 
 ### Mirrored preview on the web
 
-On the web the preview is flipped like a mirror when the opened camera faces the user. A computer's camera counts as one, also when the app asks for `CameraLens.BACK`. A camera that the browser reports as facing away from the user is not flipped. Photos and recordings are never flipped, and `getCameraLens()` still returns the lens the app asked for.
+On the web the preview is flipped like a mirror when the opened camera faces the user. A computer's camera counts as one, also when the app asks for `CameraLens.BACK`. A camera whose direction the browser does not report also counts as one. Only a camera that the browser reports as facing away from the user is not flipped. Photos and recordings are never flipped, and `getCameraLens()` still returns the lens the app asked for.
 
 ### Video recording
 
