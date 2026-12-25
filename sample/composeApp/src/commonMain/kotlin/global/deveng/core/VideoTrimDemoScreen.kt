@@ -92,7 +92,7 @@ private enum class VideoTrimDemoLimits(val title: String, val limits: VideoTrimL
 internal fun VideoTrimDemoScreen(onBack: () -> Unit) {
     var demoLimits by remember { mutableStateOf(VideoTrimDemoLimits.SIZE_AND_LENGTH) }
     var pickedVideoPath by remember { mutableStateOf<String?>(null) }
-    var result by remember { mutableStateOf<VideoTrimResult.Success?>(null) }
+    var trimmedVideo by remember { mutableStateOf<TrimmedVideo?>(null) }
     var pickedSizeText by remember { mutableStateOf("") }
     val screenModifier = Modifier
         .fillMaxSize()
@@ -109,7 +109,7 @@ internal fun VideoTrimDemoScreen(onBack: () -> Unit) {
         onResult = { files ->
             val file = files.firstOrNull() ?: return@rememberFilePickerLauncher
             pickedSizeText = file.getSize()?.let { "${formatVideoTrimMegabytes(it)} MB" } ?: "unknown size"
-            result = null
+            trimmedVideo = null
             pickedVideoPath = file.toPickedVideoPath()
         },
     )
@@ -121,7 +121,7 @@ internal fun VideoTrimDemoScreen(onBack: () -> Unit) {
             limits = demoLimits.limits,
             texts = VideoTrimDemoTexts,
             onTrimmed = {
-                result = it
+                trimmedVideo = it.toTrimmedVideo(pickedSizeText)
                 pickedVideoPath = null
             },
             onClose = { pickedVideoPath = null },
@@ -151,23 +151,31 @@ internal fun VideoTrimDemoScreen(onBack: () -> Unit) {
             onClick = pickerLauncher::launch,
         )
 
-        result?.let { TrimmedVideo(result = it, pickedSizeText = pickedSizeText) }
+        trimmedVideo?.let { TrimmedVideoDetails(it) }
     }
 }
 
 @Composable
-private fun TrimmedVideo(result: VideoTrimResult.Success, pickedSizeText: String) {
-    describeResult(result, pickedSizeText).forEach { Text(text = it, style = CoreRegularTextStyle(), color = MaterialTheme.colorScheme.onSurface) }
+private fun TrimmedVideoDetails(video: TrimmedVideo) {
+    video.details.forEach { Text(text = it, style = CoreRegularTextStyle(), color = MaterialTheme.colorScheme.onSurface) }
 
     // The player fills its bounds, so they need the shape of the picture to show all of it.
     Box(modifier = Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.TopCenter) {
         InlineVideoPlayer(
-            videoUrl = result.filePath,
+            videoUrl = video.filePath,
             videoContentDescription = "Trimmed video",
-            modifier = Modifier.aspectRatio(result.sourceMetadata.run { widthPixels.toFloat() / heightPixels }).clipToBounds(),
+            modifier = Modifier.aspectRatio(video.aspectRatio).clipToBounds(),
         )
     }
 }
+
+private class TrimmedVideo(val filePath: String, val aspectRatio: Float, val details: List<String>)
+
+private fun VideoTrimResult.Success.toTrimmedVideo(pickedSizeText: String) = TrimmedVideo(
+    filePath = filePath,
+    aspectRatio = sourceMetadata.widthPixels.toFloat() / sourceMetadata.heightPixels,
+    details = describeResult(this, pickedSizeText),
+)
 
 private fun describeResult(result: VideoTrimResult.Success, pickedSizeText: String): List<String> {
     val metadata = result.sourceMetadata

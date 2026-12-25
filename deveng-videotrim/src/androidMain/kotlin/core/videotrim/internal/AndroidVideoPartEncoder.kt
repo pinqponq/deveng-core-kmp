@@ -9,15 +9,12 @@ import android.media.MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
 import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Metadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
-import androidx.media3.muxer.Muxer
 import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
-import androidx.media3.transformer.DefaultMuxer
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -94,7 +91,7 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
             .setEncoderFactory(encoderFactory)
-            .setMuxerFactory(MuxerWithoutMetadata.Factory(DefaultMuxer.Factory()))
+            .setMuxerFactory(TrimmedVideoMuxer.Factory(plan.estimatedSizeBytes))
             .build()
     }
 
@@ -103,7 +100,7 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
      * encoders know no other mode, and then a software encoder does the work.
      */
     private fun DefaultEncoderFactory.Builder.setVideoEncoder(plan: VideoEncodingPlan): DefaultEncoderFactory.Builder {
-        val encoders = if (plan.isBitrateLimited) findConstantBitrateEncoders() else emptyList()
+        val encoders = if (plan.isBitrateStrict) findConstantBitrateEncoders() else emptyList()
         if (encoders.isNotEmpty()) setVideoEncoderSelector { ImmutableList.copyOf(encoders) }
 
         return setRequestedVideoEncoderSettings(
@@ -200,14 +197,5 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
             }
             delay(PROGRESS_INTERVAL_MILLIS)
         }
-    }
-}
-
-/** Without this the location of the source would be copied into the new file. */
-private class MuxerWithoutMetadata(private val muxer: Muxer) : Muxer by muxer {
-    override fun addMetadataEntry(metadataEntry: Metadata.Entry) = Unit
-
-    class Factory(private val muxerFactory: Muxer.Factory) : Muxer.Factory by muxerFactory {
-        override fun create(path: String): Muxer = MuxerWithoutMetadata(muxerFactory.create(path))
     }
 }

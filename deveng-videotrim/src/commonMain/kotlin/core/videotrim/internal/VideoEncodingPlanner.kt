@@ -24,7 +24,8 @@ internal data class VideoEncodingPlan(
     val audioBitrate: Int?,
     val estimatedSizeBytes: Long,
     val estimatedAudioSizeBytes: Long,
-    val isBitrateLimited: Boolean,
+    /** The encoder must not write more than [videoBitrate] to improve the quality, because the size limit has no room for it. */
+    val isBitrateStrict: Boolean,
 )
 
 /**
@@ -61,7 +62,7 @@ internal object VideoEncodingPlanner {
             audioBitrate = AUDIO_BITRATE.takeIf { metadata.hasAudio },
             estimatedSizeBytes = metadata.sizeBytes(videoBitrate, durationMillis),
             estimatedAudioSizeBytes = metadata.sizeBytes(videoBitrate = 0.0, durationMillis),
-            isBitrateLimited = videoBitrate < preferredBitrate,
+            isBitrateStrict = retryVideoBitrate != null || (fittingBitrate != null && fittingBitrate < metadata.highVideoBitrate()),
         )
     }
 
@@ -88,11 +89,10 @@ internal object VideoEncodingPlanner {
 
     private fun VideoMetadata.pixelsPerSecond(): Double = widthPixels.toDouble() * heightPixels * frameRate
 
-    private fun VideoMetadata.preferredVideoBitrate(): Double {
-        val highBitrate = pixelsPerSecond() * PREFERRED_BITS_PER_PIXEL
+    private fun VideoMetadata.highVideoBitrate(): Double = pixelsPerSecond() * PREFERRED_BITS_PER_PIXEL
 
-        return min(highBitrate, videoBitrate?.toDouble() ?: highBitrate)
-    }
+    private fun VideoMetadata.preferredVideoBitrate(): Double =
+        min(highVideoBitrate(), videoBitrate?.toDouble() ?: Double.MAX_VALUE)
 
     // A source that already uses fewer bits, for example a screen recording, does not need more than it has.
     private fun VideoMetadata.minimumVideoBitrate(pictureSize: PictureSize): Double {

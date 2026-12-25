@@ -64,7 +64,7 @@ internal class AndroidVideoTrimPlayer(context: Context, uri: Uri) : VideoTrimPla
         get() = player.playbackState == Player.STATE_ENDED
 
     override val isPaused: Boolean
-        get() = !player.playWhenReady
+        get() = !player.playWhenReady || player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
 
     override fun play() = player.play()
 

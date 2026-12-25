@@ -76,6 +76,16 @@ abstract class VideoTrimmerPlatformTest {
     }
 
     @Test
+    fun trim_withATightSizeLimit_staysUnderIt() = runBlocking {
+        val request = VideoTrimRequest(sourcePath, 0, 2_000, maxSizeBytes = 50_000)
+
+        val result = assertIs<VideoTrimResult.Success>(trim(request))
+
+        assertTrue(result.sizeBytes <= 50_000, "${result.sizeBytes} bytes")
+        assertTrue(readGreenPictures(result.filePath).size in 59..60)
+    }
+
+    @Test
     fun trim_withASizeLimitThatCannotBeKept_failsWithoutLeavingAFile() = runBlocking {
         val result = assertIs<VideoTrimResult.Failed>(trim(VideoTrimRequest(sourcePath, 0, 2_000, maxSizeBytes = 1_000)))
 

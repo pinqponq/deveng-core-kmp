@@ -2,20 +2,32 @@
 
 package core.videotrim.internal
 
+import core.videotrim.VideoTrimRequest
+import core.videotrim.VideoTrimResult
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.get
+import kotlinx.cinterop.readValue
 import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.runBlocking
 import platform.AVFoundation.AVAssetReader
 import platform.AVFoundation.AVAssetReaderTrackOutput
 import platform.AVFoundation.AVAssetTrack
+import platform.AVFoundation.AVMediaTypeAudio
 import platform.AVFoundation.AVMediaTypeVideo
+import platform.AVFoundation.timeRange
 import platform.AVFoundation.tracksWithMediaType
 import platform.CoreFoundation.CFRelease
 import platform.CoreMedia.CMSampleBufferGetImageBuffer
 import platform.CoreMedia.CMSampleBufferRef
+import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreVideo.CVPixelBufferGetBaseAddress
 import platform.CoreVideo.CVPixelBufferGetBytesPerRow
 import platform.CoreVideo.CVPixelBufferGetHeight
@@ -70,6 +82,20 @@ class IosVideoTrimmerTest : VideoTrimmerPlatformTest() {
         }
 
         return generateSequence { output.copyNextSampleBuffer() }.map(::isGreen).toList().also { reader.cancelReading() }
+    }
+
+    @Test
+    fun trim_videoWithTwoSounds_keepsOnlyTheEnabledOne() = runBlocking {
+        val path = writeFile("two-sounds.mov", twoSoundsVideoBytes())
+        val trimmer = SizeLimitedVideoTrimmer(createFileReader(), createPartEncoder())
+
+        val result = assertIs<VideoTrimResult.Success>(trimmer.trim(VideoTrimRequest(path, 0, 1_000)))
+
+        val sounds = createVideoAsset(result.filePath).tracksWithMediaType(AVMediaTypeAudio).filterIsInstance<AVAssetTrack>()
+        createPartEncoder().delete(result.filePath)
+        assertEquals(1, sounds.size)
+        val durationSeconds = CMTimeGetSeconds(sounds.single().timeRange.useContents { duration.readValue() })
+        assertTrue(durationSeconds > 0.8, "The sound lasts $durationSeconds seconds")
     }
 
     private fun isGreen(sample: CMSampleBufferRef): Boolean {
