@@ -20,7 +20,7 @@ class VideoEncodingPlannerTest {
                 audioBitrate = 128_000,
                 estimatedSizeBytes = 10_160_000,
                 estimatedAudioSizeBytes = 160_000,
-                isBitrateLimited = false,
+                isBitrateStrict = false,
             ),
             plan,
         )
@@ -53,7 +53,26 @@ class VideoEncodingPlannerTest {
         assertEquals(3_552_000, plan.videoBitrate)
         assertEquals(1920 to 1080, plan.widthPixels to plan.heightPixels)
         assertEquals(4_600_000, plan.estimatedSizeBytes)
-        assertTrue(plan.isBitrateLimited)
+        assertTrue(plan.isBitrateStrict)
+    }
+
+    @Test
+    fun createPlan_forSourceWithLowBitrate_isStrictOnlyWhenAHighBitrateWouldNotFit() {
+        val metadata = testVideoMetadata(videoBitrate = 1_000_000)
+
+        listOf(2_000_000L to true, 20_000_000L to false).forEach { (maxSizeBytes, isStrict) ->
+            val plan = assertNotNull(VideoEncodingPlanner.createPlan(metadata, TEN_SECONDS, maxSizeBytes))
+
+            assertEquals(1_000_000, plan.videoBitrate)
+            assertEquals(isStrict, plan.isBitrateStrict)
+        }
+    }
+
+    @Test
+    fun createPlan_forARetry_isAlwaysStrict() {
+        val plan = VideoEncodingPlanner.createPlan(testVideoMetadata(), TEN_SECONDS, maxSizeBytes = 100_000_000, retryVideoBitrate = 9_000_000)
+
+        assertEquals(true, plan?.isBitrateStrict)
     }
 
     @Test
