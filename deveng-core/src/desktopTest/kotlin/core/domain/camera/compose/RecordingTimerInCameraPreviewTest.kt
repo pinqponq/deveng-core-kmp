@@ -11,10 +11,11 @@ import core.domain.camera.state.CameraConfiguration
 import core.domain.camera.state.CameraKStateHolder
 import core.presentation.theme.AppTheme
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class RecordingTimerInCameraPreviewTest {
 
     @Test
@@ -32,7 +33,7 @@ class RecordingTimerInCameraPreviewTest {
         val stateHolder = CameraKStateHolder(
             cameraConfiguration = CameraConfiguration(),
             controllerFactory = { controller },
-            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+            coroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
         )
         stateHolder.updateUIState { it.copy(isRecording = true, recordingDurationMs = ELAPSED_MS) }
 
