@@ -19,6 +19,7 @@ import kotlinx.cinterop.readValue
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.AVFoundation.AVAsset
 import platform.AVFoundation.AVLayerVideoGravityResize
+import platform.AVFoundation.AVMediaCharacteristicContainsHDRVideo
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerActionAtItemEndPause
 import platform.AVFoundation.AVPlayerItem
@@ -33,6 +34,8 @@ import platform.AVFoundation.play
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.AVFoundation.seekToTime
 import platform.AVFoundation.timeControlStatus
+import platform.AVFoundation.tracksWithMediaCharacteristic
+import platform.AVFoundation.videoComposition
 import platform.CoreGraphics.CGRectZero
 import platform.CoreMedia.kCMTimeZero
 import platform.Foundation.NSNotificationCenter
@@ -49,7 +52,12 @@ internal class IosVideoTrimPlayer(
     asset: AVAsset,
     private val pictureAspectRatio: Float,
 ) : VideoTrimPlayer {
-    private val item = AVPlayerItem(asset = asset)
+    // An HDR video looks different on an HDR screen than its thumbnails and the new file, which have standard colors.
+    private val item = AVPlayerItem(asset = asset).apply {
+        if (asset.tracksWithMediaCharacteristic(AVMediaCharacteristicContainsHDRVideo).isNotEmpty()) {
+            videoComposition = asset.createStandardColorComposition()
+        }
+    }
     private val player = AVPlayer(playerItem = item).apply { actionAtItemEnd = AVPlayerActionAtItemEndPause }
     private val endObserver = NSNotificationCenter.defaultCenter.addObserverForName(
         name = AVPlayerItemDidPlayToEndTimeNotification,

@@ -109,6 +109,28 @@ abstract class VideoTrimmerPlatformTest {
     }
 
     @Test
+    fun trim_whenTheNewFileCannotBeCreated_fails() = runBlocking {
+        val encoder = object : VideoPartEncoder by createPartEncoder() {
+            override fun createOutputPath(): String = sourcePath.replaceAfterLast("/", "missing-folder/trimmed.mp4")
+        }
+
+        val result = SizeLimitedVideoTrimmer(createFileReader(), encoder).trim(VideoTrimRequest(sourcePath, 0, 1_000))
+
+        assertIs<VideoTrimResult.Failed>(result)
+        Unit
+    }
+
+    @Test
+    fun trim_portraitVideo_keepsItUpright() = runBlocking {
+        val portraitPath = writeFile("portrait.mov", portraitTestVideoBytes())
+        assertEquals(120 to 160, trimmer.readMetadata(portraitPath).run { widthPixels to heightPixels })
+
+        val result = assertIs<VideoTrimResult.Success>(trim(VideoTrimRequest(portraitPath, 0, 1_000)))
+
+        assertEquals(120 to 160, trimmer.readMetadata(result.filePath).run { widthPixels to heightPixels })
+    }
+
+    @Test
     fun trim_whenCancelled_leavesNoFile() = runBlocking {
         val isStarted = CompletableDeferred<Unit>()
         val job = launch(Dispatchers.Default) {

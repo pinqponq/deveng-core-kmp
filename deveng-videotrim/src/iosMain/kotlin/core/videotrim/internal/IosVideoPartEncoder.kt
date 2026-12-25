@@ -177,19 +177,13 @@ private class VideoPartExport(
     private fun createVideoTrack(): ExportTrack {
         val videoTracks = asset.tracksWithMediaType(AVMediaTypeVideo)
         check(videoTracks.isNotEmpty()) { "The file has no readable video track" }
-        // The composition turns the picture upright and converts HDR colors to standard ones, which H.264 holds.
-        val composition = AVMutableVideoComposition.videoCompositionWithPropertiesOfAsset(asset).apply {
-            setColorPrimaries(AVVideoColorPrimaries_ITU_R_709_2)
-            setColorTransferFunction(AVVideoTransferFunction_ITU_R_709_2)
-            setColorYCbCrMatrix(AVVideoYCbCrMatrix_ITU_R_709_2)
-        }
         val output = AVAssetReaderVideoCompositionOutput(
             videoTracks = videoTracks,
             videoSettings = mapOf<Any?, Any?>(
                 CFBridgingRelease(kCVPixelBufferPixelFormatTypeKey) to kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
             ),
         ).apply {
-            videoComposition = composition
+            videoComposition = asset.createStandardColorComposition()
             alwaysCopiesSampleData = false
         }
         val input = AVAssetWriterInput(mediaType = AVMediaTypeVideo!!, outputSettings = videoSettings())
