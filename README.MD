@@ -750,6 +750,10 @@ CameraFramePreview(
 }
 ```
 
+### Mirrored preview on the web
+
+On the web the preview is flipped like a mirror when the opened camera faces the user. A computer's camera counts as one, also when the app asks for `CameraLens.BACK`. A camera that the browser reports as facing away from the user is not flipped. Photos and recordings are never flipped, and `getCameraLens()` still returns the lens the app asked for.
+
 ### Video recording
 
 `CameraKStateHolder.startRecording(VideoConfiguration(maxDurationMs = 4_000))` records and stops by itself. The time counts from the first recorded picture, so the time the camera needs to start is not taken off the recording. `CameraKEvent.RecordingStopped` carries the file. On the web `filePath` is a `blob:` address: read it with `fetch` or play it, and free it with `URL.revokeObjectURL`. The browser records WebM or, where it cannot, MP4.
