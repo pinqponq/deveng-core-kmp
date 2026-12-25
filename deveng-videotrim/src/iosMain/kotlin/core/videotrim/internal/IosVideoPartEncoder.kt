@@ -76,7 +76,18 @@ internal class IosVideoPartEncoder : VideoPartEncoder {
             withContext(Dispatchers.IO) { export.run() }
         } finally {
             progressJob.cancel()
+            deleteWorkingCopies(outputPath)
         }
+    }
+
+    /** The system leaves the file it used for `shouldOptimizeForNetworkUse` next to the new one, as large as the video. */
+    private fun deleteWorkingCopies(outputPath: String) {
+        val folder = outputPath.substringBeforeLast("/")
+        val workingCopyPrefix = outputPath.substringAfterLast("/") + ".sb-"
+
+        NSFileManager.defaultManager.contentsOfDirectoryAtPath(folder, error = null).orEmpty()
+            .filter { it.toString().startsWith(workingCopyPrefix) }
+            .forEach { delete("$folder/$it") }
     }
 }
 
