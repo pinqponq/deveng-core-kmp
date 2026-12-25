@@ -1,8 +1,9 @@
-@file:OptIn(ExperimentalForeignApi::class)
+@file:OptIn(ExperimentalForeignApi::class, InternalCoreApi::class)
 
 package core.presentation.component.videoplayer
 
 import core.util.CustomLogger
+import core.util.InternalCoreApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.alloc
@@ -22,6 +23,7 @@ import platform.Foundation.NSError
  * also a muted one, and it is silent while the silent switch is on. The category from before the sound is put back when
  * the last video with sound is muted or gone. Used on the main thread only.
  */
+@InternalCoreApi
 object InlineVideoAudioSession {
     private val playersWithSound = mutableSetOf<Any>()
     private var categoryBeforeSound: String? = null

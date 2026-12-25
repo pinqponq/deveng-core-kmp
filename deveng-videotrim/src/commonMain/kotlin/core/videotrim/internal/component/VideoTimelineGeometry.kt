@@ -28,10 +28,11 @@ internal data class VideoTimelineGeometry(
     }
 
     fun handleNear(x: Float, selection: VideoTimeRange, window: VideoTimeRange, reachPixels: Float): VideoTrimHandle? {
-        val startDistance = abs(x - startHandleCenter(selection, window))
-        val endDistance = abs(x - endHandleCenter(selection, window))
-        val nearestHandle = if (startDistance <= endDistance) VideoTrimHandle.START else VideoTrimHandle.END
+        val distances = buildMap {
+            if (selection.startMillis in window) put(VideoTrimHandle.START, abs(x - startHandleCenter(selection, window)))
+            if (selection.endMillis in window) put(VideoTrimHandle.END, abs(x - endHandleCenter(selection, window)))
+        }
 
-        return nearestHandle.takeIf { minOf(startDistance, endDistance) <= reachPixels }
+        return distances.filterValues { it <= reachPixels }.minByOrNull { it.value }?.key
     }
 }

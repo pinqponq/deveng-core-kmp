@@ -115,7 +115,6 @@ class SizeLimitedVideoTrimmerTest {
     }
 }
 
-/** Encoding runs until it is cancelled when [encodedSizesBytes] is empty. */
 private class FakeVideoFiles : VideoFileReader, VideoPartEncoder {
     val metadata: VideoMetadata = testVideoMetadata()
     val encodedSizesBytes = mutableListOf<Long>()

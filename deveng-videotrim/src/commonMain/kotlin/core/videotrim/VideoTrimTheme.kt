@@ -4,8 +4,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -14,6 +12,7 @@ import core.presentation.theme.CoreMediumTextStyle
 import core.presentation.theme.CoreRegularTextStyle
 import core.presentation.theme.CoreSemiBoldTextStyle
 import core.presentation.theme.LocalComponentTheme
+import core.videotrim.internal.readableOn
 
 /** Styling for [VideoTrimScreen]: colors, text styles, sizes and paddings. Buttons follow the core component theme. */
 @Immutable
@@ -50,8 +49,6 @@ object VideoTrimDefaults {
     private const val UNSELECTED_PART_ALPHA = 0.6f
     private const val SECONDARY_CONTENT_ALPHA = 0.7f
     private const val EMPTY_TIMELINE_ALPHA = 0.12f
-    private const val READABLE_TEXT_CONTRAST = 4.5f
-    private const val CONTRAST_STEP_COUNT = 10
 
     /**
      * Colors from the app's [MaterialTheme] and text styles from the core typography. The handles and the play button look
@@ -82,19 +79,5 @@ object VideoTrimDefaults {
             errorTextStyle = CoreMediumTextStyle().copy(fontSize = 14.sp),
             timelineTimeTextStyle = CoreRegularTextStyle().copy(fontSize = 12.sp),
         )
-    }
-
-    /** Moves the color toward [contentColor] in small steps until small text in it is readable on [background]. */
-    private fun Color.readableOn(background: Color, contentColor: Color): Color = (0..CONTRAST_STEP_COUNT)
-        .map { step -> lerp(this, contentColor, step.toFloat() / CONTRAST_STEP_COUNT) }
-        .firstOrNull { it.contrastWith(background) >= READABLE_TEXT_CONTRAST }
-        ?: contentColor
-
-    /** The contrast ratio of WCAG 2. */
-    private fun Color.contrastWith(other: Color): Float {
-        val lighter = maxOf(luminance(), other.luminance())
-        val darker = minOf(luminance(), other.luminance())
-
-        return (lighter + 0.05f) / (darker + 0.05f)
     }
 }

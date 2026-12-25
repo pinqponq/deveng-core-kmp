@@ -283,6 +283,30 @@ class VideoTrimControllerTest {
     }
 
     @Test
+    fun playback_whenTheSystemPausesIt_showsThePlayButton() = runTest {
+        val controller = createLoadedController()
+        controller.togglePlayback()
+        runCurrent()
+
+        player.positionMillis = 5_000
+        player.pause()
+        advanceTimeBy(ONE_POSITION_UPDATE)
+
+        assertFalse(controller.uiState.isPlaying)
+        assertEquals(5_000, controller.positionMillis)
+    }
+
+    @Test
+    fun moveTimeline_inVerySmallSteps_addsThemUp() = runTest {
+        val controller = createLoadedController()
+        controller.zoomTimeline(zoom = 100f, focusFraction = 0f)
+
+        repeat(10) { controller.moveTimeline(0.0005f) }
+
+        assertEquals(VideoTimeRange(5, 1_005), controller.uiState.window)
+    }
+
+    @Test
     fun trim_whenItSucceeds_returnsTheFile() = runTest {
         val controller = createLoadedController(VideoTrimLimits(maxSizeBytes = 50_000_000))
         selectPart(controller, 20_000, 60_000)

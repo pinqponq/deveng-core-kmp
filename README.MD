@@ -1221,7 +1221,7 @@ VideoTrimScreen(
 - `VideoTrimResult.Success` gives the path and size of the new file, the kept time range and the `VideoMetadata` of the source. The app owns the new file and deletes it when it no longer needs it.
 - The new file is always an MP4 with H.264 video and AAC audio. HDR video becomes SDR. The bit rate, and then the picture size, is lowered until the part fits the size limit.
 - The new file holds only the chosen part, and no recording time or location. Read those from `VideoTrimResult.Success.sourceMetadata`.
-- `VideoTrimTheme` changes colors and sizes; the default colors come from `MaterialTheme`.
+- `VideoTrimTheme` changes colors and sizes. The default colors come from `MaterialTheme`; the handles and the play button use the colors of `ButtonTheme`.
 - `rememberVideoTrimmer()` returns the `VideoTrimmer` alone, for apps with their own screen.
 - To trim a video that is larger than the picker's limit, see `isFileOverLimitCopied` in [File picker](#file-picker-deveng-filepicker).
 - On iOS, pick with `imageRepresentationMode = ImageRepresentationMode.Current`. In the default mode the system picker encodes HEVC and HDR videos again before it hands them over, which takes time and replaces the recording time.

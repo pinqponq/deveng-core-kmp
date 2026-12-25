@@ -39,6 +39,10 @@ class VideoTrimScreenScreenshotTest {
     fun overTheLimit_matchesBaseline() = capture("video_trim_over_limit", selectedEndMillis = 80_000f)
 
     @Test
+    fun overTheLimit_inDarkTheme_matchesBaseline() =
+        capture("video_trim_over_limit_dark", selectedEndMillis = 80_000f, isDarkTheme = true)
+
+    @Test
     fun trimming_matchesBaseline() {
         platform.trimmer.reportedProgress = 0.42f
         capture("video_trim_progress", clickedText = TestTexts.confirmButton)

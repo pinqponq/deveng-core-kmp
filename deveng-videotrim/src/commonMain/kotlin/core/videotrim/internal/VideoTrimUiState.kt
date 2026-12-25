@@ -37,4 +37,5 @@ internal data class VideoTrimUiState(
     val thumbnailRanges: List<VideoTimeRange> by lazy(LazyThreadSafetyMode.NONE) {
         thumbnailRanges(window, videoDurationMillis, THUMBNAIL_COUNT)
     }
+    val thumbnailTimesMillis: List<Long> by lazy(LazyThreadSafetyMode.NONE) { thumbnailRanges.map(VideoTimeRange::startMillis) }
 }
