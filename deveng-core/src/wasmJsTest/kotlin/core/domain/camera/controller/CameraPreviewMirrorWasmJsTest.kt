@@ -69,7 +69,7 @@ class CameraPreviewMirrorWasmJsTest {
 
     @Test
     fun startSession_backLensOnACameraWithoutAFacingMode_mirrorsThePreview() = runTest {
-        replaceGetUserMediaWithCamera(facingMode = null)
+        replaceGetUserMediaWithSingleCamera(facingMode = null)
         val controller = buildController(CameraLens.BACK)
 
         controller.startSession()
@@ -79,7 +79,7 @@ class CameraPreviewMirrorWasmJsTest {
 
     @Test
     fun startSession_backLensOnACameraWithoutAFacingMode_keepsTheRequestedLens() = runTest {
-        replaceGetUserMediaWithCamera(facingMode = null)
+        replaceGetUserMediaWithSingleCamera(facingMode = null)
         val controller = buildController(CameraLens.BACK)
 
         controller.startSession()
@@ -90,7 +90,7 @@ class CameraPreviewMirrorWasmJsTest {
 
     @Test
     fun startSession_backLensOnAUserFacingCamera_mirrorsThePreview() = runTest {
-        replaceGetUserMediaWithCamera(facingMode = FACING_MODE_USER)
+        replaceGetUserMediaWithSingleCamera(facingMode = FACING_MODE_USER)
         val controller = buildController(CameraLens.BACK)
 
         controller.startSession()
@@ -100,7 +100,7 @@ class CameraPreviewMirrorWasmJsTest {
 
     @Test
     fun startSession_frontLensOnACameraThatFacesAway_unflipsThePreview() = runTest {
-        replaceGetUserMediaWithCamera(facingMode = FACING_MODE_ENVIRONMENT)
+        replaceGetUserMediaWithSingleCamera(facingMode = FACING_MODE_ENVIRONMENT)
         val controller = buildController(CameraLens.FRONT)
 
         controller.startSession()
@@ -120,7 +120,7 @@ class CameraPreviewMirrorWasmJsTest {
 
     @Test
     fun updatePreviewBounds_afterAUserFacingCameraOpened_keepsThePreviewMirrored() = runTest {
-        replaceGetUserMediaWithCamera(facingMode = null)
+        replaceGetUserMediaWithSingleCamera(facingMode = null)
         val controller = buildController(CameraLens.BACK)
         controller.startSession()
         awaitPreviewStyle(controller) { style -> style.contains(MIRROR_TRANSFORM) }
@@ -133,8 +133,8 @@ class CameraPreviewMirrorWasmJsTest {
     }
 
     @Test
-    fun takePicture_whileThePreviewIsMirrored_keepsTheCameraOrientation() = runTest {
-        replaceGetUserMediaWithCamera(facingMode = null)
+    fun takePictureToFile_whileThePreviewIsMirrored_keepsTheCameraOrientation() = runTest {
+        replaceGetUserMediaWithSingleCamera(facingMode = null)
         val controller = buildController(CameraLens.BACK)
         controller.startSession()
         awaitPreviewStyle(controller) { style -> style.contains(MIRROR_TRANSFORM) }
@@ -219,8 +219,7 @@ private fun storeOriginalGetUserMedia(): Unit = js(
     "{ globalThis.devengOriginalGetUserMedia = navigator.mediaDevices.getUserMedia; }",
 )
 
-/** A computer has one camera, so it answers a request for the front and for the back camera with the same one. */
-private fun replaceGetUserMediaWithCamera(facingMode: String?): Unit = js(
+private fun replaceGetUserMediaWithSingleCamera(facingMode: String?): Unit = js(
     """{
         navigator.mediaDevices.getUserMedia = () => {
             const canvas = document.createElement('canvas');

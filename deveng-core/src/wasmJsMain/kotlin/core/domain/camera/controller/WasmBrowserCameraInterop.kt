@@ -35,9 +35,9 @@ internal fun wasmPreviewVideoStyle(isMirrored: Boolean, bounds: ViewportBounds? 
 }
 
 /**
- * The requested lens does not tell which camera the browser opened: a computer answers a request for the back camera
- * with its only camera, which faces the user. Such a camera often reports no facing mode, so only a camera that
- * reports that it faces away from the user counts as a back camera.
+ * The requested lens does not tell which camera the browser opened: a computer with a single camera answers a
+ * request for the back camera with that camera, which usually faces the user. Such a camera often reports no facing
+ * mode, so only a camera that reports that it faces away from the user counts as a back camera.
  */
 internal fun isUserFacingCameraStream(stream: JsAny): Boolean =
     readCameraFacingMode(stream) != FACING_MODE_AWAY_FROM_USER
