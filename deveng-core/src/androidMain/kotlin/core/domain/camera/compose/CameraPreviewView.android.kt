@@ -26,13 +26,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Observer
 import core.domain.camera.controller.CameraController
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.dropWhile
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.seconds
-
-/** The frozen picture of a device switch goes away after this time also when the camera sends no new picture. */
-private val FROZEN_PICTURE_TIMEOUT = 2.seconds
 
 /**
  * Android implementation of stateless camera preview.
@@ -86,8 +79,7 @@ internal actual fun ObservedCameraPreview(
     LaunchedEffect(controller, isPictureVisible) { currentOnPictureVisibilityChange(isPictureVisible) }
     LaunchedEffect(showTransitionOverlay, isDeviceTypeSwitching) {
         if (showTransitionOverlay && !isDeviceTypeSwitching) {
-            // The switch ends when the new camera is bound. The stream of the old camera stops shortly after that.
-            withTimeoutOrNull(FROZEN_PICTURE_TIMEOUT) { snapshotFlow { isStreaming }.dropWhile { it }.first { it } }
+            snapshotFlow { isStreaming }.awaitNextStream()
             showTransitionOverlay = false
         }
     }

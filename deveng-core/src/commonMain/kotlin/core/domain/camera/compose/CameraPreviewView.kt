@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,16 +54,19 @@ fun CameraPreviewView(
     modifier: Modifier = Modifier,
     placeholder: @Composable BoxScope.() -> Unit,
 ) {
-    var isPictureVisible by remember(controller) { mutableStateOf(false) }
-
     Box(modifier = modifier) {
-        ObservedCameraPreview(
-            controller = controller,
-            modifier = Modifier.fillMaxSize(),
-            onPictureVisibilityChange = { isPictureVisible = it },
-        )
+        // A new controller starts with a new preview, so the picture of the old camera does not count for it.
+        key(controller) {
+            var isPictureVisible by remember { mutableStateOf(false) }
 
-        if (!isPictureVisible) placeholder()
+            ObservedCameraPreview(
+                controller = controller,
+                modifier = Modifier.fillMaxSize(),
+                onPictureVisibilityChange = { isPictureVisible = it },
+            )
+
+            if (!isPictureVisible) placeholder()
+        }
     }
 }
 

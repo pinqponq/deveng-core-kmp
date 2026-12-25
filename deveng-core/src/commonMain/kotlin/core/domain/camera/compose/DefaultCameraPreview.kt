@@ -734,18 +734,11 @@ fun DefaultCameraPreview(
                 ),
         ) {
             // Preview first so overlay can be drawn on top (important on iOS: native preview must not steal first tap)
-            if (previewPlaceholder == null) {
-                CameraPreviewView(
-                    controller = controller,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                CameraPreviewView(
-                    controller = controller,
-                    modifier = Modifier.fillMaxSize(),
-                    placeholder = previewPlaceholder,
-                )
-            }
+            CameraPreviewView(
+                controller = controller,
+                modifier = Modifier.fillMaxSize(),
+                placeholder = previewPlaceholder ?: {},
+            )
 
             if (isCompositionGridVisible) {
                 CameraCompositionGridOverlay(

@@ -1001,7 +1001,7 @@ class CustomCameraController(
         }
     }
 
-    fun isAdjustingExposure(): Boolean = currentCamera?.isAdjustingExposure() == true
+    internal fun isAdjustingExposure(): Boolean = currentCamera?.isAdjustingExposure() == true
 
     @OptIn(ExperimentalForeignApi::class)
     fun switchCamera() {
