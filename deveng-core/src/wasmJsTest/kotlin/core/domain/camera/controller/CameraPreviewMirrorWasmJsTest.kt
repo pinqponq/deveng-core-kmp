@@ -98,6 +98,16 @@ class CameraPreviewMirrorWasmJsTest {
     }
 
     @Test
+    fun startSession_streamWithoutAVideoTrack_mirrorsThePreview() = runTest {
+        replaceGetUserMediaWithEmptyStream()
+        val controller = buildController(CameraLens.BACK)
+
+        controller.startSession()
+
+        awaitPreviewStyle(controller) { style -> style.contains(MIRROR_TRANSFORM) }
+    }
+
+    @Test
     fun updatePreviewBounds_afterAUserFacingCameraOpened_keepsThePreviewMirrored() = runTest {
         replaceGetUserMediaWithCamera(facingMode = null)
         val controller = buildController(CameraLens.BACK)
@@ -199,7 +209,7 @@ private fun storeOriginalGetUserMedia(): Unit = js(
     "{ globalThis.devengOriginalGetUserMedia = navigator.mediaDevices.getUserMedia; }",
 )
 
-/** Every request gets the same camera, as on a computer. The left half of its picture is red, the right half is blue. */
+/** A computer has one camera, so it answers a request for the front and for the back camera with the same one. */
 private fun replaceGetUserMediaWithCamera(facingMode: String?): Unit = js(
     """{
         navigator.mediaDevices.getUserMedia = () => {
@@ -225,7 +235,6 @@ private fun replaceGetUserMediaWithCamera(facingMode: String?): Unit = js(
     }""",
 )
 
-/** Every request gets the camera it asks for, as on a phone. */
 private fun replaceGetUserMediaWithPhoneCameras(): Unit = js(
     """{
         navigator.mediaDevices.getUserMedia = (constraints) => {
@@ -234,6 +243,10 @@ private fun replaceGetUserMediaWithPhoneCameras(): Unit = js(
             return Promise.resolve(stream);
         };
     }""",
+)
+
+private fun replaceGetUserMediaWithEmptyStream(): Unit = js(
+    "{ navigator.mediaDevices.getUserMedia = () => Promise.resolve(new MediaStream()); }",
 )
 
 private fun requestFirstFrame(video: HTMLVideoElement, onFrame: () -> Unit): Unit = js(
