@@ -65,13 +65,6 @@ internal class IosVideoFileReader : VideoFileReader {
         )
     }
 
-    private fun AVAssetTrack.uprightSize(): Pair<Int, Int> {
-        val storedPicture = naturalSize.useContents { CGRectMake(0.0, 0.0, width, height) }
-
-        return CGRectApplyAffineTransform(storedPicture, preferredTransform)
-            .useContents { abs(size.width).roundToInt() to abs(size.height).roundToInt() }
-    }
-
     private fun AVURLAsset.readCaptureTime(): Instant? {
         val secondsSince1970 = creationDate?.dateValue?.timeIntervalSince1970 ?: return null
 
@@ -83,4 +76,11 @@ internal class IosVideoFileReader : VideoFileReader {
         .firstOrNull { it.commonKey == AVMetadataCommonKeyLocation }
         ?.stringValue
         ?.let(::parseVideoLocation)
+}
+
+internal fun AVAssetTrack.uprightSize(): Pair<Int, Int> {
+    val storedPicture = naturalSize.useContents { CGRectMake(0.0, 0.0, width, height) }
+
+    return CGRectApplyAffineTransform(storedPicture, preferredTransform)
+        .useContents { abs(size.width).roundToInt() to abs(size.height).roundToInt() }
 }

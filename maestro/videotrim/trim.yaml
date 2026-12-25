@@ -1,0 +1,32 @@
+# Trims a video. VIDEO is the system picker's label of it, see maestro/RUNNER.md.
+appId: ${APP_ID}
+---
+- runFlow: subflows/open-demo.yaml
+- startRecording: videotrim-trim
+- runFlow: subflows/pick-video.yaml
+- takeScreenshot: videotrim-01-opened
+- tapOn: "Play selection"
+- assertVisible: "Pause"
+- tapOn: "Pause"
+# the start handle to about one third of the video, the end handle to about two thirds
+- swipe:
+    start: "6%,72%"
+    end: "36%,72%"
+    duration: 1500
+- takeScreenshot: videotrim-02-start-moved
+- swipe:
+    start: "94%,72%"
+    end: "64%,72%"
+    duration: 1500
+# a tap inside the selection plays from there, and the selection starts again at its end
+- tapOn:
+    point: "55%,72%"
+- assertVisible: "Pause"
+- tapOn: "Pause"
+- takeScreenshot: videotrim-03-end-moved
+- tapOn: "Use this part"
+- extendedWaitUntil:
+    visible: "New file: .*"
+    timeout: 120000
+- takeScreenshot: videotrim-04-trimmed
+- stopRecording

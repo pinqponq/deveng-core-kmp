@@ -44,7 +44,6 @@ internal fun VideoTrimScreenContent(
         CustomHeader(
             containerPadding = PaddingValues(horizontal = theme.contentPadding, vertical = theme.contentPadding / 2),
             backgroundColor = theme.backgroundColor,
-            leftIconTint = theme.contentColor,
             leftIconDescription = texts.closeButtonDescription,
             onLeftIconClick = onClose,
             centerSlot = {
