@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.Image
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -23,6 +24,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import core.domain.camera.controller.CameraController
 import kotlinx.coroutines.delay
+
+private const val HELD_PICTURE_FADE_MS = 180
 
 /**
  * Android implementation of stateless camera preview.
@@ -52,6 +55,19 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
+    val heldPicture = remember { HeldPreviewPicture(previewView = previewView) }
+    val heldPictureAlpha = remember { Animatable(initialValue = 1f) }
+
+    LaunchedEffect(heldPicture.reopeningCount) {
+        val reopening = heldPicture.reopeningCount
+        if (reopening == 0) return@LaunchedEffect
+
+        heldPictureAlpha.snapTo(targetValue = 1f)
+        heldPicture.awaitLivePicture()
+        heldPictureAlpha.animateTo(targetValue = 0f, animationSpec = tween(durationMillis = HELD_PICTURE_FADE_MS))
+        heldPicture.drop(reopening = reopening)
+    }
+
     LaunchedEffect(showTransitionOverlay, transitionBitmap) {
         if (!showTransitionOverlay && transitionBitmap != null) {
             delay(280)
@@ -71,11 +87,13 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
                 showTransitionOverlay = false
             }
         }
+        controller.onCameraReopening = heldPicture::hold
         controller.bindCamera(previewView) {
             // Camera is already bound and started by the state holder
         }
         onDispose {
             controller.onDeviceTypeSwitchTransition = null
+            controller.onCameraReopening = null
             transitionBitmap?.recycle()
             transitionBitmap = null
             // Cleanup is handled by the state holder
@@ -87,6 +105,16 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
             factory = { previewView },
             modifier = Modifier.fillMaxSize(),
         )
+        heldPicture.picture?.let { picture ->
+            Image(
+                bitmap = picture,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = heldPictureAlpha.value },
+            )
+        }
+
         val overlayBitmap = transitionBitmap
         if (overlayBitmap != null && overlayAlpha > 0.01f) {
             Image(

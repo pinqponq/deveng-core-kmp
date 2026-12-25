@@ -1,5 +1,9 @@
 package global.deveng.core
 
+import core.domain.camera.compose.ShutterFill
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -512,6 +516,12 @@ private fun CameraContent(onBack: () -> Unit) {
     var imageFormat by remember { mutableStateOf(ImageFormat.JPEG) }
     var qualityPrioritization by remember { mutableStateOf(QualityPrioritization.BALANCED) }
     val stillCaptureModePickerState = remember { StillCaptureModePickerState() }
+    var isPhotoAwaitingAnswer by remember { mutableStateOf(false) }
+    val shutterFillProgress = animateFloatAsState(
+        targetValue = if (isPhotoAwaitingAnswer) 0.9f else 0f,
+        animationSpec = if (isPhotoAwaitingAnswer) tween(durationMillis = 1_500) else snap(),
+    )
+    val shutterFill = remember { ShutterFill(color = Color.Yellow, progress = { shutterFillProgress.value }) }
     var isShutterEnabled by remember { mutableStateOf(true) }
 
     val config = remember(aspectRatio, flashMode, imageFormat, qualityPrioritization) {
@@ -624,12 +634,17 @@ private fun CameraContent(onBack: () -> Unit) {
                     DefaultCameraPreview(
                         controller = state.controller,
                         hostPlatform = Platform.ANDROID,
+                        isBurstCaptureEnabled = stillCaptureModePickerState.isBurstCaptureEnabled,
                         maxVideoRecordingDurationMs = 90_000L,
                         modifier = Modifier.padding(bottom = 66.dp),
                         thumbnailTopEndContent = {
                             ThumbnailCountBadge(count = 22)
                         },
+                        shutterFill = shutterFill.takeIf { isPhotoAwaitingAnswer },
+                        onPhotoCaptureEngaged = { isPhotoAwaitingAnswer = true },
+                        onPhotoCaptureFailed = { isPhotoAwaitingAnswer = false },
                         onImageCaptured = { result ->
+                            isPhotoAwaitingAnswer = false
                             when (result) {
                                 is ImageCaptureResult.Success -> {
                                     val path = getNewPhotoSavePath()
@@ -651,7 +666,7 @@ private fun CameraContent(onBack: () -> Unit) {
                                 }
 
                                 is ImageCaptureResult.Error ->
-                                    println("Error: ${result.exception.message} mode=${stillCaptureModePickerState.currentMode}")
+                                    println("Error: ${result.exception.message} mode=${stillCaptureModePickerState.currentMode} session=${state.controller.getCameraSessionDetails()}")
                             }
                         },
                         onGalleryClick = { /* TODO: open gallery */ },
@@ -660,9 +675,16 @@ private fun CameraContent(onBack: () -> Unit) {
                         isShutterEnabled = isShutterEnabled,
                     )
 
-                    LaunchedEffect(state.controller, stillCaptureModePickerState.selectedOverride) {
+                    LaunchedEffect(
+                        state.controller,
+                        stillCaptureModePickerState.selectedOverride,
+                        stillCaptureModePickerState.isVendorExtensionEnabled,
+                    ) {
                         isShutterEnabled = false
-                        state.controller.setStillCaptureModeOverride(stillCaptureModePickerState.selectedOverride)
+                        state.controller.setStillCaptureModeOverride(
+                            mode = stillCaptureModePickerState.selectedOverride,
+                            isVendorExtensionEnabled = stillCaptureModePickerState.isVendorExtensionEnabled,
+                        )
                         stillCaptureModePickerState.currentMode = state.controller.getStillCaptureMode()
                         isShutterEnabled = true
                     }
@@ -670,6 +692,14 @@ private fun CameraContent(onBack: () -> Unit) {
                         options = stillCaptureModePickerState.options,
                         currentModeText = stillCaptureModePickerState.currentModeText,
                         onOverrideSelect = { mode -> stillCaptureModePickerState.selectedOverride = mode },
+                        isBurstCaptureEnabled = stillCaptureModePickerState.isBurstCaptureEnabled,
+                        onBurstCaptureToggle = {
+                            stillCaptureModePickerState.isBurstCaptureEnabled = !stillCaptureModePickerState.isBurstCaptureEnabled
+                        },
+                        isVendorExtensionEnabled = stillCaptureModePickerState.isVendorExtensionEnabled,
+                        onVendorExtensionToggle = {
+                            stillCaptureModePickerState.isVendorExtensionEnabled = !stillCaptureModePickerState.isVendorExtensionEnabled
+                        },
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = 48.dp),
@@ -726,6 +756,8 @@ private val StillCaptureModeOverrideLabels: List<Pair<StillCaptureMode?, String>
 private class StillCaptureModePickerState {
     var selectedOverride by mutableStateOf<StillCaptureMode?>(null)
     var currentMode by mutableStateOf<StillCaptureMode?>(null)
+    var isBurstCaptureEnabled by mutableStateOf(true)
+    var isVendorExtensionEnabled by mutableStateOf(true)
 
     val options: List<StillCaptureModeOption>
         get() = StillCaptureModeOverrideLabels.map { (mode, label) ->
@@ -741,6 +773,10 @@ private fun StillCaptureModePicker(
     options: List<StillCaptureModeOption>,
     currentModeText: String,
     onOverrideSelect: (StillCaptureMode?) -> Unit,
+    isBurstCaptureEnabled: Boolean,
+    onBurstCaptureToggle: () -> Unit,
+    isVendorExtensionEnabled: Boolean,
+    onVendorExtensionToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -766,6 +802,22 @@ private fun StillCaptureModePicker(
                 )
             }
         }
+        Text(
+            text = "Burst capture: ${if (isBurstCaptureEnabled) "on" else "off"}",
+            color = Color.White,
+            style = CoreRegularTextStyle().copy(fontSize = 12.sp),
+            modifier = Modifier
+                .clickable(onClick = onBurstCaptureToggle)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        Text(
+            text = "Vendor extension: ${if (isVendorExtensionEnabled) "when available" else "off"}",
+            color = Color.White,
+            style = CoreRegularTextStyle().copy(fontSize = 12.sp),
+            modifier = Modifier
+                .clickable(onClick = onVendorExtensionToggle)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
         Text(
             text = currentModeText,
             color = Color.White,

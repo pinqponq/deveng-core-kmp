@@ -46,6 +46,11 @@ class CameraControllerStillCaptureModeTest {
         assertEquals(StillCaptureMode.ZERO_SHUTTER_LAG, controller.getStillCaptureMode())
     }
 
+    @Test
+    fun getCameraSessionDetails_beforeTheCameraIsBound_returnsNothing() {
+        assertEquals(emptyMap(), cameraController().getCameraSessionDetails())
+    }
+
     private fun cameraController() = CameraController(
         context = InstrumentationRegistry.getInstrumentation().targetContext,
         lifecycleOwner = TestLifecycleOwner(),

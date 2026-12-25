@@ -3,6 +3,7 @@ package core.domain.camera.controller
 import androidx.compose.ui.graphics.ImageBitmap
 import core.domain.camera.enums.CameraDeviceType
 import core.domain.camera.enums.CameraLens
+import core.domain.camera.enums.CameraVendorExtension
 import core.domain.camera.enums.Directory
 import core.domain.camera.enums.FlashMode
 import core.domain.camera.enums.ImageFormat
@@ -294,7 +295,11 @@ actual class CameraController(
 
     actual fun getStillCaptureMode(): StillCaptureMode? = null
 
-    actual suspend fun setStillCaptureModeOverride(mode: StillCaptureMode?) {}
+    actual fun getCameraSessionDetails(): Map<String, String> = emptyMap()
+
+    actual suspend fun setStillCaptureModeOverride(mode: StillCaptureMode?, isVendorExtensionEnabled: Boolean) {}
+
+    actual fun getVendorExtension(): CameraVendorExtension? = null
 
     actual fun applyCaptureModeSessionPreset(isVideoMode: Boolean) {}
 
