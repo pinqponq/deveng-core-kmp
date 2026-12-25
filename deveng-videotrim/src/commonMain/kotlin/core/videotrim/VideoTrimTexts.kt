@@ -5,6 +5,7 @@ package core.videotrim
  *
  * @property selectionDuration Text for the length of the selection, for example built with [formatVideoTrimDuration].
  * @property estimatedSize Text for the expected file size, for example built with [formatVideoTrimMegabytes].
+ * @property timelineTime Text for a time on the timeline. Change it when the language needs another decimal separator.
  * @property trimProgress Text for the progress in percent, from 0 to 100.
  */
 data class VideoTrimTexts(
@@ -26,4 +27,5 @@ data class VideoTrimTexts(
     val loadFailed: String,
     val retryButton: String,
     val unsupported: String,
+    val timelineTime: (timeMillis: Long) -> String = { formatVideoTrimDuration(it) },
 )

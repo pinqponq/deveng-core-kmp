@@ -15,21 +15,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import core.presentation.component.CustomButton
 import core.presentation.component.CustomHeader
-import core.presentation.theme.CoreMediumTextStyle
-import core.presentation.theme.CoreSemiBoldTextStyle
 import core.videotrim.VideoTrimTexts
 import core.videotrim.VideoTrimTheme
 import core.videotrim.internal.VideoThumbnailLoader
 import core.videotrim.internal.VideoTrimController
 import core.videotrim.internal.VideoTrimPhase
-
-private val TitleTextSize = 18.sp
-private val MessageTextSize = 16.sp
 
 @Composable
 internal fun VideoTrimScreenContent(
@@ -49,7 +42,7 @@ internal fun VideoTrimScreenContent(
             centerSlot = {
                 Text(
                     text = texts.title,
-                    style = CoreSemiBoldTextStyle().copy(fontSize = TitleTextSize),
+                    style = theme.titleTextStyle,
                     color = theme.contentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -58,14 +51,14 @@ internal fun VideoTrimScreenContent(
         )
 
         when (controller.uiState.phase) {
-            VideoTrimPhase.LOADING -> CenteredContent(theme) { CircularProgressIndicator(color = theme.selectionColor) }
+            VideoTrimPhase.LOADING -> VideoTrimCenteredContent(theme) { CircularProgressIndicator(color = theme.selectionColor) }
 
-            VideoTrimPhase.LOAD_FAILED -> CenteredContent(theme) {
-                MessageText(text = texts.loadFailed, theme = theme)
+            VideoTrimPhase.LOAD_FAILED -> VideoTrimCenteredContent(theme) {
+                VideoTrimMessage(text = texts.loadFailed, theme = theme)
                 CustomButton(modifier = Modifier.fillMaxWidth(), text = texts.retryButton, onClick = controller::load)
             }
 
-            VideoTrimPhase.UNSUPPORTED -> CenteredContent(theme) { MessageText(text = texts.unsupported, theme = theme) }
+            VideoTrimPhase.UNSUPPORTED -> VideoTrimCenteredContent(theme) { VideoTrimMessage(text = texts.unsupported, theme = theme) }
 
             VideoTrimPhase.EDITING, VideoTrimPhase.TRIMMING -> {
                 Box(
@@ -84,6 +77,7 @@ internal fun VideoTrimScreenContent(
                     if (controller.uiState.phase == VideoTrimPhase.TRIMMING) {
                         VideoTrimProgress(
                             progress = controller.uiState.trimProgress,
+                            progressPercent = controller.uiState.trimProgressPercent,
                             texts = texts,
                             theme = theme,
                             onCancelButtonClick = controller::cancelTrim,
@@ -100,25 +94,4 @@ internal fun VideoTrimScreenContent(
             }
         }
     }
-}
-
-@Composable
-private fun CenteredContent(theme: VideoTrimTheme, content: @Composable () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(theme.contentPadding),
-        verticalArrangement = Arrangement.spacedBy(theme.contentSpacing, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        content()
-    }
-}
-
-@Composable
-private fun MessageText(text: String, theme: VideoTrimTheme) {
-    Text(
-        text = text,
-        style = CoreMediumTextStyle().copy(fontSize = MessageTextSize),
-        color = theme.contentColor,
-        textAlign = TextAlign.Center,
-    )
 }

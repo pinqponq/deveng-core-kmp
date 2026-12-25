@@ -13,6 +13,9 @@ internal enum class VideoTrimHandle {
     END,
 }
 
+private const val THUMBNAIL_COUNT = 8
+private const val PERCENT = 100
+
 internal data class VideoTrimUiState(
     val phase: VideoTrimPhase = VideoTrimPhase.LOADING,
     val videoDurationMillis: Long = 0,
@@ -26,4 +29,10 @@ internal data class VideoTrimUiState(
     val trimProgress: Float = 0f,
 ) {
     val isConfirmEnabled: Boolean = !isDurationLimitErrorVisible && !isSizeLimitErrorVisible
+    val isStartHandleVisible: Boolean = selection.startMillis in window
+    val isEndHandleVisible: Boolean = selection.endMillis in window
+    val trimProgressPercent: Int = (trimProgress * PERCENT).toInt()
+    val thumbnailRanges: List<VideoTimeRange> by lazy(LazyThreadSafetyMode.NONE) {
+        thumbnailRanges(window, videoDurationMillis, THUMBNAIL_COUNT)
+    }
 }

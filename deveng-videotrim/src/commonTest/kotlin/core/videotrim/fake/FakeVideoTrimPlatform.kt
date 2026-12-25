@@ -25,7 +25,7 @@ internal class FakeVideoTrimPlatform(
     val player = FakeVideoTrimPlayer()
     val thumbnailLoader = FakeVideoThumbnailLoader()
 
-    override fun createPlayer(sourcePath: String): VideoTrimPlayer = player
+    override fun createPlayer(sourcePath: String, metadata: VideoMetadata): VideoTrimPlayer = player
 
     override fun createThumbnailLoader(sourcePath: String, heightPixels: Int): VideoThumbnailLoader = thumbnailLoader
 }

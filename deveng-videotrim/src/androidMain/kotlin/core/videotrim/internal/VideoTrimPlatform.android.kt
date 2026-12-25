@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
+import core.videotrim.VideoMetadata
 import core.videotrim.VideoTrimmer
 import java.io.File
 
@@ -24,7 +25,8 @@ private class AndroidVideoTrimPlatform(private val context: Context) : VideoTrim
         partEncoder = AndroidVideoPartEncoder(context),
     )
 
-    override fun createPlayer(sourcePath: String): VideoTrimPlayer = AndroidVideoTrimPlayer(context, sourcePath.toVideoUri())
+    override fun createPlayer(sourcePath: String, metadata: VideoMetadata): VideoTrimPlayer =
+        AndroidVideoTrimPlayer(context, sourcePath.toVideoUri())
 
     override fun createThumbnailLoader(sourcePath: String, heightPixels: Int): VideoThumbnailLoader =
         AndroidVideoThumbnailLoader(context, sourcePath.toVideoUri(), heightPixels)

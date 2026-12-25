@@ -9,7 +9,7 @@ private const val TENTHS_PER_MEGABYTE = 10L
 private const val TIME_PART_LENGTH = 2
 
 /** For example `0:07.4` or `1:02:03.0`. */
-fun formatVideoTrimDuration(durationMillis: Long): String {
+fun formatVideoTrimDuration(durationMillis: Long, decimalSeparator: Char = '.'): String {
     val totalTenths = durationMillis / MILLIS_PER_TENTH
     val totalSeconds = totalTenths / TENTHS_PER_SECOND
     val hours = totalSeconds / SECONDS_PER_HOUR
@@ -17,7 +17,7 @@ fun formatVideoTrimDuration(durationMillis: Long): String {
     val seconds = (totalSeconds % SECONDS_PER_MINUTE).toTimePart()
     val minutesAndSeconds = if (hours > 0) "$hours:${minutes.toTimePart()}:$seconds" else "$minutes:$seconds"
 
-    return "$minutesAndSeconds.${totalTenths % TENTHS_PER_SECOND}"
+    return "$minutesAndSeconds$decimalSeparator${totalTenths % TENTHS_PER_SECOND}"
 }
 
 /** Megabytes (1,000,000 bytes) with one decimal and without a unit, rounded up. For example `8.4`. */

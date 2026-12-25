@@ -11,14 +11,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
+import core.presentation.component.videoplayer.InlineVideoAudioSession
 import kotlin.coroutines.resume
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.AVFoundation.AVAsset
-import platform.AVFoundation.AVAssetTrack
 import platform.AVFoundation.AVLayerVideoGravityResize
-import platform.AVFoundation.AVMediaTypeVideo
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerActionAtItemEndPause
 import platform.AVFoundation.AVPlayerItem
@@ -30,7 +29,6 @@ import platform.AVFoundation.pause
 import platform.AVFoundation.play
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.AVFoundation.seekToTime
-import platform.AVFoundation.tracksWithMediaType
 import platform.CoreGraphics.CGRectZero
 import platform.CoreMedia.kCMTimeZero
 import platform.Foundation.NSNotificationCenter
@@ -40,11 +38,10 @@ import platform.UIKit.UIView
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
-internal class IosVideoTrimPlayer(asset: AVAsset) : VideoTrimPlayer {
-    private val pictureAspectRatio = (asset.tracksWithMediaType(AVMediaTypeVideo).firstOrNull() as? AVAssetTrack)
-        ?.uprightSize()
-        ?.let { (width, height) -> width.toFloat() / height }
-        ?: 1f
+internal class IosVideoTrimPlayer(
+    asset: AVAsset,
+    private val pictureAspectRatio: Float,
+) : VideoTrimPlayer {
     private val item = AVPlayerItem(asset = asset)
     private val player = AVPlayer(playerItem = item).apply { actionAtItemEnd = AVPlayerActionAtItemEndPause }
     private val endObserver = NSNotificationCenter.defaultCenter.addObserverForName(
@@ -59,9 +56,15 @@ internal class IosVideoTrimPlayer(asset: AVAsset) : VideoTrimPlayer {
     override val positionMillis: Long
         get() = player.currentTime().toMillis()
 
-    override fun play() = player.play()
+    override fun play() {
+        InlineVideoAudioSession.prepareFor(player, isMuted = false)
+        player.play()
+    }
 
-    override fun pause() = player.pause()
+    override fun pause() {
+        player.pause()
+        InlineVideoAudioSession.stopSound(player)
+    }
 
     override suspend fun seekTo(positionMillis: Long) {
         isAtVideoEnd = false
@@ -78,7 +81,7 @@ internal class IosVideoTrimPlayer(asset: AVAsset) : VideoTrimPlayer {
 
     override fun release() {
         NSNotificationCenter.defaultCenter.removeObserver(endObserver)
-        player.pause()
+        pause()
         player.replaceCurrentItemWithPlayerItem(null)
     }
 

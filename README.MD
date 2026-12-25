@@ -1225,6 +1225,7 @@ VideoTrimScreen(
 - `rememberVideoTrimmer()` returns the `VideoTrimmer` alone, for apps with their own screen.
 - To trim a video that is larger than the picker's limit, see `isFileOverLimitCopied` in [File picker](#file-picker-deveng-filepicker).
 - On iOS, pick with `imageRepresentationMode = ImageRepresentationMode.Current`. In the default mode the system picker encodes HEVC and HDR videos again before it hands them over, which takes time and replaces the recording time.
+- On Android the system photo picker removes the location from the video it hands over, so `VideoMetadata` has no location for a picked video.
 
 Sample: the **Open Video Trim Demo** screen in `sample/composeApp`.
 

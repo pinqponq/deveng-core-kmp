@@ -364,6 +364,30 @@ class VideoTrimControllerTest {
     }
 
     @Test
+    fun release_whileLoading_createsNoPlayer() = runTest {
+        val controller = createController()
+        controller.load()
+
+        controller.release()
+        runCurrent()
+
+        assertNull(controller.player)
+        assertEquals(VideoTrimPhase.LOADING, controller.uiState.phase)
+    }
+
+    @Test
+    fun release_whileTrimming_deliversNoResult() = runTest {
+        val controller = createLoadedController()
+        platform.trimmer.result = successResult
+        controller.trim()
+
+        controller.release()
+        runCurrent()
+
+        assertEquals(emptyList(), results)
+    }
+
+    @Test
     fun release_releasesThePlayer() = runTest {
         val controller = createLoadedController()
 
@@ -376,7 +400,7 @@ class VideoTrimControllerTest {
     private fun TestScope.createController(
         limits: VideoTrimLimits = VideoTrimLimits(),
         platform: FakeVideoTrimPlatform = this@VideoTrimControllerTest.platform,
-    ) = VideoTrimController(SOURCE_PATH, limits, platform, scope = this, onTrimmed = results::add)
+    ) = VideoTrimController(SOURCE_PATH, limits, platform, parentScope = backgroundScope, onTrimmed = results::add)
 
     private fun TestScope.createLoadedController(
         limits: VideoTrimLimits = VideoTrimLimits(),

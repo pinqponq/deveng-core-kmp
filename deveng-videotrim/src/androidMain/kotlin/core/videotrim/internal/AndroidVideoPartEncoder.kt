@@ -7,7 +7,6 @@ import android.media.MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
 import android.media.MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
 import android.os.Build
 import androidx.annotation.OptIn
-import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Metadata
 import androidx.media3.common.MimeTypes
@@ -27,14 +26,17 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
+import core.util.CustomLogger
 import core.videotrim.VideoTrimRequest
 import java.io.File
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -42,6 +44,8 @@ import kotlinx.coroutines.withContext
 private const val OUTPUT_FOLDER = "video_trim"
 private const val PROGRESS_INTERVAL_MILLIS = 200L
 private const val PERCENT = 100f
+private const val MICROS_PER_MILLI = 1_000L
+private const val READ_AHEAD_MILLIS = 1_000L
 
 internal class AndroidVideoPartEncoder(private val context: Context) : VideoPartEncoder {
     override fun createOutputPath(): String {
@@ -60,13 +64,16 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
         plan: VideoEncodingPlan,
         outputPath: String,
         onProgress: (Float) -> Unit,
-    ) = withContext(Dispatchers.Main) {
-        val transformer = createTransformer(request, plan)
-        coroutineScope {
-            val progressJob = launch { reportProgress(transformer, onProgress) }
+    ) = coroutineScope {
+        val progress = MutableStateFlow(0f)
+        val progressJob = launch { progress.collect { onProgress(it) } }
+        withContext(Dispatchers.Main) {
+            val transformer = createTransformer(request, plan)
+            val measuringJob = launch { measureProgress(transformer, progress) }
             transformer.export(createComposition(request, plan), outputPath)
-            progressJob.cancel()
+            measuringJob.cancel()
         }
+        progressJob.cancel()
     }
 
     // Requesting a bit rate also makes the Transformer encode every picture again. Without it the file could keep the
@@ -99,26 +106,39 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
             .build()
     }
 
+    // The Transformer picks the encoder by picture size and bit rate first and fails when that one lacks the mode.
     private fun isConstantBitrateSupported(): Boolean = EncoderUtil.getSupportedEncoders(MimeTypes.VIDEO_H264)
-        .any { EncoderUtil.isBitrateModeSupported(it, MimeTypes.VIDEO_H264, BITRATE_MODE_CBR) }
+        .all { EncoderUtil.isBitrateModeSupported(it, MimeTypes.VIDEO_H264, BITRATE_MODE_CBR) }
 
+    // Media3 stops reading at the first stored picture behind the end. Files often store such a picture before others that are
+    // shown earlier, and those would be lost. So the pictures are read further than needed and the extra ones are dropped.
     private fun createComposition(request: VideoTrimRequest, plan: VideoEncodingPlan): Composition {
-        val clippingConfiguration = MediaItem.ClippingConfiguration.Builder()
-            .setStartPositionMs(request.startMillis)
-            .setEndPositionMs(request.endMillis)
-            .build()
-        val mediaItem = MediaItem.Builder()
-            .setUri(request.sourcePath.toVideoUri())
-            .setClippingConfiguration(clippingConfiguration)
-            .build()
         val pictureSize =
             Presentation.createForWidthAndHeight(plan.widthPixels, plan.heightPixels, Presentation.LAYOUT_SCALE_TO_FIT)
-        val editedMediaItem = EditedMediaItem.Builder(mediaItem)
-            .setEffects(Effects(emptyList(), listOf(pictureSize)))
+        val lastPictures = PictureEndEffect(endMicros = (request.endMillis - request.startMillis) * MICROS_PER_MILLI)
+        val pictures = EditedMediaItem.Builder(request.toMediaItem(endMillis = request.endMillis + READ_AHEAD_MILLIS))
+            .setRemoveAudio(true)
+            .setEffects(Effects(emptyList(), listOf(lastPictures, pictureSize)))
+            .build()
+        val sound = plan.audioBitrate?.let {
+            EditedMediaItem.Builder(request.toMediaItem(request.endMillis)).setRemoveVideo(true).build()
+        }
+        val sequences = listOfNotNull(pictures, sound).map { EditedMediaItemSequence.Builder(it).build() }
+
+        return Composition.Builder(sequences)
+            .setHdrMode(hdrMode())
+            .build()
+    }
+
+    private fun VideoTrimRequest.toMediaItem(endMillis: Long): MediaItem {
+        val clippingConfiguration = MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionMs(startMillis)
+            .setEndPositionMs(endMillis)
             .build()
 
-        return Composition.Builder(EditedMediaItemSequence.Builder(editedMediaItem).build())
-            .setHdrMode(hdrMode())
+        return MediaItem.Builder()
+            .setUri(sourcePath.toVideoUri())
+            .setClippingConfiguration(clippingConfiguration)
             .build()
     }
 
@@ -129,7 +149,23 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
         Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC
     }
 
-    private suspend fun Transformer.export(composition: Composition, outputPath: String) =
+    private suspend fun Transformer.export(composition: Composition, outputPath: String) = try {
+        awaitExport(composition, outputPath)
+    } catch (cancellation: CancellationException) {
+        stopExport()
+        throw cancellation
+    }
+
+    // It throws when a codec fails while it is released, but the user has already cancelled.
+    private fun Transformer.stopExport() {
+        try {
+            cancel()
+        } catch (error: RuntimeException) {
+            CustomLogger.log("The cancelled video export did not stop cleanly: ${error.stackTraceToString()}")
+        }
+    }
+
+    private suspend fun Transformer.awaitExport(composition: Composition, outputPath: String) =
         suspendCancellableCoroutine { continuation ->
             addListener(
                 object : Transformer.Listener {
@@ -142,15 +178,14 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
                     ) = continuation.resumeWithException(exportException)
                 }
             )
-            continuation.invokeOnCancellation { ContextCompat.getMainExecutor(context).execute(::cancel) }
             start(composition, outputPath)
         }
 
-    private suspend fun reportProgress(transformer: Transformer, onProgress: (Float) -> Unit) {
+    private suspend fun measureProgress(transformer: Transformer, progress: MutableStateFlow<Float>) {
         val progressHolder = ProgressHolder()
         while (true) {
             if (transformer.getProgress(progressHolder) == Transformer.PROGRESS_STATE_AVAILABLE) {
-                onProgress(progressHolder.progress / PERCENT)
+                progress.value = progressHolder.progress / PERCENT
             }
             delay(PROGRESS_INTERVAL_MILLIS)
         }

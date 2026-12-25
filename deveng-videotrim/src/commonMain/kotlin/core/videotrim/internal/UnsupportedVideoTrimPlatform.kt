@@ -9,7 +9,7 @@ import core.videotrim.VideoTrimmer
 internal object UnsupportedVideoTrimPlatform : VideoTrimPlatform {
     override val trimmer: VideoTrimmer = UnsupportedVideoTrimmer
 
-    override fun createPlayer(sourcePath: String): VideoTrimPlayer = throwUnsupported()
+    override fun createPlayer(sourcePath: String, metadata: VideoMetadata): VideoTrimPlayer = throwUnsupported()
 
     override fun createThumbnailLoader(sourcePath: String, heightPixels: Int): VideoThumbnailLoader = throwUnsupported()
 }

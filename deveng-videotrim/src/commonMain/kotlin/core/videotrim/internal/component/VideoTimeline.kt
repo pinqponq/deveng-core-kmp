@@ -37,23 +37,17 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import core.presentation.theme.CoreRegularTextStyle
 import core.videotrim.VideoTrimTexts
 import core.videotrim.VideoTrimTheme
-import core.videotrim.formatVideoTrimDuration
 import core.videotrim.internal.VideoThumbnailCache
 import core.videotrim.internal.VideoThumbnailLoader
 import core.videotrim.internal.VideoTimeRange
 import core.videotrim.internal.VideoTrimController
 import core.videotrim.internal.VideoTrimHandle
 import core.videotrim.internal.excludeFromSystemGestures
-import core.videotrim.internal.thumbnailRanges
 import kotlin.math.abs
 
-private const val THUMBNAIL_COUNT = 8
 private val HandleTouchWidth = 48.dp
-private val WindowTimeTextSize = 12.sp
 
 @Composable
 internal fun VideoTimeline(
@@ -66,10 +60,7 @@ internal fun VideoTimeline(
     val scope = rememberCoroutineScope()
     val heightPixels = with(LocalDensity.current) { theme.timelineHeight.roundToPx() }
     val thumbnailCache = remember(controller, heightPixels) { VideoThumbnailCache(createThumbnailLoader(heightPixels), scope) }
-    val thumbnailRanges = remember(uiState.window, uiState.videoDurationMillis) {
-        thumbnailRanges(uiState.window, uiState.videoDurationMillis, THUMBNAIL_COUNT)
-    }
-    val thumbnailTimesMillis = thumbnailRanges.map(VideoTimeRange::startMillis)
+    val thumbnailTimesMillis = uiState.thumbnailRanges.map(VideoTimeRange::startMillis)
 
     LaunchedEffect(thumbnailCache, thumbnailTimesMillis) { thumbnailCache.showTimes(thumbnailTimesMillis) }
 
@@ -90,7 +81,7 @@ internal fun VideoTimeline(
                     .excludeFromSystemGestures()
                     .pointerInput(controller) { detectTimelineGestures(controller) { currentGeometry } }
                     .drawBehind {
-                        drawThumbnails(thumbnailRanges, uiState.window, geometry, theme, thumbnailCache::imageNear)
+                        drawThumbnails(uiState.thumbnailRanges, uiState.window, geometry, theme, thumbnailCache::imageNear)
                         drawSelection(uiState.selection, uiState.window, geometry, theme)
                         drawPlayhead(controller.positionMillis, uiState.window, geometry, theme)
                     },
@@ -98,35 +89,37 @@ internal fun VideoTimeline(
 
             TimelineHandle(
                 timeMillis = uiState.selection.startMillis,
+                timeText = texts.timelineTime(uiState.selection.startMillis),
                 description = texts.startHandleDescription,
                 positionPixels = geometry.startHandleCenter(uiState.selection, uiState.window),
                 videoDurationMillis = uiState.videoDurationMillis,
-                isVisible = uiState.selection.startMillis in uiState.window,
+                isVisible = uiState.isStartHandleVisible,
                 onTimeChange = { controller.moveHandle(VideoTrimHandle.START, it) },
             )
 
             TimelineHandle(
                 timeMillis = uiState.selection.endMillis,
+                timeText = texts.timelineTime(uiState.selection.endMillis),
                 description = texts.endHandleDescription,
                 positionPixels = geometry.endHandleCenter(uiState.selection, uiState.window),
                 videoDurationMillis = uiState.videoDurationMillis,
-                isVisible = uiState.selection.endMillis in uiState.window,
+                isVisible = uiState.isEndHandleVisible,
                 onTimeChange = { controller.moveHandle(VideoTrimHandle.END, it) },
             )
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            WindowTimeText(timeMillis = uiState.window.startMillis, theme = theme)
-            WindowTimeText(timeMillis = uiState.window.endMillis, theme = theme)
+            WindowTimeText(text = texts.timelineTime(uiState.window.startMillis), theme = theme)
+            WindowTimeText(text = texts.timelineTime(uiState.window.endMillis), theme = theme)
         }
     }
 }
 
 @Composable
-private fun WindowTimeText(timeMillis: Long, theme: VideoTrimTheme) {
+private fun WindowTimeText(text: String, theme: VideoTrimTheme) {
     Text(
-        text = formatVideoTrimDuration(timeMillis),
-        style = CoreRegularTextStyle().copy(fontSize = WindowTimeTextSize),
+        text = text,
+        style = theme.timelineTimeTextStyle,
         color = theme.secondaryContentColor,
     )
 }
@@ -135,6 +128,7 @@ private fun WindowTimeText(timeMillis: Long, theme: VideoTrimTheme) {
 @Composable
 private fun TimelineHandle(
     timeMillis: Long,
+    timeText: String,
     description: String,
     positionPixels: Float,
     videoDurationMillis: Long,
@@ -152,7 +146,7 @@ private fun TimelineHandle(
             .progressSemantics(value = timeMillis.toFloat(), valueRange = 0f..videoDurationMillis.toFloat())
             .semantics {
                 contentDescription = description
-                stateDescription = formatVideoTrimDuration(timeMillis)
+                stateDescription = timeText
                 setProgress { newTimeMillis ->
                     onTimeChange(newTimeMillis.toLong())
                     true

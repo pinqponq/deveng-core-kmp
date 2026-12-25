@@ -72,7 +72,7 @@ internal class IosVideoPartEncoder : VideoPartEncoder {
             }
         }
         try {
-            export.run()
+            withContext(Dispatchers.IO) { export.run() }
         } finally {
             progressJob.cancel()
         }
@@ -89,11 +89,11 @@ private class VideoPartExport(
     outputPath: String,
 ) {
     private val asset = createVideoAsset(request.sourcePath)
-    private val reader = createWithError("The video cannot be read") { AVAssetReader(asset = asset, error = it) }.apply {
+    private val reader = createWithError("The video cannot be read") { AVAssetReader.assetReaderWithAsset(asset, error = it) }.apply {
         timeRange = CMTimeRangeFromTimeToTime(request.startMillis.toMediaTime(), request.endMillis.toMediaTime())
     }
     private val writer = createWithError("The new file cannot be written") {
-        AVAssetWriter(uRL = NSURL.fileURLWithPath(outputPath), fileType = AVFileTypeMPEG4!!, error = it)
+        AVAssetWriter.assetWriterWithURL(NSURL.fileURLWithPath(outputPath), fileType = AVFileTypeMPEG4!!, error = it)
     }.apply { shouldOptimizeForNetworkUse = true }
     private val tracks = listOfNotNull(createVideoTrack(), createAudioTrack())
 
@@ -109,13 +109,17 @@ private class VideoPartExport(
         try {
             coroutineScope { tracks.forEach { track -> launch { copySamples(track) } } }
         } catch (error: Throwable) {
-            reader.cancelReading()
-            // A sample may still be on its way to the writer, which throws when it is cancelled at that moment.
+            // Neither the reader nor the writer may be cancelled while a sample is on its way between them.
             tracks.forEach { track -> dispatch_sync(track.queue) {} }
+            reader.cancelReading()
             writer.cancelWriting()
             throw error
         }
 
+        if (writer.status == AVAssetWriterStatusFailed) {
+            reader.cancelReading()
+            error("The new file cannot be written: ${writer.error}")
+        }
         // Reading also ends without an error value from the output when it fails, for example in the background.
         if (reader.status != AVAssetReaderStatusCompleted) {
             writer.cancelWriting()
@@ -143,7 +147,6 @@ private class VideoPartExport(
         }
     }
 
-    /** False when the track has no more samples or the writer stopped. */
     private fun copyNextSample(track: ExportTrack): Boolean {
         val sample = track.output.copyNextSampleBuffer() ?: return false
         try {
@@ -159,6 +162,8 @@ private class VideoPartExport(
     }
 
     private fun createVideoTrack(): ExportTrack {
+        val videoTracks = asset.tracksWithMediaType(AVMediaTypeVideo)
+        check(videoTracks.isNotEmpty()) { "The file has no readable video track" }
         // The composition turns the picture upright and converts HDR colors to standard ones, which H.264 holds.
         val composition = AVMutableVideoComposition.videoCompositionWithPropertiesOfAsset(asset).apply {
             setColorPrimaries(AVVideoColorPrimaries_ITU_R_709_2)
@@ -166,7 +171,7 @@ private class VideoPartExport(
             setColorYCbCrMatrix(AVVideoYCbCrMatrix_ITU_R_709_2)
         }
         val output = AVAssetReaderVideoCompositionOutput(
-            videoTracks = asset.tracksWithMediaType(AVMediaTypeVideo),
+            videoTracks = videoTracks,
             videoSettings = mapOf<Any?, Any?>(
                 CFBridgingRelease(kCVPixelBufferPixelFormatTypeKey) to kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
             ),
@@ -244,6 +249,7 @@ private class VideoPartExport(
     }
 }
 
+// Needs the factory functions of AVFoundation: a constructor throws an exception without a message instead of returning null.
 private fun <T : Any> createWithError(message: String, create: (CPointer<ObjCObjectVar<NSError?>>) -> T?): T = memScoped {
     val error = alloc<ObjCObjectVar<NSError?>>()
     create(error.ptr) ?: error("$message: ${error.value}")

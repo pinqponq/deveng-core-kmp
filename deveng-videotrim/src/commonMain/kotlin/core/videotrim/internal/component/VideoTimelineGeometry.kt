@@ -22,7 +22,6 @@ internal data class VideoTimelineGeometry(
     fun endHandleCenter(selection: VideoTimeRange, window: VideoTimeRange): Float =
         xOf(selection.endMillis, window) + handleWidthPixels / 2
 
-    /** Where the handle touches the selection. */
     fun handleEdge(handle: VideoTrimHandle, selection: VideoTimeRange, window: VideoTimeRange): Float = when (handle) {
         VideoTrimHandle.START -> xOf(selection.startMillis, window)
         VideoTrimHandle.END -> xOf(selection.endMillis, window)

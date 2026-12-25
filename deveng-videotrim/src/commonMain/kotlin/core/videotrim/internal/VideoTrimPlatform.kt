@@ -3,13 +3,14 @@ package core.videotrim.internal
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import core.videotrim.VideoMetadata
 import core.videotrim.VideoTrimmer
 
 /** What [core.videotrim.VideoTrimScreen] needs from the platform. */
 internal interface VideoTrimPlatform {
     val trimmer: VideoTrimmer
 
-    fun createPlayer(sourcePath: String): VideoTrimPlayer
+    fun createPlayer(sourcePath: String, metadata: VideoMetadata): VideoTrimPlayer
 
     fun createThumbnailLoader(sourcePath: String, heightPixels: Int): VideoThumbnailLoader
 }

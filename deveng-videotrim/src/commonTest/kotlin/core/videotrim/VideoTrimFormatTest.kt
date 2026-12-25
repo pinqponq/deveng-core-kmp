@@ -8,6 +8,7 @@ class VideoTrimFormatTest {
     fun formatDuration_belowOneHour_showsMinutesSecondsAndTenths() {
         assertEquals("0:00.0", formatVideoTrimDuration(99))
         assertEquals("0:07.4", formatVideoTrimDuration(7_450))
+        assertEquals("0:07,4", formatVideoTrimDuration(7_450, decimalSeparator = ','))
         assertEquals("59:59.9", formatVideoTrimDuration(3_599_999))
     }
 

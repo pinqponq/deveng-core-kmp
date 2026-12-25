@@ -13,6 +13,8 @@ import core.videotrim.VideoTrimResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -24,7 +26,7 @@ internal class VideoTrimController(
     private val sourcePath: String,
     private val limits: VideoTrimLimits,
     private val platform: VideoTrimPlatform,
-    private val scope: CoroutineScope,
+    parentScope: CoroutineScope,
     private val onTrimmed: (VideoTrimResult.Success) -> Unit,
 ) {
     var uiState by mutableStateOf(VideoTrimUiState())
@@ -36,6 +38,7 @@ internal class VideoTrimController(
     var player by mutableStateOf<VideoTrimPlayer?>(null)
         private set
 
+    private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
     private var metadata: VideoMetadata? = null
     private var playbackJob: Job? = null
     private var previewJob: Job? = null
@@ -78,7 +81,6 @@ internal class VideoTrimController(
         uiState = uiState.copy(isPlaying = false)
     }
 
-    /** Plays from the tapped time. A tap outside the selection does nothing. */
     fun playFromTimelineTap(timeMillis: Long) {
         if (isEditing() && timeMillis in uiState.selection) playFrom(timeMillis)
     }
@@ -151,6 +153,7 @@ internal class VideoTrimController(
     }
 
     fun release() {
+        scope.cancel()
         player?.release()
         player = null
     }
@@ -160,7 +163,7 @@ internal class VideoTrimController(
     private fun startEditing(videoMetadata: VideoMetadata) {
         val wholeVideo = VideoTimeRange(0, videoMetadata.durationMillis)
         metadata = videoMetadata
-        player = platform.createPlayer(sourcePath)
+        player = platform.createPlayer(sourcePath, videoMetadata)
         uiState = uiState.copy(
             phase = VideoTrimPhase.EDITING,
             videoDurationMillis = videoMetadata.durationMillis,
