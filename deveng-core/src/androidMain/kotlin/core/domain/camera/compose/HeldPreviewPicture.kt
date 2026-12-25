@@ -23,10 +23,13 @@ internal class HeldPreviewPicture(
     var reopeningCount by mutableIntStateOf(0)
         private set
 
+    // Right after a reopening the viewfinder is black while its stream state still says STREAMING, so the state cannot
+    // tell whether a new picture can be taken.
+    private var isViewfinderLive = true
+
     fun hold() {
-        // When the camera opens again twice in a row, the viewfinder is already black the second time. Its stream state
-        // still says STREAMING then, so only a picture that is already held shows that.
-        if (picture == null) picture = previewView.bitmap?.asImageBitmap()
+        if (isViewfinderLive) picture = previewView.bitmap?.asImageBitmap()
+        isViewfinderLive = false
         reopeningCount++
     }
 
@@ -37,9 +40,11 @@ internal class HeldPreviewPicture(
             streamStates.first { streamState -> streamState == PreviewView.StreamState.IDLE }
             streamStates.first { streamState -> streamState == PreviewView.StreamState.STREAMING }
         }
+        isViewfinderLive = true
     }
 
-    fun drop() {
-        picture = null
+    /** Removes the picture of [reopening], a value of [reopeningCount]. The picture of a later reopening stays. */
+    fun drop(reopening: Int) {
+        if (reopening == reopeningCount) picture = null
     }
 }

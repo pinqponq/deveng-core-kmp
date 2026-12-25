@@ -586,11 +586,14 @@ actual class CameraController(
 
     private suspend fun rebindCameraSession() {
         val view = previewView ?: return
-        withContext(Dispatchers.Main.immediate) { onCameraReopening?.invoke() }
-        suspendCancellableCoroutine { continuation ->
-            // An earlier bind can still finish meanwhile, so only this bind's own callback ends the wait.
-            bindCamera(view) { if (continuation.isActive) continuation.resume(Unit) }
+        // An earlier bind can still finish meanwhile, so only this bind's own callback ends the wait.
+        val cameraReady = CompletableDeferred<Unit>()
+        // The new settings are already stored, so a cancelled caller must not keep the camera from opening with them.
+        withContext(NonCancellable + Dispatchers.Main.immediate) {
+            onCameraReopening?.invoke()
+            bindCamera(view) { cameraReady.complete(Unit) }
         }
+        cameraReady.await()
     }
 
     /** Preview stream: [aspectRatio] only so the viewfinder matches the screen layout. */

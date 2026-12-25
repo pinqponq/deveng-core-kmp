@@ -21,7 +21,9 @@ import core.domain.camera.enums.StillCaptureMode
 import core.domain.camera.enums.TorchMode
 import core.domain.camera.result.ImageCaptureResult
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.completeWith
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -31,6 +33,7 @@ import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -84,6 +87,44 @@ class CameraControllerVendorExtensionTest {
             assertEquals(2, heldPicture.reopeningCount)
             heldPicture.awaitLivePicture()
             assertEquals(PreviewView.StreamState.STREAMING, previewView.previewStreamState.value)
+        }
+
+    @Test
+    fun setStillCaptureModeOverride_beforeTheEarlierPictureIsDropped_holdsANewPicture() =
+        withBoundCamera { controller, previewView ->
+            controller.takePictureToFile()
+            val heldPicture = HeldPreviewPicture(previewView = previewView)
+            controller.onCameraReopening = heldPicture::hold
+            controller.setStillCaptureModeOverride(StillCaptureMode.MINIMIZE_LATENCY)
+            val pictureOfTheFirstReopening = heldPicture.picture
+            heldPicture.awaitLivePicture()
+
+            controller.setStillCaptureModeOverride(StillCaptureMode.MAXIMIZE_QUALITY)
+            heldPicture.drop(reopening = 1)
+
+            assertNotNull(heldPicture.picture)
+            assertNotSame(pictureOfTheFirstReopening, heldPicture.picture)
+            heldPicture.drop(reopening = 2)
+            assertNull(heldPicture.picture)
+        }
+
+    @Test
+    fun setStillCaptureModeOverride_fromACancelledCoroutine_stillOpensTheCameraAgain() =
+        withBoundCamera { controller, previewView ->
+            controller.takePictureToFile()
+            val heldPicture = HeldPreviewPicture(previewView = previewView)
+            controller.onCameraReopening = heldPicture::hold
+
+            coroutineScope {
+                launch {
+                    cancel()
+                    controller.setStillCaptureModeOverride(StillCaptureMode.MINIMIZE_LATENCY)
+                }
+            }
+
+            assertEquals(1, heldPicture.reopeningCount)
+            heldPicture.awaitLivePicture()
+            assertIs<ImageCaptureResult.Success>(controller.takePictureToFile())
         }
 
     @Test

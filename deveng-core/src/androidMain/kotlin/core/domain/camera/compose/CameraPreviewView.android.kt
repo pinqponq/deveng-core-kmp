@@ -59,12 +59,13 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
     val heldPictureAlpha = remember { Animatable(initialValue = 1f) }
 
     LaunchedEffect(heldPicture.reopeningCount) {
-        if (heldPicture.picture == null) return@LaunchedEffect
+        val reopening = heldPicture.reopeningCount
+        if (reopening == 0) return@LaunchedEffect
 
         heldPictureAlpha.snapTo(targetValue = 1f)
         heldPicture.awaitLivePicture()
         heldPictureAlpha.animateTo(targetValue = 0f, animationSpec = tween(durationMillis = HELD_PICTURE_FADE_MS))
-        heldPicture.drop()
+        heldPicture.drop(reopening = reopening)
     }
 
     LaunchedEffect(showTransitionOverlay, transitionBitmap) {
@@ -113,6 +114,7 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
                     .graphicsLayer { alpha = heldPictureAlpha.value },
             )
         }
+
         val overlayBitmap = transitionBitmap
         if (overlayBitmap != null && overlayAlpha > 0.01f) {
             Image(
