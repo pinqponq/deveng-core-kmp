@@ -195,7 +195,10 @@ private fun MotionDemoPressFeedback() {
             interactionSource = textButtonInteractionSource,
             onClick = { pressCount++ },
         ) {
-            Text(text = "Material TextButton with pressFeedback")
+            Text(
+                text = "Material TextButton with pressFeedback",
+                color = Color(0xFF00796B),
+            )
         }
     }
 }

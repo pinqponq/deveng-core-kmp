@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import core.presentation.component.CustomButton
 import core.presentation.component.CustomIconButton
 import core.presentation.haptics.fake.FakeHapticFeedback
+import core.util.debouncedCombinedClickable
 import global.deveng.deveng_core.generated.resources.Res
 import global.deveng.deveng_core.generated.resources.shared_ic_arrow_next
 import kotlin.test.Test
@@ -193,6 +194,35 @@ class PressFeedbackTest {
 
         assertEquals(1, clickCount)
         assertEquals(emptyList(), hapticFeedback.performedTypes)
+    }
+
+    @Test
+    fun holdCustomIconButton_clicksOnReleaseWithoutLongPressHaptic() = runDesktopComposeUiTest {
+        setFeedbackContent(pressFeedback = PressFeedback()) { FeedbackIconButton() }
+
+        pressAndSettle()
+        releaseTouch()
+
+        assertEquals(1, clickCount)
+        assertEquals(emptyList(), hapticFeedback.performedTypes)
+    }
+
+    @Test
+    fun holdDebouncedClickable_withLongClick_callsOnlyTheLongClick() = runDesktopComposeUiTest {
+        setFeedbackContent {
+            Box(
+                modifier = Modifier
+                    .size(FULL_SIZE.dp)
+                    .testTag(ELEMENT_TAG)
+                    .debouncedCombinedClickable(onLongClick = { longClickCount++ }, onClick = { clickCount++ })
+            )
+        }
+
+        pressAndSettle()
+        releaseTouch()
+
+        assertEquals(1, longClickCount)
+        assertEquals(0, clickCount)
     }
 
     @Test

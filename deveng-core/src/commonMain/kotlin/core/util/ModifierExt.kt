@@ -64,7 +64,7 @@ internal fun Modifier.debouncedCombinedClickable(
         indication = if (isTapHapticAllowed) themeIndication else themeIndication.withoutTapHaptic(),
         enabled = enabled,
         onClick = debouncedClick,
-        onLongClick = { longLatest?.invoke() }
+        onLongClick = onLongClick?.let { { longLatest?.invoke() } }
     )
 }
 
