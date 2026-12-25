@@ -22,11 +22,13 @@ internal data class VideoTrimUiState(
     val selection: VideoTimeRange = VideoTimeRange(0, 0),
     val window: VideoTimeRange = VideoTimeRange(0, 0),
     val estimatedSizeBytes: Long = 0,
+    val isPictureVisible: Boolean = false,
     val isPlaying: Boolean = false,
     val isDurationLimitErrorVisible: Boolean = false,
     val isSizeLimitErrorVisible: Boolean = false,
     val isTrimFailedErrorVisible: Boolean = false,
     val trimProgress: Float = 0f,
+    val isTrimRetry: Boolean = false,
 ) {
     val isConfirmEnabled: Boolean = !isDurationLimitErrorVisible && !isSizeLimitErrorVisible
     val isStartHandleVisible: Boolean = selection.startMillis in window

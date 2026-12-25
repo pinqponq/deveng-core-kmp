@@ -37,6 +37,7 @@ internal class FakeVideoTrimmer(
     val requests = mutableListOf<VideoTrimRequest>()
     var result: VideoTrimResult? = null
     var reportedProgress = 0f
+    var reportedAttempt = 1
     var isCancelled = false
         private set
 
@@ -49,9 +50,9 @@ internal class FakeVideoTrimmer(
     }
 
     /** Runs until it is cancelled while [result] is null. */
-    override suspend fun trim(request: VideoTrimRequest, onProgress: (Float) -> Unit): VideoTrimResult {
+    override suspend fun trim(request: VideoTrimRequest, onProgress: (progress: Float, attempt: Int) -> Unit): VideoTrimResult {
         requests += request
-        onProgress(reportedProgress)
+        onProgress(reportedProgress, reportedAttempt)
 
         return result ?: try {
             awaitCancellation()

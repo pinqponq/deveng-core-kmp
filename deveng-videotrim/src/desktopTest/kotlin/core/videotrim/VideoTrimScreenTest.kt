@@ -43,6 +43,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 
 /** The timeline is 600 px wide for the 100 seconds of the test video, so one second is about 5.7 px. */
 @OptIn(ExperimentalTestApi::class)
@@ -123,7 +124,7 @@ class VideoTrimScreenTest {
         mainClock.advanceTimeBy(FRAMES_MILLIS)
 
         startHandle().performTouchInput {
-            down(center + Offset(TIMELINE_CONTENT_PIXELS / 2, 0f))
+            down(center + Offset(HANDLE_PIXELS / 2 + TIMELINE_CONTENT_PIXELS / 2, 0f))
             up()
         }
         mainClock.advanceTimeBy(FRAMES_MILLIS)
@@ -205,6 +206,31 @@ class VideoTrimScreenTest {
         assertColorsVisible(listOf(TestTheme.selectionColor, TestTheme.timelineBackgroundColor))
         val progress = onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo(0.5f, 0f..1f)))
         progress.assertIsDisplayed()
+    }
+
+    @Test
+    fun confirm_whenTheResultWasTooLarge_saysThatItIsMadeSmaller() = runScreenTest {
+        platform.trimmer.reportedProgress = 0.1f
+        platform.trimmer.reportedAttempt = 2
+        setContent { TestVideoTrimScreen(platform) }
+
+        onNodeWithText("Use this part").performClick()
+
+        onNodeWithText("Too large, making it smaller, 10%").assertIsDisplayed()
+    }
+
+    @Test
+    fun openScreen_beforeTheFirstPicture_showsAnIndicator() = runScreenTest {
+        val seekGate = CompletableDeferred<Unit>()
+        platform.player.seekGate = seekGate
+        setContent { TestVideoTrimScreen(platform) }
+        val indicator = onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
+        indicator.assertIsDisplayed()
+
+        seekGate.complete(Unit)
+        waitForIdle()
+
+        indicator.assertDoesNotExist()
     }
 
     @Test
@@ -432,10 +458,11 @@ class VideoTrimScreenTest {
     private companion object {
         const val SCREEN_WIDTH = 632
         const val SCREEN_HEIGHT = 900
-        const val TIMELINE_CONTENT_PIXELS = 568f
+        const val HANDLE_PIXELS = 20f
+        const val TIMELINE_CONTENT_PIXELS = 560f
         const val TIMELINE_MIDDLE_BELOW_VIDEO = 44f
         const val VIDEO_MILLIS = 100_000f
-        const val DRAG_PIXELS = 142f
+        const val DRAG_PIXELS = 140f
         const val DRAG_MILLIS = 25_000f
         const val DRAG_STEP_COUNT = 10
         const val DRAGS_TO_THE_START = 4

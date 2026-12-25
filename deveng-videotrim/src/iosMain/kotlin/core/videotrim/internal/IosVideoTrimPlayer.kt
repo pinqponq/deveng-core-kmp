@@ -34,6 +34,7 @@ import platform.CoreMedia.kCMTimeZero
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.QuartzCore.CATransaction
+import platform.UIKit.UIColor
 import platform.UIKit.UIView
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
@@ -107,7 +108,9 @@ internal class IosVideoTrimPlayer(
 private class VideoPictureView : UIView(frame = CGRectZero.readValue()) {
     val playerLayer = AVPlayerLayer()
 
+    // Compose shows the white window through the view until the first picture is there.
     init {
+        backgroundColor = UIColor.blackColor
         playerLayer.videoGravity = AVLayerVideoGravityResize
         layer.addSublayer(playerLayer)
     }

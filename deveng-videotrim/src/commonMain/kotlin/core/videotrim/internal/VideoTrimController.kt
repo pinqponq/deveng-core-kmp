@@ -123,7 +123,7 @@ internal class VideoTrimController(
         if (!isEditing() || !uiState.isConfirmEnabled) return
 
         pause()
-        uiState = uiState.copy(phase = VideoTrimPhase.TRIMMING, trimProgress = 0f, isTrimFailedErrorVisible = false)
+        uiState = uiState.copy(phase = VideoTrimPhase.TRIMMING, trimProgress = 0f, isTrimRetry = false, isTrimFailedErrorVisible = false)
         trimJob = scope.launch {
             val request = VideoTrimRequest(
                 sourcePath = sourcePath,
@@ -131,7 +131,10 @@ internal class VideoTrimController(
                 endMillis = uiState.selection.endMillis,
                 maxSizeBytes = limits.maxSizeBytes,
             )
-            when (val result = platform.trimmer.trim(request) { uiState = uiState.copy(trimProgress = it) }) {
+            val result = platform.trimmer.trim(request) { progress, attempt ->
+                uiState = uiState.copy(trimProgress = progress, isTrimRetry = attempt > 1)
+            }
+            when (result) {
                 is VideoTrimResult.Success -> {
                     uiState = uiState.copy(phase = VideoTrimPhase.EDITING)
                     onTrimmed(result)
@@ -201,6 +204,7 @@ internal class VideoTrimController(
         uiState = uiState.copy(isPlaying = true)
         playbackJob = scope.launch {
             currentPlayer.seekTo(timeMillis)
+            uiState = uiState.copy(isPictureVisible = true)
             currentPlayer.play()
             followPlayback(currentPlayer)
         }
@@ -232,6 +236,7 @@ internal class VideoTrimController(
                 val nextMillis = pendingPreviewMillis ?: break
                 pendingPreviewMillis = null
                 currentPlayer.seekTo(nextMillis)
+                uiState = uiState.copy(isPictureVisible = true)
             }
         }
     }

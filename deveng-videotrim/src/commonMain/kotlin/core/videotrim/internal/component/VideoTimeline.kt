@@ -48,6 +48,7 @@ import core.videotrim.internal.excludeFromSystemGestures
 import kotlin.math.abs
 
 private val HandleTouchWidth = 48.dp
+private val TimeTextSpacing = 4.dp
 
 @Composable
 internal fun VideoTimeline(
@@ -68,7 +69,7 @@ internal fun VideoTimeline(
         onDispose(thumbnailCache::release)
     }
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(TimeTextSpacing)) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(theme.timelineHeight)) {
             val geometry = with(LocalDensity.current) {
                 VideoTimelineGeometry(widthPixels = maxWidth.toPx(), handleWidthPixels = theme.handleWidth.toPx())

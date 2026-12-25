@@ -35,7 +35,7 @@ internal class SizeLimitedVideoTrimmer(
 
     override suspend fun readMetadata(sourcePath: String): VideoMetadata = fileReader.readMetadata(sourcePath)
 
-    override suspend fun trim(request: VideoTrimRequest, onProgress: (Float) -> Unit): VideoTrimResult = try {
+    override suspend fun trim(request: VideoTrimRequest, onProgress: (progress: Float, attempt: Int) -> Unit): VideoTrimResult = try {
         trimToSizeLimit(request, onProgress)
     } catch (cancellation: CancellationException) {
         throw cancellation
@@ -43,12 +43,15 @@ internal class SizeLimitedVideoTrimmer(
         VideoTrimResult.Failed(error)
     }
 
-    private suspend fun trimToSizeLimit(request: VideoTrimRequest, onProgress: (Float) -> Unit): VideoTrimResult {
+    private suspend fun trimToSizeLimit(
+        request: VideoTrimRequest,
+        onProgress: (progress: Float, attempt: Int) -> Unit,
+    ): VideoTrimResult {
         val metadata = fileReader.readMetadata(request.sourcePath)
         val maxSizeBytes = request.maxSizeBytes ?: Long.MAX_VALUE
 
         var retryVideoBitrate: Int? = null
-        repeat(ATTEMPT_COUNT) {
+        for (attempt in 1..ATTEMPT_COUNT) {
             val plan = VideoEncodingPlanner.createPlan(
                 metadata = metadata,
                 durationMillis = request.endMillis - request.startMillis,
@@ -56,7 +59,7 @@ internal class SizeLimitedVideoTrimmer(
                 retryVideoBitrate = retryVideoBitrate,
             ) ?: throw VideoTrimSizeLimitException(maxSizeBytes)
             val outputPath = partEncoder.createOutputPath()
-            val sizeBytes = encode(request, plan, outputPath, onProgress)
+            val sizeBytes = encode(request, plan, outputPath) { onProgress(it, attempt) }
             if (sizeBytes <= maxSizeBytes) {
                 return VideoTrimResult.Success(outputPath, sizeBytes, request.startMillis, request.endMillis, metadata)
             }

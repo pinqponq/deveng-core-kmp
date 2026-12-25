@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import core.videotrim.VideoTrimTheme
@@ -44,18 +43,21 @@ internal fun DrawScope.drawSelection(
     val left = geometry.xOf(selection.startMillis, window)
     val right = geometry.xOf(selection.endMillis, window)
     val borderWidth = theme.selectionBorderWidth.toPx()
+    val isStartVisible = selection.startMillis in window
+    val isEndVisible = selection.endMillis in window
 
     clipToTimeline(geometry, theme) {
         drawRect(theme.unselectedPartColor, size = Size(left.coerceAtLeast(0f), size.height))
         drawRect(theme.unselectedPartColor, topLeft = Offset(right, 0f), size = Size((size.width - right).coerceAtLeast(0f), size.height))
     }
 
-    clipRect {
+    // The border ends with the pictures where the timeline is zoomed past a handle, and touches the handle elsewhere.
+    clipToTimeline(geometry, theme, isStartRounded = !isStartVisible, isEndRounded = !isEndVisible) {
         drawRect(theme.selectionColor, topLeft = Offset(left, 0f), size = Size(right - left, borderWidth))
         drawRect(theme.selectionColor, topLeft = Offset(left, size.height - borderWidth), size = Size(right - left, borderWidth))
-        drawHandle(left = left - geometry.handleWidthPixels, isStart = true, geometry = geometry, theme = theme)
-        drawHandle(left = right, isStart = false, geometry = geometry, theme = theme)
     }
+    if (isStartVisible) drawHandle(left = left - geometry.handleWidthPixels, isStart = true, geometry = geometry, theme = theme)
+    if (isEndVisible) drawHandle(left = right, isStart = false, geometry = geometry, theme = theme)
 }
 
 internal fun DrawScope.drawPlayhead(
@@ -103,7 +105,16 @@ private fun DrawScope.drawHandle(left: Float, isStart: Boolean, geometry: VideoT
     )
 }
 
-private fun DrawScope.clipToTimeline(geometry: VideoTimelineGeometry, theme: VideoTrimTheme, draw: DrawScope.() -> Unit) {
+private fun DrawScope.clipToTimeline(
+    geometry: VideoTimelineGeometry,
+    theme: VideoTrimTheme,
+    isStartRounded: Boolean = true,
+    isEndRounded: Boolean = true,
+    draw: DrawScope.() -> Unit,
+) {
+    val corner = CornerRadius(theme.timelineCornerRadius.toPx())
+    val startCorner = if (isStartRounded) corner else CornerRadius.Zero
+    val endCorner = if (isEndRounded) corner else CornerRadius.Zero
     val shape = Path().apply {
         addRoundRect(
             RoundRect(
@@ -111,7 +122,10 @@ private fun DrawScope.clipToTimeline(geometry: VideoTimelineGeometry, theme: Vid
                 top = 0f,
                 right = size.width - geometry.handleWidthPixels,
                 bottom = size.height,
-                cornerRadius = CornerRadius(theme.timelineCornerRadius.toPx()),
+                topLeftCornerRadius = startCorner,
+                topRightCornerRadius = endCorner,
+                bottomRightCornerRadius = endCorner,
+                bottomLeftCornerRadius = startCorner,
             )
         )
     }

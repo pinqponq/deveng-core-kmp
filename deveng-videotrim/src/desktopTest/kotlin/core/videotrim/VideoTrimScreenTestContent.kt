@@ -21,6 +21,7 @@ internal val TestTexts = VideoTrimTexts(
     sizeLimitExceeded = "This part is too large, choose a shorter one",
     confirmButton = "Use this part",
     trimProgress = { "Preparing the video, $it%" },
+    trimRetryProgress = { "Too large, making it smaller, $it%" },
     cancelButton = "Cancel",
     trimFailed = "The video could not be trimmed",
     loadFailed = "The video could not be opened",

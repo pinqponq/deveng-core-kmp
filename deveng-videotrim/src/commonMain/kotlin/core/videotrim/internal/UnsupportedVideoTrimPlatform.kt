@@ -19,7 +19,7 @@ private object UnsupportedVideoTrimmer : VideoTrimmer {
 
     override suspend fun readMetadata(sourcePath: String): VideoMetadata = throwUnsupported()
 
-    override suspend fun trim(request: VideoTrimRequest, onProgress: (Float) -> Unit): VideoTrimResult = VideoTrimResult.Unsupported
+    override suspend fun trim(request: VideoTrimRequest, onProgress: (progress: Float, attempt: Int) -> Unit): VideoTrimResult = VideoTrimResult.Unsupported
 }
 
 private fun throwUnsupported(): Nothing =

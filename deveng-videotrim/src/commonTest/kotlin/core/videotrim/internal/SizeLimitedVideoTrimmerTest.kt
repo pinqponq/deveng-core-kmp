@@ -22,12 +22,12 @@ class SizeLimitedVideoTrimmerTest {
     @Test
     fun trim_whenTheFirstFileIsSmallEnough_returnsIt() = runTest {
         files.encodedSizesBytes += MAX_SIZE_BYTES
-        val reportedProgress = mutableListOf<Float>()
+        val reportedProgress = mutableListOf<Pair<Float, Int>>()
 
-        val result = trimmer.trim(request, reportedProgress::add)
+        val result = trimmer.trim(request) { progress, attempt -> reportedProgress += progress to attempt }
 
         assertEquals(VideoTrimResult.Success("output1.mp4", MAX_SIZE_BYTES, 2_000, 12_000, files.metadata), result)
-        assertEquals(listOf(0.5f), reportedProgress)
+        assertEquals(listOf(0.5f to 1), reportedProgress)
         assertEquals(setOf("output1.mp4"), files.existingPaths)
         assertEquals(4_600_000, files.plans.single().estimatedSizeBytes)
         assertTrue(trimmer.isSupported)
@@ -38,8 +38,11 @@ class SizeLimitedVideoTrimmerTest {
     fun trim_whenTheFileIsTooLarge_encodesAgainWithFewerBitsAndDeletesTheLargeFile() = runTest {
         files.encodedSizesBytes += listOf(MAX_SIZE_BYTES + 1, MAX_SIZE_BYTES - 1)
 
-        val result = trimmer.trim(request)
+        val attempts = mutableListOf<Int>()
 
+        val result = trimmer.trim(request) { _, attempt -> attempts += attempt }
+
+        assertEquals(listOf(1, 2), attempts)
         assertEquals("output2.mp4", assertIs<VideoTrimResult.Success>(result).filePath)
         assertEquals(setOf("output2.mp4"), files.existingPaths)
         assertEquals(listOf(3_552_000, 3_185_057), files.plans.map { it.videoBitrate })
