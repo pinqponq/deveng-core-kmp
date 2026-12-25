@@ -7,7 +7,8 @@ import core.videotrim.VideoTrimSizeLimitException
 import core.videotrim.VideoTrimmer
 import kotlinx.coroutines.CancellationException
 
-private val SIZE_LIMIT_SHARES = listOf(DEFAULT_SIZE_LIMIT_SHARE, 0.75, 0.55)
+private const val ATTEMPT_COUNT = 3
+private const val RETRY_SIZE_SHARE = 0.9
 
 internal interface VideoFileReader {
     suspend fun readMetadata(sourcePath: String): VideoMetadata
@@ -25,7 +26,7 @@ internal interface VideoPartEncoder {
     fun delete(filePath: String)
 }
 
-/** Encodes again with a lower bit rate while the result is over the size limit. */
+/** Encodes again with a lower bit rate while the result is over the size limit. Some encoders write twice the size they were asked for. */
 internal class SizeLimitedVideoTrimmer(
     private val fileReader: VideoFileReader,
     private val partEncoder: VideoPartEncoder,
@@ -46,12 +47,13 @@ internal class SizeLimitedVideoTrimmer(
         val metadata = fileReader.readMetadata(request.sourcePath)
         val maxSizeBytes = request.maxSizeBytes ?: Long.MAX_VALUE
 
-        SIZE_LIMIT_SHARES.forEach { sizeLimitShare ->
+        var retryVideoBitrate: Int? = null
+        repeat(ATTEMPT_COUNT) {
             val plan = VideoEncodingPlanner.createPlan(
                 metadata = metadata,
                 durationMillis = request.endMillis - request.startMillis,
                 maxSizeBytes = request.maxSizeBytes,
-                sizeLimitShare = sizeLimitShare,
+                retryVideoBitrate = retryVideoBitrate,
             ) ?: throw VideoTrimSizeLimitException(maxSizeBytes)
             val outputPath = partEncoder.createOutputPath()
             val sizeBytes = encode(request, plan, outputPath, onProgress)
@@ -59,9 +61,17 @@ internal class SizeLimitedVideoTrimmer(
                 return VideoTrimResult.Success(outputPath, sizeBytes, request.startMillis, request.endMillis, metadata)
             }
             partEncoder.delete(outputPath)
+            retryVideoBitrate = plan.videoBitrateForRetry(sizeBytes, maxSizeBytes)
         }
 
         throw VideoTrimSizeLimitException(maxSizeBytes)
+    }
+
+    /** Assumes that the encoder misses the next bit rate by the same factor. The sound always has the size it was asked for. */
+    private fun VideoEncodingPlan.videoBitrateForRetry(sizeBytes: Long, maxSizeBytes: Long): Int {
+        val allowedVideoSizeBytes = maxSizeBytes * RETRY_SIZE_SHARE - estimatedAudioSizeBytes
+
+        return (videoBitrate * allowedVideoSizeBytes / (sizeBytes - estimatedAudioSizeBytes)).toInt()
     }
 
     private suspend fun encode(

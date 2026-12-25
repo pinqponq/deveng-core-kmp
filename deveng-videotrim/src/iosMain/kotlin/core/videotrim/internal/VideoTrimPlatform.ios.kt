@@ -3,6 +3,7 @@
 package core.videotrim.internal
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import core.videotrim.VideoTrimmer
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -42,3 +43,5 @@ internal fun createVideoAsset(sourcePath: String): AVURLAsset {
 internal fun Long.toMediaTime(): CValue<CMTime> = CMTimeMake(value = this, timescale = MILLIS_PER_SECOND)
 
 internal fun CValue<CMTime>.toMillis(): Long = (CMTimeGetSeconds(this) * MILLIS_PER_SECOND).toLong()
+
+internal actual fun Modifier.excludeFromSystemGestures(): Modifier = this

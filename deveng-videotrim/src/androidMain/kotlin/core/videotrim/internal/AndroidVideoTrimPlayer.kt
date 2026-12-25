@@ -23,8 +23,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import core.util.CustomLogger
-import kotlin.coroutines.resume
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val LONGEST_SEEK_MILLIS = 3_000L
@@ -74,18 +73,18 @@ internal class AndroidVideoTrimPlayer(context: Context, uri: Uri) : VideoTrimPla
         if (isPictureVisible && player.playbackState == Player.STATE_READY && player.currentPosition == positionMillis) return
 
         isPictureVisible = false
-        withTimeoutOrNull(LONGEST_SEEK_MILLIS) {
-            suspendCancellableCoroutine { continuation ->
-                val listener = object : Player.Listener {
-                    override fun onRenderedFirstFrame() {
-                        player.removeListener(this)
-                        continuation.resume(Unit)
-                    }
-                }
-                continuation.invokeOnCancellation { player.removeListener(listener) }
-                player.addListener(listener)
-                player.seekTo(positionMillis)
+        val firstPicture = CompletableDeferred<Unit>()
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                firstPicture.complete(Unit)
             }
+        }
+        player.addListener(listener)
+        try {
+            player.seekTo(positionMillis)
+            withTimeoutOrNull(LONGEST_SEEK_MILLIS) { firstPicture.await() }
+        } finally {
+            player.removeListener(listener)
         }
     }
 
