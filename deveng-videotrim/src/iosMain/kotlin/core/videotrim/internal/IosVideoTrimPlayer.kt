@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalForeignApi::class)
+@file:OptIn(ExperimentalForeignApi::class, InternalCoreApi::class)
 
 package core.videotrim.internal
 
@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import core.presentation.component.videoplayer.InlineVideoAudioSession
+import core.util.InternalCoreApi
 import kotlin.coroutines.resume
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
@@ -23,12 +24,15 @@ import platform.AVFoundation.AVPlayerActionAtItemEndPause
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
 import platform.AVFoundation.AVPlayerLayer
+import platform.AVFoundation.AVPlayerTimeControlStatusPaused
 import platform.AVFoundation.actionAtItemEnd
 import platform.AVFoundation.currentTime
+import platform.AVFoundation.duration
 import platform.AVFoundation.pause
 import platform.AVFoundation.play
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.AVFoundation.seekToTime
+import platform.AVFoundation.timeControlStatus
 import platform.CoreGraphics.CGRectZero
 import platform.CoreMedia.kCMTimeZero
 import platform.Foundation.NSNotificationCenter
@@ -38,6 +42,8 @@ import platform.UIKit.UIColor
 import platform.UIKit.UIView
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+
+private const val LONGEST_END_REPORT_MILLIS = 100L
 
 internal class IosVideoTrimPlayer(
     asset: AVAsset,
@@ -56,6 +62,11 @@ internal class IosVideoTrimPlayer(
 
     override val positionMillis: Long
         get() = player.currentTime().toMillis()
+
+    // The player also pauses at the end, a moment before it reports the end.
+    override val isPaused: Boolean
+        get() = player.timeControlStatus == AVPlayerTimeControlStatusPaused &&
+            positionMillis < item.duration.toMillis() - LONGEST_END_REPORT_MILLIS
 
     override fun play() {
         InlineVideoAudioSession.prepareFor(player, isMuted = false)

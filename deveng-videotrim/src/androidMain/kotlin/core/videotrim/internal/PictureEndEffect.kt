@@ -11,7 +11,6 @@ import androidx.media3.effect.GlEffect
 import androidx.media3.effect.GlShaderProgram
 import androidx.media3.effect.PassthroughShaderProgram
 
-/** Drops the pictures from [endMicros] on. */
 internal class PictureEndEffect(private val endMicros: Long) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = PictureEndShaderProgram(endMicros)
 }

@@ -45,6 +45,7 @@ internal class VideoTrimController(
     private var pendingPreviewMillis: Long? = null
     private var trimJob: Job? = null
     private var isPlaybackResumedAfterDrag = false
+    private var unmovedTimelineMillis = 0.0
 
     fun load() {
         if (!platform.trimmer.isSupported) {
@@ -115,7 +116,10 @@ internal class VideoTrimController(
     }
 
     fun moveTimeline(fraction: Float) {
-        val deltaMillis = (uiState.window.durationMillis * fraction).toLong()
+        // A slow drag moves less than a millisecond at a time, which has to add up.
+        unmovedTimelineMillis += uiState.window.durationMillis * fraction.toDouble()
+        val deltaMillis = unmovedTimelineMillis.toLong()
+        unmovedTimelineMillis -= deltaMillis
         uiState = uiState.copy(window = uiState.window.movedBy(deltaMillis, uiState.videoDurationMillis))
     }
 
@@ -220,6 +224,7 @@ internal class VideoTrimController(
                 currentPlayer.play()
             } else {
                 positionMillis = playedMillis
+                if (currentPlayer.isPaused) pause()
             }
         }
     }

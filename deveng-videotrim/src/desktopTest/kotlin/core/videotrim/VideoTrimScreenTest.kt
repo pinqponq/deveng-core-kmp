@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -45,7 +47,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 
-/** The timeline is 600 px wide for the 100 seconds of the test video, so one second is about 5.7 px. */
+/** The timeline is 600 px wide with its handles, so one second of the 100 second test video is 5.6 px. */
 @OptIn(ExperimentalTestApi::class)
 class VideoTrimScreenTest {
     private val platform = FakeVideoTrimPlatform()
@@ -231,6 +233,20 @@ class VideoTrimScreenTest {
         waitForIdle()
 
         indicator.assertDoesNotExist()
+    }
+
+    @Test
+    fun timeline_inARightToLeftLanguage_stillRunsFromLeftToRight() = runScreenTest {
+        setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { TestVideoTrimScreen(platform) }
+        }
+
+        val startLeft = startHandle().fetchSemanticsNode().boundsInRoot.left
+        val endLeft = endHandle().fetchSemanticsNode().boundsInRoot.left
+        assertTrue(startLeft < endLeft, "The start is at $startLeft and the end at $endLeft")
+        val firstTimeLeft = onNodeWithText("0:00.0").fetchSemanticsNode().boundsInRoot.left
+        val lastTimeLeft = onNodeWithText("1:40.0").fetchSemanticsNode().boundsInRoot.left
+        assertTrue(firstTimeLeft < lastTimeLeft)
     }
 
     @Test

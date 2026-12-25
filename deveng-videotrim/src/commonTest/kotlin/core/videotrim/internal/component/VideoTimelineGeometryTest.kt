@@ -40,6 +40,15 @@ class VideoTimelineGeometryTest {
         assertEquals(VideoTrimHandle.START, handleNear(95f, reachPixels = 40f), "Both are equally near")
     }
 
+    @Test
+    fun handleNear_outsideTheWindow_isIgnored() {
+        val window = VideoTimeRange(51_000, 151_000)
+
+        assertNull(geometry.handleNear(20f, selection, window, reachPixels = 24f))
+        assertEquals(VideoTrimHandle.END, geometry.handleNear(120f, selection, window, reachPixels = 24f))
+        assertNull(geometry.handleNear(220f, selection, VideoTimeRange(0, 99_000), reachPixels = 24f))
+    }
+
     private fun handleNear(x: Float, reachPixels: Float = 24f): VideoTrimHandle? =
         geometry.handleNear(x, selection, wholeVideo, reachPixels)
 }

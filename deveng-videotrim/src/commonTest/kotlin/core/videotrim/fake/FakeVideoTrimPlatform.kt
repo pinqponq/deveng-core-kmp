@@ -49,7 +49,6 @@ internal class FakeVideoTrimmer(
         return metadata ?: error("Not a video")
     }
 
-    /** Runs until it is cancelled while [result] is null. */
     override suspend fun trim(request: VideoTrimRequest, onProgress: (progress: Float, attempt: Int) -> Unit): VideoTrimResult {
         requests += request
         onProgress(reportedProgress, reportedAttempt)
@@ -69,11 +68,11 @@ internal class FakeVideoTrimPlayer : VideoTrimPlayer {
     var isReleased = false
         private set
 
-    /** Seeks wait for this when it is set. */
     var seekGate: CompletableDeferred<Unit>? = null
 
     override var positionMillis = 0L
     override var isAtVideoEnd = false
+    override val isPaused: Boolean get() = !isPlaying
 
     override fun play() {
         isPlaying = true

@@ -10,15 +10,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.progressSemantics
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,23 +27,19 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import core.videotrim.VideoTrimTexts
 import core.videotrim.VideoTrimTheme
 import core.videotrim.internal.VideoThumbnailCache
 import core.videotrim.internal.VideoThumbnailLoader
-import core.videotrim.internal.VideoTimeRange
 import core.videotrim.internal.VideoTrimController
 import core.videotrim.internal.VideoTrimHandle
 import core.videotrim.internal.excludeFromSystemGestures
 import kotlin.math.abs
 
-private val HandleTouchWidth = 48.dp
+internal val HandleTouchWidth = 48.dp
 private val TimeTextSpacing = 4.dp
 
 @Composable
@@ -61,99 +53,61 @@ internal fun VideoTimeline(
     val scope = rememberCoroutineScope()
     val heightPixels = with(LocalDensity.current) { theme.timelineHeight.roundToPx() }
     val thumbnailCache = remember(controller, heightPixels) { VideoThumbnailCache(createThumbnailLoader(heightPixels), scope) }
-    val thumbnailTimesMillis = uiState.thumbnailRanges.map(VideoTimeRange::startMillis)
 
-    LaunchedEffect(thumbnailCache, thumbnailTimesMillis) { thumbnailCache.showTimes(thumbnailTimesMillis) }
+    LaunchedEffect(thumbnailCache, uiState.thumbnailTimesMillis) { thumbnailCache.showTimes(uiState.thumbnailTimesMillis) }
 
     DisposableEffect(thumbnailCache) {
         onDispose(thumbnailCache::release)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(TimeTextSpacing)) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(theme.timelineHeight)) {
-            val geometry = with(LocalDensity.current) {
-                VideoTimelineGeometry(widthPixels = maxWidth.toPx(), handleWidthPixels = theme.handleWidth.toPx())
+    // Time runs from left to right in every language, like in the drawing and the touch handling.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(verticalArrangement = Arrangement.spacedBy(TimeTextSpacing)) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(theme.timelineHeight)) {
+                val geometry = with(LocalDensity.current) {
+                    VideoTimelineGeometry(widthPixels = maxWidth.toPx(), handleWidthPixels = theme.handleWidth.toPx())
+                }
+                val currentGeometry by rememberUpdatedState(geometry)
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .excludeFromSystemGestures()
+                        .pointerInput(controller) { detectTimelineGestures(controller) { currentGeometry } }
+                        .drawBehind {
+                            drawThumbnails(uiState.thumbnailRanges, uiState.window, geometry, theme, thumbnailCache::imageNear)
+                            drawSelection(uiState.selection, uiState.window, geometry, theme)
+                            drawPlayhead(controller.positionMillis, uiState.window, geometry, theme)
+                        },
+                )
+
+                TimelineHandle(
+                    timeMillis = uiState.selection.startMillis,
+                    timeText = texts.timelineTime(uiState.selection.startMillis),
+                    description = texts.startHandleDescription,
+                    positionPixels = geometry.startHandleCenter(uiState.selection, uiState.window),
+                    videoDurationMillis = uiState.videoDurationMillis,
+                    isVisible = uiState.isStartHandleVisible,
+                    onTimeChange = { controller.moveHandle(VideoTrimHandle.START, it) },
+                )
+
+                TimelineHandle(
+                    timeMillis = uiState.selection.endMillis,
+                    timeText = texts.timelineTime(uiState.selection.endMillis),
+                    description = texts.endHandleDescription,
+                    positionPixels = geometry.endHandleCenter(uiState.selection, uiState.window),
+                    videoDurationMillis = uiState.videoDurationMillis,
+                    isVisible = uiState.isEndHandleVisible,
+                    onTimeChange = { controller.moveHandle(VideoTrimHandle.END, it) },
+                )
             }
-            val currentGeometry by rememberUpdatedState(geometry)
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .excludeFromSystemGestures()
-                    .pointerInput(controller) { detectTimelineGestures(controller) { currentGeometry } }
-                    .drawBehind {
-                        drawThumbnails(uiState.thumbnailRanges, uiState.window, geometry, theme, thumbnailCache::imageNear)
-                        drawSelection(uiState.selection, uiState.window, geometry, theme)
-                        drawPlayhead(controller.positionMillis, uiState.window, geometry, theme)
-                    },
-            )
-
-            TimelineHandle(
-                timeMillis = uiState.selection.startMillis,
-                timeText = texts.timelineTime(uiState.selection.startMillis),
-                description = texts.startHandleDescription,
-                positionPixels = geometry.startHandleCenter(uiState.selection, uiState.window),
-                videoDurationMillis = uiState.videoDurationMillis,
-                isVisible = uiState.isStartHandleVisible,
-                onTimeChange = { controller.moveHandle(VideoTrimHandle.START, it) },
-            )
-
-            TimelineHandle(
-                timeMillis = uiState.selection.endMillis,
-                timeText = texts.timelineTime(uiState.selection.endMillis),
-                description = texts.endHandleDescription,
-                positionPixels = geometry.endHandleCenter(uiState.selection, uiState.window),
-                videoDurationMillis = uiState.videoDurationMillis,
-                isVisible = uiState.isEndHandleVisible,
-                onTimeChange = { controller.moveHandle(VideoTrimHandle.END, it) },
-            )
-        }
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            WindowTimeText(text = texts.timelineTime(uiState.window.startMillis), theme = theme)
-            WindowTimeText(text = texts.timelineTime(uiState.window.endMillis), theme = theme)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                WindowTimeText(text = texts.timelineTime(uiState.window.startMillis), theme = theme)
+                WindowTimeText(text = texts.timelineTime(uiState.window.endMillis), theme = theme)
+            }
         }
     }
-}
-
-@Composable
-private fun WindowTimeText(text: String, theme: VideoTrimTheme) {
-    Text(
-        text = text,
-        style = theme.timelineTimeTextStyle,
-        color = theme.secondaryContentColor,
-    )
-}
-
-/** Makes a handle reachable for screen readers. The timeline draws it and handles the touches. */
-@Composable
-private fun TimelineHandle(
-    timeMillis: Long,
-    timeText: String,
-    description: String,
-    positionPixels: Float,
-    videoDurationMillis: Long,
-    isVisible: Boolean,
-    onTimeChange: (timeMillis: Long) -> Unit,
-) {
-    if (!isVisible) return
-
-    val center: Dp = with(LocalDensity.current) { positionPixels.toDp() }
-    Box(
-        modifier = Modifier
-            .offset(x = center - HandleTouchWidth / 2)
-            .width(HandleTouchWidth)
-            .fillMaxHeight()
-            .progressSemantics(value = timeMillis.toFloat(), valueRange = 0f..videoDurationMillis.toFloat())
-            .semantics {
-                contentDescription = description
-                stateDescription = timeText
-                setProgress { newTimeMillis ->
-                    onTimeChange(newTimeMillis.toLong())
-                    true
-                }
-            },
-    )
 }
 
 /**

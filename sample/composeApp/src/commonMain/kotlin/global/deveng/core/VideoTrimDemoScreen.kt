@@ -88,7 +88,6 @@ private enum class VideoTrimDemoLimits(val title: String, val limits: VideoTrimL
     NO_LIMIT(title = "No limit", limits = VideoTrimLimits()),
 }
 
-/** Picks a video, opens `VideoTrimScreen` with the chosen limits and plays the trimmed file. */
 @Composable
 internal fun VideoTrimDemoScreen(onBack: () -> Unit) {
     var demoLimits by remember { mutableStateOf(VideoTrimDemoLimits.SIZE_AND_LENGTH) }
@@ -158,24 +157,28 @@ internal fun VideoTrimDemoScreen(onBack: () -> Unit) {
 
 @Composable
 private fun TrimmedVideo(result: VideoTrimResult.Success, pickedSizeText: String) {
-    val metadata = result.sourceMetadata
-    val lines = listOf(
-        "Picked $pickedSizeText, ${formatVideoTrimDuration(metadata.durationMillis)}",
-        "Kept ${formatVideoTrimDuration(result.startMillis)} to ${formatVideoTrimDuration(result.endMillis)}",
-        "New file: ${formatVideoTrimMegabytes(result.sizeBytes)} MB",
-        "Recorded: ${metadata.captureTime?.let(::formatCaptureTime) ?: "not in the file"}",
-        "Location: ${metadata.location?.let(::formatLocation) ?: "not in the file"}",
-    )
-    lines.forEach { Text(text = it, style = CoreRegularTextStyle(), color = MaterialTheme.colorScheme.onSurface) }
+    describeResult(result, pickedSizeText).forEach { Text(text = it, style = CoreRegularTextStyle(), color = MaterialTheme.colorScheme.onSurface) }
 
     // The player fills its bounds, so they need the shape of the picture to show all of it.
     Box(modifier = Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
         InlineVideoPlayer(
             videoUrl = result.filePath,
             videoContentDescription = "Trimmed video",
-            modifier = Modifier.aspectRatio(metadata.widthPixels.toFloat() / metadata.heightPixels).clipToBounds(),
+            modifier = Modifier.aspectRatio(result.sourceMetadata.run { widthPixels.toFloat() / heightPixels }).clipToBounds(),
         )
     }
+}
+
+private fun describeResult(result: VideoTrimResult.Success, pickedSizeText: String): List<String> {
+    val metadata = result.sourceMetadata
+
+    return listOf(
+        "Picked $pickedSizeText, ${formatVideoTrimDuration(metadata.durationMillis)}",
+        "Kept ${formatVideoTrimDuration(result.startMillis)} to ${formatVideoTrimDuration(result.endMillis)}",
+        "New file: ${formatVideoTrimMegabytes(result.sizeBytes)} MB",
+        "Recorded: ${metadata.captureTime?.let(::formatCaptureTime) ?: "not in the file"}",
+        "Location: ${metadata.location?.let(::formatLocation) ?: "not in the file"}",
+    )
 }
 
 private val CaptureTimeFormat = LocalDateTime.Format {

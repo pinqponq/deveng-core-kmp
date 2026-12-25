@@ -21,6 +21,9 @@ internal interface VideoTrimPlayer {
     /** True after the last picture of the video was played, until the next [seekTo]. */
     val isAtVideoEnd: Boolean
 
+    /** Also true when the system stopped the sound, for example for a call. */
+    val isPaused: Boolean
+
     fun play()
 
     fun pause()

@@ -15,6 +15,7 @@ import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -125,12 +126,13 @@ private class VideoPartExport(
             writer.cancelWriting()
             error("The video cannot be read: ${reader.error}")
         }
-        finishWriting()
+        // The writer cannot be cancelled here, and the caller deletes the file only after this returns.
+        withContext(NonCancellable) { finishWriting() }
         check(writer.status == AVAssetWriterStatusCompleted) { "The new file cannot be written: ${writer.error}" }
     }
 
     private suspend fun finishWriting() = suspendCancellableCoroutine { continuation ->
-        writer.finishWritingWithCompletionHandler { if (continuation.isActive) continuation.resume(Unit) }
+        writer.finishWritingWithCompletionHandler { continuation.resume(Unit) }
     }
 
     private suspend fun copySamples(track: ExportTrack) = suspendCancellableCoroutine { continuation ->
@@ -186,8 +188,9 @@ private class VideoPartExport(
 
     private fun createAudioTrack(): ExportTrack? {
         val audioBitrate = plan.audioBitrate ?: return null
+        val audioTrack = findAudioTrack() ?: return null
         val output = AVAssetReaderAudioMixOutput(
-            audioTracks = asset.tracksWithMediaType(AVMediaTypeAudio),
+            audioTracks = listOf(audioTrack),
             audioSettings = mapOf<Any?, Any?>(
                 AVFormatIDKey to kAudioFormatLinearPCM,
                 AVSampleRateKey to AUDIO_SAMPLE_RATE,
@@ -209,6 +212,13 @@ private class VideoPartExport(
         )
 
         return addTrack(ExportTrack("audio", output, input, isVideo = false))
+    }
+
+    /** One sound only: a video with spatial audio holds the same sound a second time in a format for headphones. */
+    private fun findAudioTrack(): AVAssetTrack? {
+        val audioTracks = asset.tracksWithMediaType(AVMediaTypeAudio).filterIsInstance<AVAssetTrack>().filter { it.decodable }
+
+        return audioTracks.firstOrNull { it.enabled } ?: audioTracks.firstOrNull()
     }
 
     private fun addTrack(track: ExportTrack): ExportTrack {
