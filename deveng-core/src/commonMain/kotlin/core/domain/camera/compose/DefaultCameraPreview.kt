@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
@@ -296,7 +297,7 @@ private fun formatRecordingDuration(ms: Long): String {
 }
 
 /** When [maxDurationMs] > 0, shows `elapsed / max`; otherwise elapsed only. */
-private fun formatRecordingProgress(elapsedMs: Long, maxDurationMs: Long): String {
+internal fun formatRecordingProgress(elapsedMs: Long, maxDurationMs: Long): String {
     val elapsed = formatRecordingDuration(elapsedMs)
     if (maxDurationMs <= 0L) return elapsed
     return "$elapsed / ${formatRecordingDuration(maxDurationMs)}"
@@ -1110,6 +1111,10 @@ fun DefaultCameraPreview(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (stateHolder != null) {
+                        val recordingProgressText = formatRecordingProgress(
+                            elapsedMs = recordingUiState.recordingDurationMs,
+                            maxDurationMs = maxVideoRecordingDurationMs,
+                        )
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -1142,13 +1147,9 @@ fun DefaultCameraPreview(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         ) {
-                                            Text(
-                                                text = formatRecordingProgress(
-                                                    recordingUiState.recordingDurationMs,
-                                                    maxVideoRecordingDurationMs,
-                                                ),
-                                                color = Color.White,
-                                                style = CoreRegularTextStyle().copy(fontSize = 13.sp),
+                                            RecordingTimerText(
+                                                text = recordingProgressText,
+                                                fontSize = 13.sp,
                                             )
                                             Box(
                                                 modifier = Modifier
@@ -1176,13 +1177,9 @@ fun DefaultCameraPreview(
                                         }
                                     }
                                     recordingUiState.isRecording -> {
-                                        Text(
-                                            text = formatRecordingProgress(
-                                                recordingUiState.recordingDurationMs,
-                                                maxVideoRecordingDurationMs,
-                                            ),
-                                            color = Color.White,
-                                            style = CoreRegularTextStyle().copy(fontSize = 16.sp),
+                                        RecordingTimerText(
+                                            text = recordingProgressText,
+                                            fontSize = 16.sp,
                                         )
                                     }
                                 }
@@ -1321,17 +1318,31 @@ private fun ShutterFlashOverlay(
 private val CameraModeTouchTargetSize = 48.dp
 private val CameraModeTouchTargetSpacing = 24.dp
 private const val CAMERA_MODE_UNSELECTED_LABEL_ALPHA = 0.7f
-private const val CAMERA_MODE_LABEL_SHADOW_ALPHA = 0.6f
-private const val CAMERA_MODE_LABEL_SHADOW_BLUR_RADIUS = 6f
+private val CameraOverlayTextShadowBlurRadius = 2.dp
 
-internal val CameraModeLabelShadow = Shadow(
-    color = Color.Black.copy(alpha = CAMERA_MODE_LABEL_SHADOW_ALPHA),
+internal fun cameraOverlayTextShadow(density: Density): Shadow = Shadow(
+    color = Color.Black,
     offset = Offset.Zero,
-    blurRadius = CAMERA_MODE_LABEL_SHADOW_BLUR_RADIUS,
+    blurRadius = with(density) { CameraOverlayTextShadowBlurRadius.toPx() },
 )
 
 internal fun cameraModeLabelColor(isSelected: Boolean): Color =
     if (isSelected) Color.White else Color.White.copy(alpha = CAMERA_MODE_UNSELECTED_LABEL_ALPHA)
+
+@Composable
+internal fun RecordingTimerText(
+    text: String,
+    fontSize: TextUnit,
+) {
+    Text(
+        text = text,
+        color = Color.White,
+        style = CoreRegularTextStyle().copy(
+            fontSize = fontSize,
+            shadow = cameraOverlayTextShadow(density = LocalDensity.current),
+        ),
+    )
+}
 
 @Composable
 internal fun ModeSwitcher(
@@ -1358,7 +1369,7 @@ internal fun ModeSwitcher(
                     style = CoreRegularTextStyle().copy(
                         fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        shadow = CameraModeLabelShadow,
+                        shadow = cameraOverlayTextShadow(density = LocalDensity.current),
                     ),
                 )
                 Spacer(modifier = Modifier.height(2.dp))
