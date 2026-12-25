@@ -2,9 +2,12 @@
 
 package core.videotrim.internal
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
@@ -13,7 +16,9 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.AVFoundation.AVAsset
-import platform.AVFoundation.AVLayerVideoGravityResizeAspect
+import platform.AVFoundation.AVAssetTrack
+import platform.AVFoundation.AVLayerVideoGravityResize
+import platform.AVFoundation.AVMediaTypeVideo
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerActionAtItemEndPause
 import platform.AVFoundation.AVPlayerItem
@@ -25,6 +30,7 @@ import platform.AVFoundation.pause
 import platform.AVFoundation.play
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.AVFoundation.seekToTime
+import platform.AVFoundation.tracksWithMediaType
 import platform.CoreGraphics.CGRectZero
 import platform.CoreMedia.kCMTimeZero
 import platform.Foundation.NSNotificationCenter
@@ -35,6 +41,10 @@ import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
 internal class IosVideoTrimPlayer(asset: AVAsset) : VideoTrimPlayer {
+    private val pictureAspectRatio = (asset.tracksWithMediaType(AVMediaTypeVideo).firstOrNull() as? AVAssetTrack)
+        ?.uprightSize()
+        ?.let { (width, height) -> width.toFloat() / height }
+        ?: 1f
     private val item = AVPlayerItem(asset = asset)
     private val player = AVPlayer(playerItem = item).apply { actionAtItemEnd = AVPlayerActionAtItemEndPause }
     private val endObserver = NSNotificationCenter.defaultCenter.addObserverForName(
@@ -81,11 +91,13 @@ internal class IosVideoTrimPlayer(asset: AVAsset) : VideoTrimPlayer {
             onDispose { pictureView.playerLayer.player = null }
         }
 
-        UIKitView(
-            factory = { pictureView },
-            modifier = modifier,
-            properties = UIKitInteropProperties(interactionMode = null, isNativeAccessibilityEnabled = false),
-        )
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            UIKitView(
+                factory = { pictureView },
+                modifier = Modifier.aspectRatio(pictureAspectRatio),
+                properties = UIKitInteropProperties(interactionMode = null, isNativeAccessibilityEnabled = false),
+            )
+        }
     }
 }
 
@@ -93,7 +105,7 @@ private class VideoPictureView : UIView(frame = CGRectZero.readValue()) {
     val playerLayer = AVPlayerLayer()
 
     init {
-        playerLayer.videoGravity = AVLayerVideoGravityResizeAspect
+        playerLayer.videoGravity = AVLayerVideoGravityResize
         layer.addSublayer(playerLayer)
     }
 

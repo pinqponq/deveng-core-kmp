@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.deveng.calf.io.getSize
 import com.deveng.calf.picker.FilePickerFileType
 import com.deveng.calf.picker.FilePickerSettings
+import com.deveng.calf.picker.ImageRepresentationMode
 import com.deveng.calf.picker.rememberFilePickerLauncher
 import core.presentation.component.chips.ChipItem
 import core.presentation.component.CustomButton
@@ -85,7 +86,11 @@ internal fun VideoTrimDemoScreen(onBack: () -> Unit) {
 
     val pickerLauncher = rememberFilePickerLauncher(
         type = FilePickerFileType.Video,
-        settings = FilePickerSettings(maxFileSizeBytes = demoLimits.limits.maxSizeBytes, isFileOverLimitCopied = true),
+        settings = FilePickerSettings(
+            imageRepresentationMode = ImageRepresentationMode.Current,
+            maxFileSizeBytes = demoLimits.limits.maxSizeBytes,
+            isFileOverLimitCopied = true,
+        ),
         onResult = { files ->
             val file = files.firstOrNull() ?: return@rememberFilePickerLauncher
             pickedSizeText = file.getSize()?.let { "${formatVideoTrimMegabytes(it)} MB" } ?: "unknown size"
@@ -116,7 +121,12 @@ internal fun VideoTrimDemoScreen(onBack: () -> Unit) {
         Text(text = "Limits of the trimmed video", style = CoreRegularTextStyle(), color = MaterialTheme.colorScheme.onSurface)
 
         VideoTrimDemoLimits.entries.forEach { entry ->
-            ChipItem(text = entry.title, isSelected = entry == demoLimits, onClick = { demoLimits = entry })
+            ChipItem(
+                text = entry.title,
+                isSelected = entry == demoLimits,
+                unselectedTextColor = MaterialTheme.colorScheme.onSurface,
+                onClick = { demoLimits = entry },
+            )
         }
 
         CustomButton(modifier = Modifier.fillMaxWidth(), text = "Pick a video", onClick = pickerLauncher::launch)

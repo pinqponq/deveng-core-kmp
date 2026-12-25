@@ -43,6 +43,7 @@ import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
 import platform.darwin.dispatch_queue_create
+import platform.darwin.dispatch_sync
 
 private const val PROGRESS_INTERVAL_MILLIS = 200L
 private const val AUDIO_SAMPLE_RATE = 44_100
@@ -109,6 +110,8 @@ private class VideoPartExport(
             coroutineScope { tracks.forEach { track -> launch { copySamples(track) } } }
         } catch (error: Throwable) {
             reader.cancelReading()
+            // A sample may still be on its way to the writer, which throws when it is cancelled at that moment.
+            tracks.forEach { track -> dispatch_sync(track.queue) {} }
             writer.cancelWriting()
             throw error
         }
@@ -127,9 +130,8 @@ private class VideoPartExport(
     }
 
     private suspend fun copySamples(track: ExportTrack) = suspendCancellableCoroutine { continuation ->
-        val queue = dispatch_queue_create("global.deveng.videotrim.${track.name}", null)
         var isFinished = false
-        track.input.requestMediaDataWhenReadyOnQueue(queue) {
+        track.input.requestMediaDataWhenReadyOnQueue(track.queue) {
             while (!isFinished && track.input.readyForMoreMediaData) {
                 if (continuation.isActive && autoreleasepool { copyNextSample(track) }) continue
                 isFinished = true
@@ -237,7 +239,9 @@ private class VideoPartExport(
         val output: AVAssetReaderOutput,
         val input: AVAssetWriterInput,
         val isVideo: Boolean,
-    )
+    ) {
+        val queue = dispatch_queue_create("global.deveng.videotrim.$name", null)
+    }
 }
 
 private fun <T : Any> createWithError(message: String, create: (CPointer<ObjCObjectVar<NSError?>>) -> T?): T = memScoped {

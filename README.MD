@@ -1224,6 +1224,7 @@ VideoTrimScreen(
 - `VideoTrimTheme` changes colors and sizes; the default colors come from `MaterialTheme`.
 - `rememberVideoTrimmer()` returns the `VideoTrimmer` alone, for apps with their own screen.
 - To trim a video that is larger than the picker's limit, see `isFileOverLimitCopied` in [File picker](#file-picker-deveng-filepicker).
+- On iOS, pick with `imageRepresentationMode = ImageRepresentationMode.Current`. In the default mode the system picker encodes HEVC and HDR videos again before it hands them over, which takes time and replaces the recording time.
 
 Sample: the **Open Video Trim Demo** screen in `sample/composeApp`.
 
