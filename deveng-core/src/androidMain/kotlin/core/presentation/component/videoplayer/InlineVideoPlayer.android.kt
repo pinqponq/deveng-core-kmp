@@ -1,7 +1,6 @@
 package core.presentation.component.videoplayer
 
 import android.content.Context
-import android.graphics.Matrix
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
@@ -52,15 +51,19 @@ actual fun InlineVideoPlayer(
     val currentIsLooping by rememberUpdatedState(isLooping)
     val currentOnFirstFrameShown by rememberUpdatedState(onFirstFrameShown)
     val currentOnPlaybackFailed by rememberUpdatedState(onPlaybackFailed)
-    val textureView = remember { CoverTextureView(context) }
+    val textureView = remember {
+        CoverTextureView(context).apply { onFirstFrameShown = { currentOnFirstFrameShown() } }
+    }
+
     var player by remember(videoUrl) { mutableStateOf<ExoPlayer?>(null) }
 
     DisposableEffect(videoUrl) {
+        textureView.prepareForNewVideo()
         val newPlayer = createInlinePlayer(context)
         val listener = object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: VideoSize) = textureView.showVideoSize(videoSize)
 
-            override fun onRenderedFirstFrame() = currentOnFirstFrameShown()
+            override fun onRenderedFirstFrame() = textureView.showFirstFrame()
 
             override fun onPlayerError(error: PlaybackException) = currentOnPlaybackFailed(error)
 
@@ -110,31 +113,3 @@ private fun createInlinePlayer(context: Context): ExoPlayer = ExoPlayer.Builder(
             .build()
     )
     .build()
-
-private class CoverTextureView(context: Context) : TextureView(context) {
-    private var videoSize = VideoSize.UNKNOWN
-
-    init {
-        isOpaque = false
-    }
-
-    fun showVideoSize(videoSize: VideoSize) {
-        this.videoSize = videoSize
-        updateTransform()
-    }
-
-    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
-        super.onSizeChanged(width, height, oldWidth, oldHeight)
-        updateTransform()
-    }
-
-    private fun updateTransform() {
-        val scale = coverScale(
-            viewWidth = width,
-            viewHeight = height,
-            videoWidth = videoSize.width * videoSize.pixelWidthHeightRatio,
-            videoHeight = videoSize.height,
-        ) ?: return
-        setTransform(Matrix().apply { setScale(scale.x, scale.y, width / 2f, height / 2f) })
-    }
-}
