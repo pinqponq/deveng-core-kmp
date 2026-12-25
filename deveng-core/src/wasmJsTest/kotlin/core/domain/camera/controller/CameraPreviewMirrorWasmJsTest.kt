@@ -78,6 +78,17 @@ class CameraPreviewMirrorWasmJsTest {
     }
 
     @Test
+    fun startSession_backLensOnACameraWithoutAFacingMode_keepsTheRequestedLens() = runTest {
+        replaceGetUserMediaWithCamera(facingMode = null)
+        val controller = buildController(CameraLens.BACK)
+
+        controller.startSession()
+
+        awaitPreviewStyle(controller) { style -> style.contains(MIRROR_TRANSFORM) }
+        assertEquals(CameraLens.BACK, controller.getCameraLens())
+    }
+
+    @Test
     fun startSession_backLensOnAUserFacingCamera_mirrorsThePreview() = runTest {
         replaceGetUserMediaWithCamera(facingMode = FACING_MODE_USER)
         val controller = buildController(CameraLens.BACK)
@@ -122,7 +133,7 @@ class CameraPreviewMirrorWasmJsTest {
     }
 
     @Test
-    fun takePicture_whileThePreviewIsMirrored_keepsTheCameraOrientationAndTheRequestedLens() = runTest {
+    fun takePicture_whileThePreviewIsMirrored_keepsTheCameraOrientation() = runTest {
         replaceGetUserMediaWithCamera(facingMode = null)
         val controller = buildController(CameraLens.BACK)
         controller.startSession()
@@ -136,7 +147,6 @@ class CameraPreviewMirrorWasmJsTest {
         val rightColor = pixels[pixels.width * 3 / 4, pixels.height / 2]
         assertTrue(leftColor.red > leftColor.blue, "The red left half of the camera is on the left of the photo")
         assertTrue(rightColor.blue > rightColor.red, "The blue right half of the camera is on the right of the photo")
-        assertEquals(CameraLens.BACK, controller.getCameraLens())
     }
 
     @Test

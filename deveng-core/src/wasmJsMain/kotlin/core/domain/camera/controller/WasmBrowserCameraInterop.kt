@@ -24,7 +24,7 @@ private const val FACING_MODE_AWAY_FROM_USER = "environment"
 /**
  * A camera that faces the user is flipped horizontally in the preview so it looks like a mirror, the same way the
  * Android and iOS front camera previews look. Only the preview is flipped: captured photos and recordings read
- * the unflipped video frame. Without [bounds] the preview covers the whole browser window.
+ * the unflipped video frame.
  */
 internal fun wasmPreviewVideoStyle(isMirrored: Boolean, bounds: ViewportBounds? = null): String {
     val layout = bounds?.let {
