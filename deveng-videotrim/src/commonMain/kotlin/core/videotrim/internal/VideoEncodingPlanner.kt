@@ -24,6 +24,7 @@ internal data class VideoEncodingPlan(
     val audioBitrate: Int?,
     val estimatedSizeBytes: Long,
     val estimatedAudioSizeBytes: Long,
+    val isBitrateLimited: Boolean,
 )
 
 /**
@@ -60,6 +61,7 @@ internal object VideoEncodingPlanner {
             audioBitrate = AUDIO_BITRATE.takeIf { metadata.hasAudio },
             estimatedSizeBytes = metadata.sizeBytes(videoBitrate, durationMillis),
             estimatedAudioSizeBytes = metadata.sizeBytes(videoBitrate = 0.0, durationMillis),
+            isBitrateLimited = videoBitrate < preferredBitrate,
         )
     }
 

@@ -13,7 +13,15 @@ class VideoEncodingPlannerTest {
         val plan = VideoEncodingPlanner.createPlan(testVideoMetadata(), TEN_SECONDS, maxSizeBytes = null)
 
         assertEquals(
-            VideoEncodingPlan(1920, 1080, videoBitrate = 8_000_000, audioBitrate = 128_000, estimatedSizeBytes = 10_160_000, estimatedAudioSizeBytes = 160_000),
+            VideoEncodingPlan(
+                widthPixels = 1920,
+                heightPixels = 1080,
+                videoBitrate = 8_000_000,
+                audioBitrate = 128_000,
+                estimatedSizeBytes = 10_160_000,
+                estimatedAudioSizeBytes = 160_000,
+                isBitrateLimited = false,
+            ),
             plan,
         )
     }
@@ -45,6 +53,7 @@ class VideoEncodingPlannerTest {
         assertEquals(3_552_000, plan.videoBitrate)
         assertEquals(1920 to 1080, plan.widthPixels to plan.heightPixels)
         assertEquals(4_600_000, plan.estimatedSizeBytes)
+        assertTrue(plan.isBitrateLimited)
     }
 
     @Test
