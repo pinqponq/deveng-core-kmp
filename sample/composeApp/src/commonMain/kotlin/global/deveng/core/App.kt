@@ -603,21 +603,7 @@ private fun CameraContent(onBack: () -> Unit) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         when (val state = cameraState) {
-            is CameraKState.Initializing -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        CircularProgressIndicator(color = Color.White)
-                        Text(
-                            text = "Initializing camera...",
-                            color = Color.White,
-                            style = CoreRegularTextStyle().copy(fontSize = 16.sp),
-                        )
-                    }
-                }
-            }
+            is CameraKState.Initializing -> CameraPreviewPlaceholder(modifier = Modifier.padding(bottom = 66.dp))
 
             is CameraKState.Ready -> {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -658,6 +644,7 @@ private fun CameraContent(onBack: () -> Unit) {
                         onLastPhotoClick = { bitmap -> /* TODO: open viewer with bitmap */ },
                         stateHolder = cameraStateHolder,
                         isShutterEnabled = isShutterEnabled,
+                        previewPlaceholder = { CameraPreviewPlaceholder() },
                     )
 
                     LaunchedEffect(state.controller, stillCaptureModePickerState.selectedOverride) {

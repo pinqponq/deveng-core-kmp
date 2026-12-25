@@ -332,6 +332,7 @@ private fun formatRecordingProgress(elapsedMs: Long, maxDurationMs: Long): Strin
  * @param isShutterEnabled When false, the shutter takes no photo and starts no recording, for example while the app takes a photo itself. An in-progress recording can still be stopped.
  * @param shutterCenterContent Drawn inside the shutter's inner circle (e.g. an icon and a "Send" label) while not recording. Null (default) keeps the plain inner circle.
  * @param extraBottomChromePadding Additional bottom padding added below the bottom control chrome (zoom chips, shutter, gallery, mode row), on top of the default gap, to lift it above a host overlay such as a floating bottom navigation bar. Defaults to 0.dp (no change); hosts with such an overlay pass a positive value.
+ * @param previewPlaceholder Drawn over the preview area, below the controls, while the camera shows no picture: until the first picture arrives and again while the camera restarts, for example after a lens switch. Null (default) leaves the area black.
  * @param modifier Modifier for the root layout.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -363,6 +364,7 @@ fun DefaultCameraPreview(
     shutterCenterContent: (@Composable () -> Unit)? = null,
     isShutterFlashEnabled: Boolean = true,
     isShutterEnabled: Boolean = true,
+    previewPlaceholder: (@Composable BoxScope.() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -665,10 +667,18 @@ fun DefaultCameraPreview(
                 ),
         ) {
             // Preview first so overlay can be drawn on top (important on iOS: native preview must not steal first tap)
-            CameraPreviewView(
-                controller = controller,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (previewPlaceholder == null) {
+                CameraPreviewView(
+                    controller = controller,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                CameraPreviewView(
+                    controller = controller,
+                    modifier = Modifier.fillMaxSize(),
+                    placeholder = previewPlaceholder,
+                )
+            }
             if (isCompositionGridVisible) {
                 CameraCompositionGridOverlay(
                     modifier = Modifier.fillMaxSize().zIndex(0.5f),

@@ -4,10 +4,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitViewController
 import core.domain.camera.controller.CameraController
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
+
+private val PREVIEWING_CHECK_INTERVAL = 50.milliseconds
 
 /**
  * iOS camera preview. Gesture handling (tap-to-focus, double-tap switch, pinch zoom)
@@ -20,6 +27,30 @@ import core.domain.camera.controller.CameraController
  */
 @Composable
 actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
+    CameraPreviewSurface(controller = controller, modifier = modifier)
+}
+
+@Composable
+internal actual fun ObservedCameraPreview(
+    controller: CameraController,
+    modifier: Modifier,
+    onPictureVisibilityChange: (isPictureVisible: Boolean) -> Unit,
+) {
+    val currentOnPictureVisibilityChange by rememberUpdatedState(onPictureVisibilityChange)
+
+    // AVFoundation announces a change of isPreviewing only through key-value observing, and a Kotlin class
+    // cannot override the Objective-C method that receives it, so the value is read repeatedly.
+    LaunchedEffect(controller) {
+        while (true) {
+            currentOnPictureVisibilityChange(controller.getCameraPreviewLayer()?.isPreviewing() == true)
+            delay(PREVIEWING_CHECK_INTERVAL)
+        }
+    }
+    CameraPreviewSurface(controller = controller, modifier = modifier)
+}
+
+@Composable
+private fun CameraPreviewSurface(controller: CameraController, modifier: Modifier) {
     key(controller) {
         DisposableEffect(controller) {
             controller.logPreviewDebug("COMPOSE_UIKitView_MOUNT")

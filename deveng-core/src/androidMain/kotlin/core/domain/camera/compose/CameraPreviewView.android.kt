@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Observer
 import core.domain.camera.controller.CameraController
 import kotlinx.coroutines.delay
 
@@ -31,6 +33,16 @@ import kotlinx.coroutines.delay
  */
 @Composable
 actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
+    ObservedCameraPreview(controller = controller, modifier = modifier, onPictureVisibilityChange = {})
+}
+
+@Composable
+internal actual fun ObservedCameraPreview(
+    controller: CameraController,
+    modifier: Modifier,
+    onPictureVisibilityChange: (isPictureVisible: Boolean) -> Unit,
+) {
+    val currentOnPictureVisibilityChange by rememberUpdatedState(onPictureVisibilityChange)
     val context = LocalContext.current
     var transitionBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showTransitionOverlay by remember { mutableStateOf(false) }
@@ -52,6 +64,16 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
+    var isStreaming by remember { mutableStateOf(false) }
+    DisposableEffect(previewView) {
+        val streamStateObserver = Observer<PreviewView.StreamState> { streamState ->
+            isStreaming = streamState == PreviewView.StreamState.STREAMING
+        }
+        previewView.previewStreamState.observeForever(streamStateObserver)
+        onDispose { previewView.previewStreamState.removeObserver(streamStateObserver) }
+    }
+    val isPictureVisible = isStreaming || showTransitionOverlay
+    LaunchedEffect(isPictureVisible) { currentOnPictureVisibilityChange(isPictureVisible) }
     LaunchedEffect(showTransitionOverlay, transitionBitmap) {
         if (!showTransitionOverlay && transitionBitmap != null) {
             delay(280)

@@ -1,6 +1,13 @@
 package core.domain.camera.compose
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import core.domain.camera.controller.CameraController
 
@@ -31,3 +38,37 @@ import core.domain.camera.controller.CameraController
  */
 @Composable
 expect fun CameraPreviewView(controller: CameraController, modifier: Modifier = Modifier)
+
+/**
+ * [CameraPreviewView] that shows [placeholder] while the camera shows no picture: from the moment the preview opens
+ * until the first picture arrives, and again while the camera restarts, for example after a lens switch.
+ *
+ * @param controller The initialized camera controller.
+ * @param modifier Modifier to be applied to the preview.
+ * @param placeholder Content drawn over the preview area while there is no picture.
+ */
+@Composable
+fun CameraPreviewView(
+    controller: CameraController,
+    modifier: Modifier = Modifier,
+    placeholder: @Composable BoxScope.() -> Unit,
+) {
+    var isPictureVisible by remember(controller) { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        ObservedCameraPreview(
+            controller = controller,
+            modifier = Modifier.fillMaxSize(),
+            onPictureVisibilityChange = { isPictureVisible = it },
+        )
+        if (!isPictureVisible) placeholder()
+    }
+}
+
+/** Draws the camera feed and reports whether a camera picture is on the screen. */
+@Composable
+internal expect fun ObservedCameraPreview(
+    controller: CameraController,
+    modifier: Modifier,
+    onPictureVisibilityChange: (isPictureVisible: Boolean) -> Unit,
+)
