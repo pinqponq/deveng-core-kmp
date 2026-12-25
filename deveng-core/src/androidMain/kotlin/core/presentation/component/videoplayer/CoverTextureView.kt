@@ -9,9 +9,10 @@ import androidx.media3.common.VideoSize
  * Covers its bounds with the picture of a video. Without its crop the picture is stretched to the bounds, so the view
  * is transparent until the crop is set and the first frame of the video is there.
  */
-internal class CoverTextureView(context: Context) : TextureView(context) {
-    var onFirstFrameShown: () -> Unit = {}
-
+internal class CoverTextureView(
+    context: Context,
+    private val onFirstFrameShown: () -> Unit,
+) : TextureView(context) {
     private var videoSize = VideoSize.UNKNOWN
     private var isCropSet = false
     private var isFirstFrameWaiting = false

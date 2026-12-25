@@ -92,9 +92,10 @@ class CoverTextureViewTest {
     private fun runOnMainThread(block: () -> Unit) =
         InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
 
-    private fun createView() = CoverTextureView(InstrumentationRegistry.getInstrumentation().targetContext).apply {
-        onFirstFrameShown = { firstFrameShownCount++ }
-    }
+    private fun createView() = CoverTextureView(
+        context = InstrumentationRegistry.getInstrumentation().targetContext,
+        onFirstFrameShown = { firstFrameShownCount++ },
+    )
 
     private fun createLaidOutView() = createView().apply { layout(0, 0, VIEW_EDGE, VIEW_EDGE) }
 

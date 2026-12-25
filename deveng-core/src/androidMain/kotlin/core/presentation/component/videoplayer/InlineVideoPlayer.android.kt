@@ -51,10 +51,7 @@ actual fun InlineVideoPlayer(
     val currentIsLooping by rememberUpdatedState(isLooping)
     val currentOnFirstFrameShown by rememberUpdatedState(onFirstFrameShown)
     val currentOnPlaybackFailed by rememberUpdatedState(onPlaybackFailed)
-    val textureView = remember {
-        CoverTextureView(context).apply { onFirstFrameShown = { currentOnFirstFrameShown() } }
-    }
-
+    val textureView = remember { CoverTextureView(context, onFirstFrameShown = { currentOnFirstFrameShown() }) }
     var player by remember(videoUrl) { mutableStateOf<ExoPlayer?>(null) }
 
     DisposableEffect(videoUrl) {
