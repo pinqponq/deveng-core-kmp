@@ -370,6 +370,7 @@ internal fun App() {
     // Step 2: Apply theme using library's AppTheme
     AppTheme(componentTheme = customTheme) {
         var showCameraScreen by remember { mutableStateOf(false) }
+        var showCustomCameraPreviewScreen by remember { mutableStateOf(false) }
         var showQrGeneratorScreen by remember { mutableStateOf(false) }
         var showQrScannerScreen by remember { mutableStateOf(false) }
         var showScrollToEdgeScreen by remember { mutableStateOf(false) }
@@ -414,8 +415,10 @@ internal fun App() {
             showQrGeneratorScreen -> QrGeneratorDemoScreen(onBack = { showQrGeneratorScreen = false })
             showQrScannerScreen -> QrScannerDemoScreen(onBack = { showQrScannerScreen = false })
             showCameraScreen -> CameraScreen(onBack = { showCameraScreen = false })
+            showCustomCameraPreviewScreen -> CustomCameraPreviewDemoScreen(onBack = { showCustomCameraPreviewScreen = false })
             else -> ThemingDemo(
                 onOpenCamera = { showCameraScreen = true },
+                onOpenCustomCameraPreview = { showCustomCameraPreviewScreen = true },
                 onOpenQrGenerator = { showQrGeneratorScreen = true },
                 onOpenQrScanner = { showQrScannerScreen = true },
                 onOpenScrollToEdge = { showScrollToEdgeScreen = true },
@@ -505,6 +508,8 @@ private fun CameraScreen(onBack: () -> Unit) {
     }
 }
 
+private val FAKE_BOTTOM_NAVIGATION_HEIGHT = 66.dp
+
 @Composable
 private fun CameraContent(onBack: () -> Unit) {
     var aspectRatio by remember { mutableStateOf(AspectRatio.RATIO_9_16) }
@@ -576,7 +581,7 @@ private fun CameraContent(onBack: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(66.dp)
+                .height(FAKE_BOTTOM_NAVIGATION_HEIGHT)
                 .background(Color.Black.copy(alpha = 0.78f))
                 .padding(horizontal = 28.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -603,21 +608,7 @@ private fun CameraContent(onBack: () -> Unit) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         when (val state = cameraState) {
-            is CameraKState.Initializing -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        CircularProgressIndicator(color = Color.White)
-                        Text(
-                            text = "Initializing camera...",
-                            color = Color.White,
-                            style = CoreRegularTextStyle().copy(fontSize = 16.sp),
-                        )
-                    }
-                }
-            }
+            is CameraKState.Initializing -> CameraPreviewPlaceholder(modifier = Modifier.padding(bottom = FAKE_BOTTOM_NAVIGATION_HEIGHT))
 
             is CameraKState.Ready -> {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -625,7 +616,7 @@ private fun CameraContent(onBack: () -> Unit) {
                         controller = state.controller,
                         hostPlatform = Platform.ANDROID,
                         maxVideoRecordingDurationMs = 90_000L,
-                        modifier = Modifier.padding(bottom = 66.dp),
+                        modifier = Modifier.padding(bottom = FAKE_BOTTOM_NAVIGATION_HEIGHT),
                         thumbnailTopEndContent = {
                             ThumbnailCountBadge(count = 22)
                         },
@@ -658,6 +649,7 @@ private fun CameraContent(onBack: () -> Unit) {
                         onLastPhotoClick = { bitmap -> /* TODO: open viewer with bitmap */ },
                         stateHolder = cameraStateHolder,
                         isShutterEnabled = isShutterEnabled,
+                        previewPlaceholder = { CameraPreviewPlaceholder() },
                     )
 
                     LaunchedEffect(state.controller, stillCaptureModePickerState.selectedOverride) {
@@ -777,6 +769,7 @@ private fun StillCaptureModePicker(
 @Composable
 private fun ThemingDemo(
     onOpenCamera: () -> Unit = {},
+    onOpenCustomCameraPreview: () -> Unit = {},
     onOpenQrGenerator: () -> Unit = {},
     onOpenQrScanner: () -> Unit = {},
     onOpenScrollToEdge: () -> Unit = {},
@@ -1172,6 +1165,13 @@ private fun ThemingDemo(
                             text = "Open Camera",
                             containerColor = Color(0xFF4CAF50),
                             onClick = onOpenCamera
+                        )
+
+                        CustomButton(
+                            modifier = launcherButtonModifier,
+                            text = "Open Custom Camera Preview",
+                            containerColor = Color(0xFF4CAF50),
+                            onClick = onOpenCustomCameraPreview
                         )
 
                         CustomButton(

@@ -195,7 +195,6 @@ actual class CameraController internal constructor(
         activeRecording?.discard()
         activeRecording = null
         stopTracks()
-        video.unsafeCast<WasmHtmlVideoSrc>().srcObject = null
         try {
             video.parentNode?.removeChild(video)
         } catch (_: Throwable) {
@@ -347,6 +346,8 @@ actual class CameraController internal constructor(
         val stream = (video.unsafeCast<WasmHtmlVideoSrc>().srcObject ?: mediaStream)
             ?: return
         wasmStopAllTracks(stream)
+        // A video keeps the last picture of a stopped stream, so the stream has to go for the video to report no picture.
+        video.unsafeCast<WasmHtmlVideoSrc>().srcObject = null
         mediaStream = null
     }
 

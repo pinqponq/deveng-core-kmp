@@ -14,13 +14,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Observer
 import core.domain.camera.controller.CameraController
 import kotlinx.coroutines.delay
 
@@ -31,18 +34,24 @@ import kotlinx.coroutines.delay
  */
 @Composable
 actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
+    ObservedCameraPreview(controller = controller, modifier = modifier, onPictureVisibilityChange = {})
+}
+
+@Composable
+internal actual fun ObservedCameraPreview(
+    controller: CameraController,
+    modifier: Modifier,
+    onPictureVisibilityChange: (isPictureVisible: Boolean) -> Unit,
+) {
+    val currentOnPictureVisibilityChange by rememberUpdatedState(onPictureVisibilityChange)
     val context = LocalContext.current
     var transitionBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showTransitionOverlay by remember { mutableStateOf(false) }
+    var isDeviceTypeSwitching by remember { mutableStateOf(false) }
     val overlayAlpha by animateFloatAsState(
         targetValue = if (showTransitionOverlay && transitionBitmap != null) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
         label = "cameraDeviceSwitchOverlayAlpha",
-    )
-    val overlayScale by animateFloatAsState(
-        targetValue = if (showTransitionOverlay && transitionBitmap != null) 1.035f else 1f,
-        animationSpec = tween(durationMillis = 240),
-        label = "cameraDeviceSwitchOverlayScale",
     )
     val previewView = remember {
         PreviewView(context).apply {
@@ -52,6 +61,24 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
+    var isStreaming by remember { mutableStateOf(false) }
+    DisposableEffect(previewView) {
+        val streamStateObserver = Observer<PreviewView.StreamState> { streamState ->
+            isStreaming = streamState == PreviewView.StreamState.STREAMING
+        }
+        previewView.previewStreamState.observeForever(streamStateObserver)
+        onDispose { previewView.previewStreamState.removeObserver(streamStateObserver) }
+    }
+
+    val isPictureVisible = isStreaming || showTransitionOverlay
+    LaunchedEffect(controller, isPictureVisible) { currentOnPictureVisibilityChange(isPictureVisible) }
+    LaunchedEffect(showTransitionOverlay, isDeviceTypeSwitching) {
+        if (showTransitionOverlay && !isDeviceTypeSwitching) {
+            snapshotFlow { isStreaming }.awaitNextStream()
+            showTransitionOverlay = false
+        }
+    }
+
     LaunchedEffect(showTransitionOverlay, transitionBitmap) {
         if (!showTransitionOverlay && transitionBitmap != null) {
             delay(280)
@@ -63,12 +90,11 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
     }
     DisposableEffect(controller, previewView) {
         controller.onDeviceTypeSwitchTransition = { switching ->
+            isDeviceTypeSwitching = switching
             if (switching) {
                 transitionBitmap?.recycle()
                 transitionBitmap = previewView.bitmap?.copy(Bitmap.Config.ARGB_8888, false)
                 showTransitionOverlay = transitionBitmap != null
-            } else {
-                showTransitionOverlay = false
             }
         }
         controller.bindCamera(previewView) {
@@ -76,6 +102,8 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
         }
         onDispose {
             controller.onDeviceTypeSwitchTransition = null
+            isDeviceTypeSwitching = false
+            showTransitionOverlay = false
             transitionBitmap?.recycle()
             transitionBitmap = null
             // Cleanup is handled by the state holder
@@ -94,11 +122,7 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = overlayAlpha
-                        scaleX = overlayScale
-                        scaleY = overlayScale
-                    },
+                    .graphicsLayer { alpha = overlayAlpha },
             )
         }
         Box(

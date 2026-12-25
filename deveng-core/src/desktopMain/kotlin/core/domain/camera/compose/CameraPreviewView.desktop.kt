@@ -10,7 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -18,8 +18,8 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import core.domain.camera.controller.CameraController
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.consumeAsFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.withContext
 
 /**
  * Desktop implementation of stateless camera preview.
@@ -28,18 +28,30 @@ import kotlinx.coroutines.launch
  */
 @Composable
 actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
+    ObservedCameraPreview(controller = controller, modifier = modifier, onPictureVisibilityChange = {})
+}
+
+@Composable
+internal actual fun ObservedCameraPreview(
+    controller: CameraController,
+    modifier: Modifier,
+    onPictureVisibilityChange: (isPictureVisible: Boolean) -> Unit,
+) {
+    val currentOnPictureVisibilityChange by rememberUpdatedState(onPictureVisibilityChange)
     BoxWithConstraints(modifier = modifier) {
-        val scope = rememberCoroutineScope()
         val frameChannel = controller.getFrameChannel()
-        var currentFrame by remember { mutableStateOf<ImageBitmap?>(null) }
+        var currentFrame by remember(controller) { mutableStateOf<ImageBitmap?>(null) }
 
         LaunchedEffect(controller) {
-            scope.launch(Dispatchers.Default) {
-                frameChannel.consumeAsFlow().collect { frame ->
+            withContext(Dispatchers.Default) {
+                frameChannel.receiveAsFlow().collect { frame ->
                     currentFrame = frame.toComposeImageBitmap()
                 }
             }
         }
+
+        val isPictureVisible = currentFrame != null
+        LaunchedEffect(controller, isPictureVisible) { currentOnPictureVisibilityChange(isPictureVisible) }
 
         Box(modifier = Modifier.fillMaxSize()) {
             currentFrame?.let { frame ->

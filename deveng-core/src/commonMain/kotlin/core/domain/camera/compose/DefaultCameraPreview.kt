@@ -304,6 +304,73 @@ private fun formatRecordingProgress(elapsedMs: Long, maxDurationMs: Long): Strin
 }
 
 /**
+ * Keeps the signature that existed before `previewPlaceholder` was added, so libraries compiled against an older
+ * version still find this method at runtime. New code calls the overload with `previewPlaceholder`.
+ */
+@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
+@Composable
+fun DefaultCameraPreview(
+    controller: CameraController,
+    onImageCaptured: (ImageCaptureResult) -> Unit,
+    onGalleryClick: (() -> Unit)? = null,
+    onLastPhotoClick: ((ImageBitmap) -> Unit)? = null,
+    initialThumbnailBitmap: ImageBitmap? = null,
+    thumbnailSaveInProgress: Boolean = false,
+    onPhotoCaptureEngaged: () -> Unit = {},
+    onPhotoCaptureFailed: (Throwable) -> Unit = {},
+    photoCaptureTimeout: Duration? = null,
+    thumbnailTopEndContent: @Composable () -> Unit = {},
+    showLastCaptureThumbnail: Boolean = true,
+    singleCaptureModeEnabled: Boolean = false,
+    stateHolder: CameraKStateHolder? = null,
+    maxVideoRecordingDurationMs: Long = 0L,
+    shouldChainNewVideoSegmentAtMaxDuration: Boolean = false,
+    onRecordingStarted: (() -> Unit)? = null,
+    onRecordingStopped: ((VideoCaptureResult) -> Unit)? = null,
+    lastRecordedVideoThumbnail: ImageBitmap? = null,
+    captureModeSelection: CameraCaptureModeSelection? = null,
+    showTapToFocusExclusionDebugOverlay: Boolean = false,
+    hostPlatform: Platform = Platform.ANDROID,
+    extraBottomChromePadding: Dp = 0.dp,
+    shutterGlowColor: Color? = null,
+    shutterCenterContent: (@Composable () -> Unit)? = null,
+    isShutterFlashEnabled: Boolean = true,
+    isShutterEnabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    DefaultCameraPreview(
+        controller = controller,
+        onImageCaptured = onImageCaptured,
+        onGalleryClick = onGalleryClick,
+        onLastPhotoClick = onLastPhotoClick,
+        initialThumbnailBitmap = initialThumbnailBitmap,
+        thumbnailSaveInProgress = thumbnailSaveInProgress,
+        onPhotoCaptureEngaged = onPhotoCaptureEngaged,
+        onPhotoCaptureFailed = onPhotoCaptureFailed,
+        photoCaptureTimeout = photoCaptureTimeout,
+        thumbnailTopEndContent = thumbnailTopEndContent,
+        showLastCaptureThumbnail = showLastCaptureThumbnail,
+        singleCaptureModeEnabled = singleCaptureModeEnabled,
+        stateHolder = stateHolder,
+        maxVideoRecordingDurationMs = maxVideoRecordingDurationMs,
+        shouldChainNewVideoSegmentAtMaxDuration = shouldChainNewVideoSegmentAtMaxDuration,
+        onRecordingStarted = onRecordingStarted,
+        onRecordingStopped = onRecordingStopped,
+        lastRecordedVideoThumbnail = lastRecordedVideoThumbnail,
+        captureModeSelection = captureModeSelection,
+        showTapToFocusExclusionDebugOverlay = showTapToFocusExclusionDebugOverlay,
+        hostPlatform = hostPlatform,
+        extraBottomChromePadding = extraBottomChromePadding,
+        shutterGlowColor = shutterGlowColor,
+        shutterCenterContent = shutterCenterContent,
+        isShutterFlashEnabled = isShutterFlashEnabled,
+        isShutterEnabled = isShutterEnabled,
+        previewPlaceholder = null,
+        modifier = modifier,
+    )
+}
+
+/**
  * Default camera preview with built-in controls: flash / low-light / switch (root overlay), zoom chips,
  * gallery button, and capture button. Use this when you want a ready-to-use camera UI.
  *
@@ -332,6 +399,7 @@ private fun formatRecordingProgress(elapsedMs: Long, maxDurationMs: Long): Strin
  * @param isShutterEnabled When false, the shutter takes no photo and starts no recording, for example while the app takes a photo itself. An in-progress recording can still be stopped.
  * @param shutterCenterContent Drawn inside the shutter's inner circle (e.g. an icon and a "Send" label) while not recording. Null (default) keeps the plain inner circle.
  * @param extraBottomChromePadding Additional bottom padding added below the bottom control chrome (zoom chips, shutter, gallery, mode row), on top of the default gap, to lift it above a host overlay such as a floating bottom navigation bar. Defaults to 0.dp (no change); hosts with such an overlay pass a positive value.
+ * @param previewPlaceholder Drawn over the preview area, below the controls, while the camera shows no picture: until the first picture arrives and again while the camera restarts, for example after a lens switch. Null (default) leaves the area black.
  * @param modifier Modifier for the root layout.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -363,6 +431,7 @@ fun DefaultCameraPreview(
     shutterCenterContent: (@Composable () -> Unit)? = null,
     isShutterFlashEnabled: Boolean = true,
     isShutterEnabled: Boolean = true,
+    previewPlaceholder: (@Composable BoxScope.() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -668,7 +737,9 @@ fun DefaultCameraPreview(
             CameraPreviewView(
                 controller = controller,
                 modifier = Modifier.fillMaxSize(),
+                placeholder = previewPlaceholder ?: {},
             )
+
             if (isCompositionGridVisible) {
                 CameraCompositionGridOverlay(
                     modifier = Modifier.fillMaxSize().zIndex(0.5f),

@@ -4,10 +4,19 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import core.domain.camera.controller.CameraController
+import org.w3c.dom.HTMLMediaElement
+import org.w3c.dom.HTMLVideoElement
+import org.w3c.dom.events.Event
+
+/** `loadeddata`: the first picture of a stream is there. `emptied`: the stream was replaced or removed. */
+private val PICTURE_VISIBILITY_EVENTS = listOf("loadeddata", "emptied")
 
 /**
  * WASM/JS live camera preview.
@@ -35,6 +44,27 @@ import core.domain.camera.controller.CameraController
  */
 @Composable
 actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
+    ObservedCameraPreview(controller = controller, modifier = modifier, onPictureVisibilityChange = {})
+}
+
+@Composable
+internal actual fun ObservedCameraPreview(
+    controller: CameraController,
+    modifier: Modifier,
+    onPictureVisibilityChange: (isPictureVisible: Boolean) -> Unit,
+) {
+    val currentOnPictureVisibilityChange by rememberUpdatedState(onPictureVisibilityChange)
+
+    DisposableEffect(controller) {
+        val video = controller.video
+        val reportPictureVisibility: (Event) -> Unit = { currentOnPictureVisibilityChange(video.hasPicture()) }
+        PICTURE_VISIBILITY_EVENTS.forEach { event -> video.addEventListener(event, reportPictureVisibility) }
+        currentOnPictureVisibilityChange(video.hasPicture())
+        onDispose {
+            PICTURE_VISIBILITY_EVENTS.forEach { event -> video.removeEventListener(event, reportPictureVisibility) }
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawRect(
@@ -44,3 +74,5 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
         }
     }
 }
+
+private fun HTMLVideoElement.hasPicture(): Boolean = readyState >= HTMLMediaElement.HAVE_CURRENT_DATA

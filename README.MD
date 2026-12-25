@@ -736,6 +736,25 @@ when (val state = cameraState) {
 }
 ```
 
+### Placeholder until the first camera picture
+
+The camera needs a moment between `CameraKState.Ready` and its first picture, and the preview area is black in that time. Give the preview a placeholder to show something else. It is shown until the first picture arrives, and again while the camera restarts, for example after a lens switch:
+
+```kotlin
+DefaultCameraPreview(
+    controller = state.controller,
+    onImageCaptured = { result -> /* … */ },
+    previewPlaceholder = { Box(Modifier.fillMaxSize().shimmer()) },
+)
+
+// The same for a custom layout:
+CameraPreviewView(controller = state.controller, modifier = Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().shimmer())
+}
+```
+
+Show the same content for `CameraKState.Initializing`, so nothing changes on the screen until the picture is there. The sample shows both: "Open Camera" and "Open Custom Camera Preview".
+
 ### Showing exactly what is recorded
 
 `CameraPreviewView` fills its space and can hide the edges of the picture. `CameraFramePreview` shows the whole camera frame, and its `frameOverlay` has the size of that frame. Use it to mark the part of a photo or recording that is used later, for example the square in the middle:

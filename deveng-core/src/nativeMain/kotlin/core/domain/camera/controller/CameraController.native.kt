@@ -255,6 +255,8 @@ actual class CameraController(
 
     fun getCameraPreviewLayer() = customCameraController.cameraPreviewLayer
 
+    internal fun isAdjustingExposure(): Boolean = customCameraController.isAdjustingExposure()
+
     /** Preview diagnostics for Compose interop lifecycle ([CameraPreviewView]). */
     fun logPreviewDebug(phase: String, extra: String = "") {
         IosPreviewDbgLog.logSafe {
