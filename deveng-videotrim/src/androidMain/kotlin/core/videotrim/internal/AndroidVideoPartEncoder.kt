@@ -3,6 +3,7 @@
 package core.videotrim.internal
 
 import android.content.Context
+import android.media.MediaCodecInfo
 import android.media.MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
 import android.media.MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
 import android.os.Build
@@ -26,6 +27,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
+import com.google.common.collect.ImmutableList
 import core.util.CustomLogger
 import core.videotrim.VideoTrimRequest
 import java.io.File
@@ -68,7 +70,7 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
         val progress = MutableStateFlow(0f)
         val progressJob = launch { progress.collect { onProgress(it) } }
         withContext(Dispatchers.Main) {
-            val transformer = createTransformer(request, plan)
+            val transformer = createTransformer(plan)
             val measuringJob = launch { measureProgress(transformer, progress) }
             transformer.export(createComposition(request, plan), outputPath)
             measuringJob.cancel()
@@ -78,9 +80,9 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
 
     // Requesting a bit rate also makes the Transformer encode every picture again. Without it the file could keep the
     // pictures between the last key frame and the start, only hidden from the player.
-    private fun createTransformer(request: VideoTrimRequest, plan: VideoEncodingPlan): Transformer {
+    private fun createTransformer(plan: VideoEncodingPlan): Transformer {
         val encoderFactory = DefaultEncoderFactory.Builder(context)
-            .setRequestedVideoEncoderSettings(videoEncoderSettings(request, plan))
+            .setVideoEncoder(plan)
             .apply {
                 plan.audioBitrate?.let { bitrate ->
                     setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(bitrate).build())
@@ -96,19 +98,28 @@ internal class AndroidVideoPartEncoder(private val context: Context) : VideoPart
             .build()
     }
 
-    // With a variable bit rate Android keeps a minimum quality and writes far more than asked for at low bit rates.
-    private fun videoEncoderSettings(request: VideoTrimRequest, plan: VideoEncodingPlan): VideoEncoderSettings {
-        val isConstantBitrateUsed = request.maxSizeBytes != null && isConstantBitrateSupported()
+    /**
+     * With a variable bit rate Android keeps a minimum quality and writes far more than a size limit allows. Some hardware
+     * encoders know no other mode, and then a software encoder does the work.
+     */
+    private fun DefaultEncoderFactory.Builder.setVideoEncoder(plan: VideoEncodingPlan): DefaultEncoderFactory.Builder {
+        val encoders = if (plan.isBitrateLimited) findConstantBitrateEncoders() else emptyList()
+        if (encoders.isNotEmpty()) setVideoEncoderSelector { ImmutableList.copyOf(encoders) }
 
-        return VideoEncoderSettings.Builder()
-            .setBitrate(plan.videoBitrate)
-            .setBitrateMode(if (isConstantBitrateUsed) BITRATE_MODE_CBR else BITRATE_MODE_VBR)
-            .build()
+        return setRequestedVideoEncoderSettings(
+            VideoEncoderSettings.Builder()
+                .setBitrate(plan.videoBitrate)
+                .setBitrateMode(if (encoders.isEmpty()) BITRATE_MODE_VBR else BITRATE_MODE_CBR)
+                .build()
+        )
     }
 
-    // The Transformer picks the encoder by picture size and bit rate first and fails when that one lacks the mode.
-    private fun isConstantBitrateSupported(): Boolean = EncoderUtil.getSupportedEncoders(MimeTypes.VIDEO_H264)
-        .all { EncoderUtil.isBitrateModeSupported(it, MimeTypes.VIDEO_H264, BITRATE_MODE_CBR) }
+    private fun findConstantBitrateEncoders(): List<MediaCodecInfo> {
+        val encoders = EncoderUtil.getSupportedEncoders(MimeTypes.VIDEO_H264)
+            .filter { EncoderUtil.isBitrateModeSupported(it, MimeTypes.VIDEO_H264, BITRATE_MODE_CBR) }
+
+        return encoders.filter { EncoderUtil.isHardwareAccelerated(it, MimeTypes.VIDEO_H264) }.ifEmpty { encoders }
+    }
 
     // Media3 stops reading at the first stored picture behind the end. Files often store such a picture before others that are
     // shown earlier, and those would be lost. So the pictures are read further than needed and the extra ones are dropped.
