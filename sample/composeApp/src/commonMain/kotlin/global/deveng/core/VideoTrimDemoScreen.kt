@@ -2,8 +2,10 @@ package global.deveng.core
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,7 +19,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 import com.deveng.calf.io.getSize
 import com.deveng.calf.picker.FilePickerFileType
@@ -29,6 +33,7 @@ import core.presentation.component.CustomButton
 import core.presentation.component.CustomIconButton
 import core.presentation.component.videoplayer.InlineVideoPlayer
 import core.presentation.theme.CoreRegularTextStyle
+import core.videotrim.VideoLocation
 import core.videotrim.VideoTrimLimits
 import core.videotrim.VideoTrimResult
 import core.videotrim.VideoTrimScreen
@@ -37,7 +42,17 @@ import core.videotrim.formatVideoTrimDuration
 import core.videotrim.formatVideoTrimMegabytes
 import deveng_core_kmp.sample.composeapp.generated.resources.Res
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_arrow_left
+import kotlin.math.abs
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.format
+import kotlinx.datetime.format.MonthNames
+import kotlinx.datetime.format.Padding
+import kotlinx.datetime.format.char
+import kotlinx.datetime.toLocalDateTime
 
+private val ChipVerticalPadding = 14.dp
 private const val BYTES_PER_MEGABYTE = 1_000_000L
 private const val MAX_DURATION_SECONDS = 60
 private const val MAX_DURATION_MILLIS = MAX_DURATION_SECONDS * 1_000L
@@ -56,6 +71,7 @@ private val VideoTrimDemoTexts = VideoTrimTexts(
     sizeLimitExceeded = "This part is too large, choose a shorter one",
     confirmButton = "Use this part",
     trimProgress = { "Preparing the video, $it%" },
+    trimRetryProgress = { "Too large, making it smaller, $it%" },
     cancelButton = "Cancel",
     trimFailed = "The video could not be trimmed",
     loadFailed = "The video could not be opened",
@@ -124,12 +140,17 @@ internal fun VideoTrimDemoScreen(onBack: () -> Unit) {
             ChipItem(
                 text = entry.title,
                 isSelected = entry == demoLimits,
+                verticalPadding = ChipVerticalPadding,
                 unselectedTextColor = MaterialTheme.colorScheme.onSurface,
                 onClick = { demoLimits = entry },
             )
         }
 
-        CustomButton(modifier = Modifier.fillMaxWidth(), text = "Pick a video", onClick = pickerLauncher::launch)
+        CustomButton(
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            text = "Pick a video",
+            onClick = pickerLauncher::launch,
+        )
 
         result?.let { TrimmedVideo(result = it, pickedSizeText = pickedSizeText) }
     }
@@ -142,14 +163,39 @@ private fun TrimmedVideo(result: VideoTrimResult.Success, pickedSizeText: String
         "Picked $pickedSizeText, ${formatVideoTrimDuration(metadata.durationMillis)}",
         "Kept ${formatVideoTrimDuration(result.startMillis)} to ${formatVideoTrimDuration(result.endMillis)}",
         "New file: ${formatVideoTrimMegabytes(result.sizeBytes)} MB",
-        "Recorded: ${metadata.captureTime ?: "not in the file"}",
-        "Location: ${metadata.location?.let { "${it.latitude}, ${it.longitude}" } ?: "not in the file"}",
+        "Recorded: ${metadata.captureTime?.let(::formatCaptureTime) ?: "not in the file"}",
+        "Location: ${metadata.location?.let(::formatLocation) ?: "not in the file"}",
     )
     lines.forEach { Text(text = it, style = CoreRegularTextStyle(), color = MaterialTheme.colorScheme.onSurface) }
 
-    InlineVideoPlayer(
-        videoUrl = result.filePath,
-        videoContentDescription = "Trimmed video",
-        modifier = Modifier.fillMaxWidth().height(280.dp),
-    )
+    // The player fills its bounds, so they need the shape of the picture to show all of it.
+    Box(modifier = Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
+        InlineVideoPlayer(
+            videoUrl = result.filePath,
+            videoContentDescription = "Trimmed video",
+            modifier = Modifier.aspectRatio(metadata.widthPixels.toFloat() / metadata.heightPixels).clipToBounds(),
+        )
+    }
+}
+
+private val CaptureTimeFormat = LocalDateTime.Format {
+    dayOfMonth(Padding.NONE)
+    char(' ')
+    monthName(MonthNames.ENGLISH_FULL)
+    char(' ')
+    year()
+    chars(", ")
+    hour()
+    char(':')
+    minute()
+}
+
+private fun formatCaptureTime(captureTime: Instant): String =
+    captureTime.toLocalDateTime(TimeZone.currentSystemDefault()).format(CaptureTimeFormat)
+
+private fun formatLocation(location: VideoLocation): String {
+    val latitudeSide = if (location.latitude < 0) "S" else "N"
+    val longitudeSide = if (location.longitude < 0) "W" else "E"
+
+    return "${abs(location.latitude)}° $latitudeSide, ${abs(location.longitude)}° $longitudeSide"
 }

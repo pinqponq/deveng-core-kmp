@@ -1,6 +1,7 @@
 package core.videotrim.internal.component
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,12 +14,13 @@ import core.videotrim.VideoTrimTheme
 internal fun VideoTrimProgress(
     progress: Float,
     progressPercent: Int,
+    isRetry: Boolean,
     texts: VideoTrimTexts,
     theme: VideoTrimTheme,
     onCancelButtonClick: () -> Unit,
 ) {
     Text(
-        text = texts.trimProgress(progressPercent),
+        text = if (isRetry) texts.trimRetryProgress(progressPercent) else texts.trimProgress(progressPercent),
         style = theme.messageTextStyle,
         color = theme.contentColor,
     )
@@ -31,7 +33,7 @@ internal fun VideoTrimProgress(
     )
 
     CustomButton(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = MinimumTouchHeight),
         text = texts.cancelButton,
         onClick = onCancelButtonClick,
     )

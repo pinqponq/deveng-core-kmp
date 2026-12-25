@@ -87,6 +87,32 @@ class VideoTimelineDrawingTest {
     }
 
     @Test
+    fun selection_wherePartsAreOutsideTheWindow_endsWithThePictures() {
+        val pixels = draw { drawSelection(wholeVideo, VideoTimeRange(50_000, 150_000), geometry, TestTheme) }
+
+        listOf(2, 38).forEach { y ->
+            assertEquals(EMPTY, pixels[17, y])
+            assertEquals(TestTheme.selectionColor, pixels[30, y])
+            assertEquals(TestTheme.selectionColor, pixels[210, y])
+            assertEquals(EMPTY, pixels[222, y])
+        }
+        assertEquals(EMPTY, pixels[20, 0], "The corner is round like the one of the pictures")
+        assertEquals(EMPTY, pixels[219, 39], "The corner is round like the one of the pictures")
+        assertEquals(EMPTY, pixels[10, MIDDLE])
+        assertEquals(EMPTY, pixels[230, MIDDLE])
+    }
+
+    @Test
+    fun selection_atTheEdge_leavesNoGapBeforeTheHandles() {
+        val pixels = draw { drawSelection(wholeVideo, wholeVideo, geometry, TestTheme) }
+
+        listOf(20, 219).forEach { x ->
+            assertEquals(TestTheme.selectionColor, pixels[x, 0])
+            assertEquals(TestTheme.selectionColor, pixels[x, 39])
+        }
+    }
+
+    @Test
     fun handles_haveAGripInTheMiddleAndRoundOuterCorners() {
         val pixels = draw { drawSelection(wholeVideo, wholeVideo, geometry, TestTheme) }
 

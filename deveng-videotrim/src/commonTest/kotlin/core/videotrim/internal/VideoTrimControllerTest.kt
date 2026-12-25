@@ -318,7 +318,35 @@ class VideoTrimControllerTest {
         runCurrent()
 
         assertEquals(0.4f, controller.uiState.trimProgress)
+        assertFalse(controller.uiState.isTrimRetry)
         controller.cancelTrim()
+    }
+
+    @Test
+    fun trim_whenTheResultWasTooLarge_tellsThatItIsARetry() = runTest {
+        val controller = createLoadedController()
+        platform.trimmer.reportedAttempt = 2
+        controller.trim()
+        runCurrent()
+        assertTrue(controller.uiState.isTrimRetry)
+
+        controller.cancelTrim()
+        controller.trim()
+        assertFalse(controller.uiState.isTrimRetry)
+        controller.cancelTrim()
+    }
+
+    @Test
+    fun load_showsNoPictureUntilThePlayerHasOne() = runTest {
+        val seekGate = CompletableDeferred<Unit>()
+        player.seekGate = seekGate
+        val controller = createLoadedController()
+        assertFalse(controller.uiState.isPictureVisible)
+
+        seekGate.complete(Unit)
+        runCurrent()
+
+        assertTrue(controller.uiState.isPictureVisible)
     }
 
     @Test

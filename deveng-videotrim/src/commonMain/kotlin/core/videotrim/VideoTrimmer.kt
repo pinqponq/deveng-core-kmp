@@ -12,10 +12,10 @@ interface VideoTrimmer {
      * Encodes the requested part into a new MP4 file. The file holds nothing from outside that part, and neither the capture
      * time nor the location of the source. Cancelling the coroutine stops the encoding and deletes the unfinished file.
      *
-     * @param onProgress Called on the caller's context with a value from 0 to 1. It starts again from 0 when a result over
-     * the size limit is encoded once more with a lower bit rate.
+     * @param onProgress Called on the caller's context with a progress from 0 to 1 and the number of the attempt, which starts
+     * at 1. A result over the size limit is encoded again with a lower bit rate, and the progress of that attempt starts at 0.
      */
-    suspend fun trim(request: VideoTrimRequest, onProgress: (Float) -> Unit = {}): VideoTrimResult
+    suspend fun trim(request: VideoTrimRequest, onProgress: (progress: Float, attempt: Int) -> Unit = { _, _ -> }): VideoTrimResult
 }
 
 /**
