@@ -53,11 +53,6 @@ internal actual fun ObservedCameraPreview(
         animationSpec = tween(durationMillis = 180),
         label = "cameraDeviceSwitchOverlayAlpha",
     )
-    val overlayScale by animateFloatAsState(
-        targetValue = if (showTransitionOverlay && transitionBitmap != null) 1.035f else 1f,
-        animationSpec = tween(durationMillis = 240),
-        label = "cameraDeviceSwitchOverlayScale",
-    )
     val previewView = remember {
         PreviewView(context).apply {
             // Prefer full FoV and pin preview content to bottom on tall screens.
@@ -127,11 +122,7 @@ internal actual fun ObservedCameraPreview(
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = overlayAlpha
-                        scaleX = overlayScale
-                        scaleY = overlayScale
-                    },
+                    .graphicsLayer { alpha = overlayAlpha },
             )
         }
         Box(
