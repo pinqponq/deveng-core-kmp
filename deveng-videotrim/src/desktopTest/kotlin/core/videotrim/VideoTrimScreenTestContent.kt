@@ -35,6 +35,7 @@ internal fun TestVideoTrimScreen(
     isDarkTheme: Boolean = false,
     onTrimmed: (VideoTrimResult.Success) -> Unit = {},
     onClose: () -> Unit = {},
+    theme: VideoTrimTheme? = null,
 ) {
     AppTheme(darkTheme = isDarkTheme) {
         MaterialTheme(colorScheme = if (isDarkTheme) MaterialTheme.colorScheme else lightColorScheme()) {
@@ -46,7 +47,7 @@ internal fun TestVideoTrimScreen(
                 onTrimmed = onTrimmed,
                 onClose = onClose,
                 modifier = Modifier,
-                theme = VideoTrimDefaults.theme(),
+                theme = theme ?: VideoTrimDefaults.theme(),
             )
         }
     }

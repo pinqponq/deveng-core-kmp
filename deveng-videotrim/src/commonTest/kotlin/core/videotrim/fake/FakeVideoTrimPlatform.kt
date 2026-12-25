@@ -37,15 +37,27 @@ internal class FakeVideoTrimmer(
     val requests = mutableListOf<VideoTrimRequest>()
     var result: VideoTrimResult? = null
     var reportedProgress = 0f
+    var isCancelled = false
+        private set
 
-    override suspend fun readMetadata(sourcePath: String): VideoMetadata = metadata ?: error("Not a video")
+    var isMetadataLoading = false
+
+    override suspend fun readMetadata(sourcePath: String): VideoMetadata {
+        if (isMetadataLoading) awaitCancellation()
+
+        return metadata ?: error("Not a video")
+    }
 
     /** Runs until it is cancelled while [result] is null. */
     override suspend fun trim(request: VideoTrimRequest, onProgress: (Float) -> Unit): VideoTrimResult {
         requests += request
         onProgress(reportedProgress)
 
-        return result ?: awaitCancellation()
+        return result ?: try {
+            awaitCancellation()
+        } finally {
+            isCancelled = true
+        }
     }
 }
 

@@ -358,6 +358,7 @@ class VideoTrimControllerTest {
         platform.trimmer.result = successResult
         runCurrent()
 
+        assertTrue(platform.trimmer.isCancelled)
         assertEquals(VideoTrimPhase.EDITING, controller.uiState.phase)
         assertEquals(VideoTimeRange(20_000, 60_000), controller.uiState.selection)
         assertEquals(emptyList(), results)

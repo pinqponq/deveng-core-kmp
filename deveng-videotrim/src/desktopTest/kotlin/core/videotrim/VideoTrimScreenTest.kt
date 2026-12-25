@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -15,11 +18,14 @@ import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -162,6 +168,70 @@ class VideoTrimScreenTest {
         startHandle().assertIsDisplayed()
         assertFalse(platform.player.isPlaying)
         assertEquals(0f, startHandle().timeMillis())
+    }
+
+    @Test
+    fun theme_colorsEveryPartOfTheScreen() = runScreenTest {
+        platform.trimmer.result = VideoTrimResult.Failed(IllegalStateException("No encoder"))
+        platform.thumbnailLoader.unreadableTimesMillis += List(8) { it * 12_500L }
+        setContent { TestVideoTrimScreen(platform, theme = TestTheme) }
+        startHandle().performSemanticsAction(SemanticsActions.SetProgress) { it(30_000f) }
+        endHandle().performSemanticsAction(SemanticsActions.SetProgress) { it(60_000f) }
+        onNodeWithText("Use this part").performClick()
+
+        assertColorsVisible(
+            listOf(
+                TestTheme.backgroundColor,
+                TestTheme.contentColor,
+                TestTheme.secondaryContentColor,
+                TestTheme.errorColor,
+                TestTheme.timelineBackgroundColor,
+                TestTheme.selectionColor,
+                TestTheme.selectionGripColor,
+                TestTheme.playheadColor,
+                TestTheme.playButtonBackgroundColor,
+                TestTheme.playButtonIconColor,
+            ),
+        )
+    }
+
+    @Test
+    fun theme_colorsTheProgress() = runScreenTest {
+        platform.trimmer.reportedProgress = 0.5f
+        setContent { TestVideoTrimScreen(platform, theme = TestTheme) }
+
+        onNodeWithText("Use this part").performClick()
+
+        assertColorsVisible(listOf(TestTheme.selectionColor, TestTheme.timelineBackgroundColor))
+        val progress = onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo(0.5f, 0f..1f)))
+        progress.assertIsDisplayed()
+    }
+
+    @Test
+    fun loading_showsAnIndicator() = runScreenTest {
+        platform.trimmer.isMetadataLoading = true
+        setContent { TestVideoTrimScreen(platform) }
+
+        onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+    }
+
+    @Test
+    fun secondFinger_duringAHandleDrag_startsAZoomAndEndsTheDrag() = runScreenTest {
+        mainClock.autoAdvance = false
+        setContent { TestVideoTrimScreen(platform) }
+        mainClock.advanceTimeBy(FRAMES_MILLIS)
+        onNodeWithContentDescription("Play selection").performClick()
+        mainClock.advanceTimeBy(FRAMES_MILLIS)
+
+        startHandle().performTouchInput {
+            down(center)
+            repeat(DRAG_STEP_COUNT) { moveBy(Offset(DRAG_PIXELS / DRAG_STEP_COUNT, 0f)) }
+            down(1, center + Offset(TIMELINE_CONTENT_PIXELS / 2, 0f))
+            moveBy(1, Offset(1f, 0f))
+        }
+        mainClock.advanceTimeBy(FRAMES_MILLIS)
+
+        assertTrue(platform.player.isPlaying)
     }
 
     @Test
@@ -328,6 +398,13 @@ class VideoTrimScreenTest {
 
     /** The timeline lies right below the video. */
     private fun TouchInjectionScope.timelineMiddle() = Offset(centerX, bottom + TIMELINE_MIDDLE_BELOW_VIDEO)
+
+    private fun ComposeUiTest.assertColorsVisible(colors: List<Color>) {
+        waitForIdle()
+        val pixels = onRoot().captureToImage().toPixelMap()
+        val visibleColors = (0 until pixels.height).flatMapTo(mutableSetOf()) { y -> (0 until pixels.width).map { x -> pixels[x, y] } }
+        assertEquals(emptyList(), colors.filterNot(visibleColors::contains))
+    }
 
     private fun ComposeUiTest.zoomIntoMiddle() {
         onNodeWithContentDescription("Video preview").performTouchInput {
