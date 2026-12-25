@@ -52,12 +52,7 @@ internal class IosVideoTrimPlayer(
     asset: AVAsset,
     private val pictureAspectRatio: Float,
 ) : VideoTrimPlayer {
-    // An HDR video looks different on an HDR screen than its thumbnails and the new file, which have standard colors.
-    private val item = AVPlayerItem(asset = asset).apply {
-        if (asset.tracksWithMediaCharacteristic(AVMediaCharacteristicContainsHDRVideo).isNotEmpty()) {
-            videoComposition = asset.createStandardColorComposition()
-        }
-    }
+    private val item = createStandardColorItem(asset)
     private val player = AVPlayer(playerItem = item).apply { actionAtItemEnd = AVPlayerActionAtItemEndPause }
     private val endObserver = NSNotificationCenter.defaultCenter.addObserverForName(
         name = AVPlayerItemDidPlayToEndTimeNotification,
@@ -121,6 +116,13 @@ internal class IosVideoTrimPlayer(
                 properties = UIKitInteropProperties(interactionMode = null, isNativeAccessibilityEnabled = false),
             )
         }
+    }
+}
+
+/** An HDR video looks different on an HDR screen than its thumbnails and the new file, which have standard colors. */
+internal fun createStandardColorItem(asset: AVAsset): AVPlayerItem = AVPlayerItem(asset = asset).apply {
+    if (asset.tracksWithMediaCharacteristic(AVMediaCharacteristicContainsHDRVideo).isNotEmpty()) {
+        videoComposition = asset.createStandardColorComposition()
     }
 }
 

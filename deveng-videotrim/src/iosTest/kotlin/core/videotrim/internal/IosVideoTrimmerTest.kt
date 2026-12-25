@@ -7,6 +7,7 @@ import core.videotrim.VideoTrimResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -22,8 +23,11 @@ import platform.AVFoundation.AVAssetReaderTrackOutput
 import platform.AVFoundation.AVAssetTrack
 import platform.AVFoundation.AVMediaTypeAudio
 import platform.AVFoundation.AVMediaTypeVideo
+import platform.AVFoundation.AVVideoTransferFunction_ITU_R_709_2
+import platform.AVFoundation.colorTransferFunction
 import platform.AVFoundation.timeRange
 import platform.AVFoundation.tracksWithMediaType
+import platform.AVFoundation.videoComposition
 import platform.CoreFoundation.CFRelease
 import platform.CoreMedia.CMSampleBufferGetImageBuffer
 import platform.CoreMedia.CMSampleBufferRef
@@ -96,6 +100,15 @@ class IosVideoTrimmerTest : VideoTrimmerPlatformTest() {
         assertEquals(1, sounds.size)
         val durationSeconds = CMTimeGetSeconds(sounds.single().timeRange.useContents { duration.readValue() })
         assertTrue(durationSeconds > 0.8, "The sound lasts $durationSeconds seconds")
+    }
+
+    @Test
+    fun createStandardColorItem_convertsOnlyHdrVideos() {
+        val hdrItem = createStandardColorItem(createVideoAsset(writeFile("hdr.mov", hdrVideoBytes())))
+        val standardItem = createStandardColorItem(createVideoAsset(writeFile("standard.mov", testVideoBytes())))
+
+        assertEquals(AVVideoTransferFunction_ITU_R_709_2, hdrItem.videoComposition?.colorTransferFunction)
+        assertNull(standardItem.videoComposition)
     }
 
     private fun isGreen(sample: CMSampleBufferRef): Boolean {
