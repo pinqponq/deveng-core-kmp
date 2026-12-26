@@ -13,12 +13,14 @@ import core.domain.camera.compose.HeldPreviewPicture
 import core.domain.camera.enums.AspectRatio
 import core.domain.camera.enums.CameraDeviceType
 import core.domain.camera.enums.CameraLens
+import core.domain.camera.enums.CameraSessionConfiguration
 import core.domain.camera.enums.Directory
 import core.domain.camera.enums.FlashMode
 import core.domain.camera.enums.ImageFormat
 import core.domain.camera.enums.QualityPrioritization
 import core.domain.camera.enums.StillCaptureMode
 import core.domain.camera.enums.TorchMode
+import core.domain.camera.result.CameraPreviewStartResult
 import core.domain.camera.result.ImageCaptureResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
@@ -136,6 +138,18 @@ class CameraControllerVendorExtensionTest {
         assertEquals("OPEN", details["cameraState"])
         assertEquals("STREAMING", details["viewfinderState"])
         assertTrue("cameraId" in details && "photoSize" in details && "hardwareLevel" in details)
+    }
+
+    @Test
+    fun onPreviewStartResult_withAWorkingCamera_reportsOneStartWithTheFullConfiguration() = withBoundCamera { controller, previewView ->
+        val result = CompletableDeferred<CameraPreviewStartResult>()
+        controller.onPreviewStartResult = { result.complete(it) }
+
+        val started = assertIs<CameraPreviewStartResult.Started>(result.await())
+
+        assertEquals(CameraSessionConfiguration.FULL, started.configuration)
+        assertEquals(PreviewView.StreamState.STREAMING, previewView.previewStreamState.value)
+        assertEquals("STREAMING", started.sessionDetails["viewfinderState"])
     }
 
     private fun withBoundCamera(test: suspend (CameraController, PreviewView) -> Unit) {

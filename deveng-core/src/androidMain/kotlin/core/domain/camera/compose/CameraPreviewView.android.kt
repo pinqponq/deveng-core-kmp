@@ -92,6 +92,7 @@ actual fun CameraPreviewView(controller: CameraController, modifier: Modifier) {
             // Camera is already bound and started by the state holder
         }
         onDispose {
+            controller.onViewfinderRemoved()
             controller.onDeviceTypeSwitchTransition = null
             controller.onCameraReopening = null
             transitionBitmap?.recycle()

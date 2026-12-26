@@ -1,0 +1,80 @@
+package core.domain.camera.controller
+
+import core.domain.camera.enums.CameraSessionConfiguration
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+class PreviewStartProgressTest {
+
+    private val progress = PreviewStartProgress(blackDurationLimit = LIMIT)
+
+    @Test
+    fun addBlackDuration_overSeveralVisits_reachesTheLimit() {
+        progress.addBlackDuration(2.seconds)
+        assertEquals(3.seconds, progress.remainingBlackDuration)
+        assertFalse(progress.isBlackDurationLimitReached)
+
+        progress.addBlackDuration(3.seconds)
+
+        assertTrue(progress.isBlackDurationLimitReached)
+    }
+
+    @Test
+    fun remainingBlackDuration_afterTheLimit_stillGivesTheCameraTimeToOpen() {
+        progress.addBlackDuration(LIMIT * 2)
+
+        assertEquals(1.seconds, progress.remainingBlackDuration)
+    }
+
+    @Test
+    fun onPictureShown_afterABlackVisit_forgetsItsBlackDuration() {
+        progress.addBlackDuration(4.seconds)
+
+        progress.onPictureShown()
+
+        assertEquals(LIMIT, progress.remainingBlackDuration)
+        assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
+    }
+
+    @Test
+    fun moveToNextConfiguration_withAVendorExtension_leavesOutOnlyTheExtensionFirst() {
+        progress.addBlackDuration(LIMIT)
+
+        assertEquals(
+            CameraSessionConfiguration.WITHOUT_VENDOR_EXTENSION,
+            progress.moveToNextConfiguration(hadVendorExtension = true),
+        )
+        assertEquals(LIMIT, progress.remainingBlackDuration)
+        assertEquals(CameraSessionConfiguration.BASIC, progress.moveToNextConfiguration(hadVendorExtension = false))
+    }
+
+    @Test
+    fun moveToNextConfiguration_withoutAVendorExtension_movesStraightToBasic() {
+        assertEquals(CameraSessionConfiguration.BASIC, progress.moveToNextConfiguration(hadVendorExtension = false))
+    }
+
+    @Test
+    fun moveToNextConfiguration_fromBasic_returnsNullAndStaysBasic() {
+        progress.startFrom(CameraSessionConfiguration.BASIC)
+
+        assertNull(progress.moveToNextConfiguration(hadVendorExtension = false))
+        assertEquals(CameraSessionConfiguration.BASIC, progress.configuration)
+    }
+
+    @Test
+    fun startFrom_withAnEarlierConfiguration_keepsTheLaterOne() {
+        progress.startFrom(CameraSessionConfiguration.BASIC)
+
+        progress.startFrom(CameraSessionConfiguration.FULL)
+
+        assertEquals(CameraSessionConfiguration.BASIC, progress.configuration)
+    }
+
+    private companion object {
+        val LIMIT = 5.seconds
+    }
+}

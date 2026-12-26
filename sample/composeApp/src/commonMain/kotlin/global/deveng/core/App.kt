@@ -40,6 +40,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +71,7 @@ import core.domain.camera.enums.QualityPrioritization
 import core.domain.camera.enums.StillCaptureMode
 import core.domain.camera.permissions.Permissions
 import core.domain.camera.permissions.providePermissions
+import core.domain.camera.result.CameraPreviewStartResult
 import core.domain.camera.result.ImageCaptureResult
 import core.domain.camera.scanner.QrScannerConfig
 import core.domain.camera.scanner.QrScannerView
@@ -688,9 +690,17 @@ private fun CameraContent(onBack: () -> Unit) {
                         stillCaptureModePickerState.currentMode = state.controller.getStillCaptureMode()
                         isShutterEnabled = true
                     }
+                    DisposableEffect(state.controller) {
+                        state.controller.onPreviewStartResult = { result ->
+                            stillCaptureModePickerState.previewStartText = result.toSampleText()
+                            println("Preview start: $result")
+                        }
+                        onDispose { state.controller.onPreviewStartResult = null }
+                    }
                     StillCaptureModePicker(
                         options = stillCaptureModePickerState.options,
                         currentModeText = stillCaptureModePickerState.currentModeText,
+                        previewStartText = stillCaptureModePickerState.previewStartText,
                         onOverrideSelect = { mode -> stillCaptureModePickerState.selectedOverride = mode },
                         isBurstCaptureEnabled = stillCaptureModePickerState.isBurstCaptureEnabled,
                         onBurstCaptureToggle = {
@@ -764,14 +774,22 @@ private class StillCaptureModePickerState {
             StillCaptureModeOption(mode = mode, label = label, isSelected = mode == selectedOverride)
         }
 
+    var previewStartText by mutableStateOf("Viewfinder: waiting for the first picture")
+
     val currentModeText: String
         get() = "Still capture mode: ${currentMode?.name ?: "not available on this platform"}"
+}
+
+private fun CameraPreviewStartResult.toSampleText(): String = when (this) {
+    is CameraPreviewStartResult.Started -> "Viewfinder: started with $configuration after $blackDuration"
+    is CameraPreviewStartResult.NotStarted -> "Viewfinder: black with $configuration ($reason), next: ${nextConfiguration ?: "none"}"
 }
 
 @Composable
 private fun StillCaptureModePicker(
     options: List<StillCaptureModeOption>,
     currentModeText: String,
+    previewStartText: String,
     onOverrideSelect: (StillCaptureMode?) -> Unit,
     isBurstCaptureEnabled: Boolean,
     onBurstCaptureToggle: () -> Unit,
@@ -820,6 +838,11 @@ private fun StillCaptureModePicker(
         )
         Text(
             text = currentModeText,
+            color = Color.White,
+            style = CoreRegularTextStyle().copy(fontSize = 12.sp),
+        )
+        Text(
+            text = previewStartText,
             color = Color.White,
             style = CoreRegularTextStyle().copy(fontSize = 12.sp),
         )

@@ -2,6 +2,7 @@ package core.domain.camera.controller
 
 import core.domain.camera.enums.CameraDeviceType
 import core.domain.camera.enums.CameraLens
+import core.domain.camera.enums.CameraSessionConfiguration
 import core.domain.camera.enums.CameraVendorExtension
 import core.domain.camera.enums.FlashMode
 import core.domain.camera.enums.ImageFormat
@@ -9,6 +10,7 @@ import core.domain.camera.enums.QualityPrioritization
 import core.domain.camera.enums.StillCaptureMode
 import core.domain.camera.enums.TorchMode
 import androidx.compose.ui.graphics.ImageBitmap
+import core.domain.camera.result.CameraPreviewStartResult
 import core.domain.camera.result.ImageCaptureResult
 import core.domain.camera.video.VideoCaptureResult
 import core.domain.camera.video.VideoConfiguration
@@ -267,6 +269,18 @@ expect class CameraController {
      * Android opens the session without one when the camera can record at 60 fps, also in photo mode.
      */
     fun getVendorExtension(): CameraVendorExtension?
+
+    /**
+     * Opens the camera with [configuration] or a later one from now on, for example because the viewfinder stayed black
+     * with the earlier ones on this phone. Call it before the preview is shown. Only Android uses it.
+     */
+    fun startFromSessionConfiguration(configuration: CameraSessionConfiguration)
+
+    /**
+     * Called on the main thread when the viewfinder shows its first picture and each time it stays black. When it stays
+     * black, Android opens the camera again by itself with the next [CameraSessionConfiguration]. Only Android calls it.
+     */
+    var onPreviewStartResult: ((CameraPreviewStartResult) -> Unit)?
 
     /**
      * Aligns the native capture session with photo vs video UI mode (iOS: session preset).
