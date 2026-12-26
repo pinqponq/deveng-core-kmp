@@ -31,9 +31,7 @@ class ImageBitmapEncodingDesktopTest {
 
     @Test
     fun toByteArray_withHalfTransparentColor_keepsColorAndAlpha() {
-        val image = ImageBitmap(IMAGE_WIDTH, IMAGE_HEIGHT).also { bitmap ->
-            Canvas(bitmap).drawRect(LEFT_HALF, Paint().apply { color = LEFT_COLOR.copy(alpha = HALF_ALPHA) })
-        }
+        val image = createImageWithHalfTransparentLeftSide()
 
         val pixels = assertNotNull(image.toByteArray()).toImageBitmap().toPixelMap()
 
@@ -53,6 +51,24 @@ class ImageBitmapEncodingDesktopTest {
         val pixels = decodedImage.toPixelMap()
         assertSimilarColor(LEFT_COLOR, pixels[LEFT_X, MIDDLE_Y])
         assertSimilarColor(RIGHT_COLOR, pixels[RIGHT_X, MIDDLE_Y])
+    }
+
+    @Test
+    fun toVideoThumbnailByteArray_withHalfTransparentColor_blendsTheColorWithBlack() {
+        val image = createImageWithHalfTransparentLeftSide()
+
+        val pixels = assertNotNull(image.toVideoThumbnailByteArray()).toImageBitmap().toPixelMap()
+
+        val blendedColor = Color(
+            red = LEFT_COLOR.red * HALF_ALPHA,
+            green = LEFT_COLOR.green * HALF_ALPHA,
+            blue = LEFT_COLOR.blue * HALF_ALPHA,
+        )
+        assertSimilarColor(blendedColor, pixels[LEFT_X, MIDDLE_Y])
+    }
+
+    private fun createImageWithHalfTransparentLeftSide() = ImageBitmap(IMAGE_WIDTH, IMAGE_HEIGHT).also { image ->
+        Canvas(image).drawRect(LEFT_HALF, Paint().apply { color = LEFT_COLOR.copy(alpha = HALF_ALPHA) })
     }
 
     private fun createTwoColorImage(): ImageBitmap = createHalfTransparentImage().also { image ->

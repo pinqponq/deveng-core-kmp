@@ -33,9 +33,12 @@ private const val BITS_PER_PIXEL = BITS_PER_COMPONENT * BYTES_PER_PIXEL
  * Skia's own `Image.encodeToData` must not be used here: its parameters differ between Compose versions, so a call
  * compiled in this library stops an app that uses a newer Compose version with an `IrLinkageError`. UIKit
  * encodes the returned image instead.
+ *
+ * [alphaInfo] tells UIKit how to read the alpha value. The color values are premultiplied, so an image that skips the
+ * alpha value shows its transparent parts over black.
  */
 @OptIn(ExperimentalForeignApi::class)
-internal fun ImageBitmap.toUIImage(): UIImage? {
+internal fun ImageBitmap.toUIImage(alphaInfo: CGImageAlphaInfo): UIImage? {
     val bytesPerRow = width * BYTES_PER_PIXEL
     val pixelLayout = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
     val pixels = asSkiaBitmap().readPixels(pixelLayout, bytesPerRow) ?: return null
@@ -53,7 +56,7 @@ internal fun ImageBitmap.toUIImage(): UIImage? {
         bitsPerPixel = BITS_PER_PIXEL.convert(),
         bytesPerRow = bytesPerRow.convert(),
         space = colorSpace,
-        bitmapInfo = CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value,
+        bitmapInfo = alphaInfo.value,
         provider = dataProvider,
         decode = null,
         shouldInterpolate = false,

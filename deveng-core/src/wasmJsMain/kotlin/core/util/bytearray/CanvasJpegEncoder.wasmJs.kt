@@ -16,7 +16,7 @@ private const val MAX_QUALITY_PERCENT = 100.0
 private const val JPEG_DATA_URL_PREFIX = "data:image/jpeg;base64,"
 
 /**
- * [quality] is a value in 1..100. Returns null when the image cannot be decoded.
+ * [quality] is a value in 1..100.
  *
  * Skia's own `Image.encodeToData` must not be used here: its parameters differ between Compose versions, so a call
  * compiled in this library fails with an `IrLinkageError` in an app that uses a newer Compose version.
