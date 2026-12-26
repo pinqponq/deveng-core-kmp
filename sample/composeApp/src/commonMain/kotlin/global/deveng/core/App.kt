@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -47,8 +48,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -168,6 +171,9 @@ import deveng_core_kmp.sample.composeapp.generated.resources.ic_arrow_left
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_arrow_right
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_cyclone
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_dark_mode
+import deveng_core_kmp.sample.composeapp.generated.resources.ic_light_mode
+import deveng_core_kmp.sample.composeapp.generated.resources.ic_photo_library
+import deveng_core_kmp.sample.composeapp.generated.resources.ic_reply
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_rotate_right
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_undo
 import deveng_core_kmp.sample.composeapp.generated.resources.theme
@@ -177,6 +183,20 @@ import kotlinx.datetime.format
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
+
+private val DEMO_CARD_MAX_WIDTH = 360.dp
+private val SWIPE_CARDS_DEMO_ICONS = listOf(
+    Res.drawable.ic_cyclone,
+    Res.drawable.ic_photo_library,
+    Res.drawable.ic_reply,
+    Res.drawable.ic_light_mode,
+    Res.drawable.ic_dark_mode,
+    Res.drawable.ic_rotate_right,
+)
+private val SWIPE_CARDS_DEMO_IMAGES = List(12) { index ->
+    SWIPE_CARDS_DEMO_ICONS[index % SWIPE_CARDS_DEMO_ICONS.size]
+}
+private const val DISABLED_CHIP_ALPHA = 0.38f
 
 private val launcherButtonModifier = Modifier
     .width(200.dp)
@@ -690,6 +710,7 @@ private fun CameraContent(onBack: () -> Unit) {
                     }
                     StillCaptureModePicker(
                         options = stillCaptureModePickerState.options,
+                        isAvailable = stillCaptureModePickerState.isAvailable,
                         currentModeText = stillCaptureModePickerState.currentModeText,
                         onOverrideSelect = { mode -> stillCaptureModePickerState.selectedOverride = mode },
                         isBurstCaptureEnabled = stillCaptureModePickerState.isBurstCaptureEnabled,
@@ -764,6 +785,9 @@ private class StillCaptureModePickerState {
             StillCaptureModeOption(mode = mode, label = label, isSelected = mode == selectedOverride)
         }
 
+    val isAvailable: Boolean
+        get() = currentMode != null
+
     val currentModeText: String
         get() = "Still capture mode: ${currentMode?.name ?: "not available on this platform"}"
 }
@@ -771,6 +795,7 @@ private class StillCaptureModePickerState {
 @Composable
 private fun StillCaptureModePicker(
     options: List<StillCaptureModeOption>,
+    isAvailable: Boolean,
     currentModeText: String,
     onOverrideSelect: (StillCaptureMode?) -> Unit,
     isBurstCaptureEnabled: Boolean,
@@ -788,17 +813,23 @@ private fun StillCaptureModePicker(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             options.forEach { option ->
-                Text(
+                ChipItem(
+                    modifier = Modifier.alpha(if (isAvailable) 1f else DISABLED_CHIP_ALPHA),
                     text = option.label,
-                    color = if (option.isSelected) Color.Black else Color.White,
-                    style = CoreRegularTextStyle().copy(fontSize = 12.sp),
-                    modifier = Modifier
-                        .background(
-                            if (option.isSelected) Color.White else Color.White.copy(alpha = 0.15f),
-                            RoundedCornerShape(8.dp),
-                        )
-                        .clickable { onOverrideSelect(option.mode) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    isSelected = option.isSelected,
+                    onClick = if (isAvailable) {
+                        { onOverrideSelect(option.mode) }
+                    } else {
+                        null
+                    },
+                    selectedBackgroundColor = Color.White,
+                    unselectedBackgroundColor = Color.White.copy(alpha = 0.15f),
+                    shape = RoundedCornerShape(8.dp),
+                    horizontalPadding = 8.dp,
+                    verticalPadding = 4.dp,
+                    textStyle = CoreRegularTextStyle().copy(fontSize = 12.sp),
+                    selectedTextColor = Color.Black,
+                    unselectedTextColor = Color.White,
                 )
             }
         }
@@ -935,9 +966,7 @@ private fun ThemingDemo(
         """.trimIndent()
     }
 
-    val swipeCardsDemoImages = remember {
-        List(12) { Res.drawable.ic_cyclone }
-    }
+    val swipeCardsDemoImages = SWIPE_CARDS_DEMO_IMAGES
     val swipeCardsDemoState = rememberSwipeCardsState()
 
     val navigationMenuItems = listOf(
@@ -1148,11 +1177,15 @@ private fun ThemingDemo(
 
                         Box(
                             modifier = Modifier
+                                .widthIn(max = DEMO_CARD_MAX_WIDTH)
                                 .fillMaxWidth()
                                 .aspectRatio(9f / 16f)
                         ) {
+                            val reviewStackTheme = LocalComponentTheme.current.reviewStack
                             SwipeCards(
                                 modifier = Modifier.fillMaxSize(),
+                                cardShape = RoundedCornerShape(reviewStackTheme.cardCornerRadius),
+                                cardColor = reviewStackTheme.cardColor,
                                 state = swipeCardsDemoState,
                                 visibleItemCount = 4,
                                 showSwipeButtons = true,
@@ -1165,14 +1198,13 @@ private fun ThemingDemo(
                                 content = {
                                     itemsIndexed(swipeCardsDemoImages, key = { idx, _ -> idx }) { _, image ->
                                         Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(Color(0xFF101418)),
+                                            modifier = Modifier.fillMaxSize(),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Image(
                                                 painter = painterResource(image),
                                                 contentDescription = null,
+                                                colorFilter = ColorFilter.tint(Color.White),
                                                 modifier = Modifier.size(180.dp),
                                             )
                                         }
@@ -1186,7 +1218,9 @@ private fun ThemingDemo(
 
                         val reviewStackState = rememberReviewStackState()
                         ReviewStack(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .widthIn(max = DEMO_CARD_MAX_WIDTH)
+                                .fillMaxWidth(),
                             items = swipeCardsDemoImages,
                             key = { it.toString() },
                             state = reviewStackState,
@@ -1205,6 +1239,7 @@ private fun ThemingDemo(
                                     Image(
                                         painter = painterResource(image),
                                         contentDescription = null,
+                                        colorFilter = ColorFilter.tint(Color.White),
                                         modifier = Modifier.size(180.dp),
                                     )
                                 }
