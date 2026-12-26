@@ -13,6 +13,7 @@ import core.domain.camera.result.CameraPreviewStartResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.TimeoutException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -124,6 +125,12 @@ internal class PreviewStartWatcher(
             ?.takeIf { error -> error.code == CameraState.ERROR_STREAM_CONFIG && error !== reportedError }
         if (sessionError != null) {
             reportedError = sessionError
+            // The view gave CameraX no surface in time, for example because it was hidden. The phone did not refuse the
+            // session, and CameraX does not try again by itself.
+            if (sessionError.cause is TimeoutException) {
+                session.reopen()
+                return true
+            }
             return reportNotStarted(CameraPreviewStartFailureReason.CAMERA_ERROR, canConfigurationHelp = true, cause = sessionError.cause)
         }
         val isSessionBlack = visit.sessionBlackDuration >= progress.remainingBlackDuration

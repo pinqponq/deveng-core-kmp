@@ -18,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.TimeoutException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -335,6 +336,18 @@ class PreviewStartWatcherTest {
         scenario.moveToState(Lifecycle.State.CREATED)
 
         assertEquals(1_500.milliseconds, awaitNotStarted().blackDuration)
+    }
+
+    @Test
+    fun watch_whenTheViewGaveNoSurfaceInTime_opensTheCameraAgainWithTheSameConfiguration() = withWatcher { scenario ->
+        val surfaceError = CameraState.StateError.create(CameraState.ERROR_STREAM_CONFIG, TimeoutException())
+        scenario.onActivity { session.cameraState = CameraState.create(CameraState.Type.OPEN, surfaceError) }
+
+        scenario.passBlackTime(500.milliseconds)
+        session.isStreaming = true
+
+        assertEquals(CameraSessionConfiguration.FULL, awaitStarted().configuration)
+        assertEquals(1, session.reopenCount)
     }
 
     @Test

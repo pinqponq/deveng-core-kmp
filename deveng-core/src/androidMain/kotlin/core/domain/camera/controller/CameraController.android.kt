@@ -202,8 +202,7 @@ actual class CameraController internal constructor(
         progress = previewStartProgress,
         session = object : PreviewStartWatcher.Session {
             override val cameraState: CameraState? get() = camera?.cameraInfo?.cameraState?.value?.takeIf { isSessionBound }
-            // Until the camera is bound, the vendor extension itself can be what keeps it from opening.
-            override val canVendorExtensionBeTheCause: Boolean get() = !isSessionBound || boundVendorExtension != null
+            override val canVendorExtensionBeTheCause: Boolean get() = boundVendorExtension != null
             override val view: String get() = "$cameraLens isVideo=$captureModeIsVideo"
             override fun details(): Map<String, String> = getCameraSessionDetails()
             override fun reopen() {
