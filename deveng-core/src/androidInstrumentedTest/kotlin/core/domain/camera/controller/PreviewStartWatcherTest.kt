@@ -20,6 +20,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -147,6 +148,32 @@ class PreviewStartWatcherTest {
 
         assertNull(awaitNotStarted().nextConfiguration)
         assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
+    }
+
+    @Test
+    fun watch_whenTheOpenedCameraStaysBlack_sendsOneReportWithTheNextConfiguration() = withWatcher { scenario ->
+        scenario.onActivity { session.cameraState = CameraState.create(CameraState.Type.OPENING) }
+        scenario.passBlackTime(500.milliseconds)
+        scenario.onActivity { session.cameraState = CameraState.create(CameraState.Type.OPEN) }
+
+        scenario.passBlackTime(5.seconds)
+
+        assertEquals(CameraSessionConfiguration.BASIC, awaitNotStarted().nextConfiguration)
+        assertTrue(results.isEmpty)
+    }
+
+    @Test
+    fun watch_whenTheAppClosesTheCameraOnALensSwitch_doesNotWatchTheNewLens() = withWatcher { scenario ->
+        session.onReport = { session.watcher.stop() }
+        scenario.passBlackTime(2.seconds)
+        var isWatching = true
+
+        scenario.onActivity {
+            session.view = "FRONT"
+            isWatching = session.watcher.watch(session.previewView)
+        }
+
+        assertFalse(isWatching)
     }
 
     @Test

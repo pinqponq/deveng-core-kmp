@@ -234,7 +234,10 @@ actual class CameraController internal constructor(
         this.previewView = previewView
         val bindNumber = ++bindCount
         isSessionBound = false
-        previewStartWatcher.watch(previewView)
+        if (!previewStartWatcher.watch(previewView)) {
+            onCameraReady()
+            return
+        }
 
         memoryManager.initialize(context)
 
@@ -674,7 +677,7 @@ actual class CameraController internal constructor(
         cameraReady.await()
     }
 
-    /** The viewfinder leaves the screen, before the camera itself is closed. */
+    /** Called before the camera closes, because the app removes its listener in between. */
     internal fun onViewfinderRemoved(removedView: PreviewView) {
         val isReplaced = removedView !== previewView
         if (!isReplaced) previewStartWatcher.stop()

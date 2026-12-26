@@ -50,10 +50,12 @@ internal class PreviewStartWatcher(
     /** The state of a camera outlives its session, so the error of the session before is still there after a reopen. */
     private var reportedError: CameraState.StateError? = null
 
-    fun watch(previewView: PreviewView) {
+    /** Returns false when the app closed the camera because of a report about the view before. */
+    fun watch(previewView: PreviewView): Boolean {
         isStopped = false
         val isViewChanged = visit.let { visit -> visit != null && visit.view != session.view }
         if (isViewChanged) leave()
+        if (isStopped) return false
         watchJob?.cancel()
         val watchedConfiguration = progress.configuration
         watchJob = lifecycleOwner.lifecycleScope.launch {
@@ -69,6 +71,7 @@ internal class PreviewStartWatcher(
                 }
             }
         }
+        return true
     }
 
     /** Reports a viewfinder that was still black before it returns, so the caller may remove its listener after it. */
@@ -119,9 +122,11 @@ internal class PreviewStartWatcher(
             return reportNotStarted(CameraPreviewStartFailureReason.CAMERA_ERROR, canConfigurationHelp = true, cause = sessionError.cause)
         }
         val isSessionBlack = visit.sessionBlackDuration >= progress.remainingBlackDuration(visit.view)
-        val isOpenedAgainForIt = isSessionBlack && progress.configuration != CameraSessionConfiguration.entries.last()
-        val isUserWaitingLong = visit.configurationBlackDuration >= progress.blackDurationLimit && !visit.isReported
-        if (!isOpenedAgainForIt && !isUserWaitingLong) return false
+        val isOtherConfigurationLeft = progress.configuration != CameraSessionConfiguration.entries.last()
+        // While the session can still be the cause, its own limit comes soon and names the next configuration.
+        val isWaitReported = !visit.isReported && visit.configurationBlackDuration >= progress.blackDurationLimit &&
+            !(isOtherConfigurationLeft && canSessionBeTheCause())
+        if (!(isSessionBlack && isOtherConfigurationLeft) && !isWaitReported) return false
         return reportNotStarted(CameraPreviewStartFailureReason.NO_PICTURE, canConfigurationHelp = isSessionBlack, cause = null)
     }
 

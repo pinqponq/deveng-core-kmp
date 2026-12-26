@@ -37,7 +37,7 @@ internal class PreviewStartProgress(
         blackDurations.remove(view)
     }
 
-    /** Moves to the next configuration that differs from the failed session, or returns null when there is none. */
+    /** Without a vendor extension in the failed session, leaving it out would open the same session again. */
     fun moveToNextConfiguration(hadVendorExtension: Boolean): CameraSessionConfiguration? {
         blackDurations.clear()
         val next = when (configuration) {

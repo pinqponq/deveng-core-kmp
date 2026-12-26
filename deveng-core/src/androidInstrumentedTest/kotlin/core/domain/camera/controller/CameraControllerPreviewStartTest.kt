@@ -61,6 +61,24 @@ class CameraControllerPreviewStartTest {
     }
 
     @Test
+    fun onViewfinderRemoved_withAReplacedView_stillReportsTheStart() = withBoundCamera { controller, previewView ->
+        controller.onViewfinderRemoved(removedView = PreviewView(previewView.context))
+
+        controller.awaitPreviewStart()
+    }
+
+    @Test
+    fun onViewfinderRemoved_withTheCurrentView_reportsNoStart() = withBoundCamera { controller, previewView ->
+        var resultCount = 0
+        controller.onPreviewStartResult = { resultCount++ }
+
+        controller.onViewfinderRemoved(removedView = previewView)
+        controller.takePictureToFile()
+
+        assertEquals(0, resultCount)
+    }
+
+    @Test
     fun startFromSessionConfiguration_withBasic_takesAPhotoOfTheSameSize() {
         lateinit var fullPhotoSize: String
         withBoundCamera { controller, _ ->

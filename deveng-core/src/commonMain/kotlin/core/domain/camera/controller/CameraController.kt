@@ -277,8 +277,9 @@ expect class CameraController {
     fun startFromSessionConfiguration(configuration: CameraSessionConfiguration)
 
     /**
-     * Called on the main thread when the viewfinder shows its first picture and each time it stays black. When it stays
-     * black, Android opens the camera again by itself with the next [CameraSessionConfiguration]. Only Android calls it.
+     * Called on the main thread when the viewfinder shows its first picture, and when a visit of at least a second ends or
+     * goes on for long without one. Android then opens the camera again by itself with
+     * [CameraPreviewStartResult.NotStarted.nextConfiguration], unless that is null. Only Android calls it.
      * In Compose, set it in an effect placed before the preview: effects are disposed in reverse order, so the listener
      * is then still there when the preview closes and reports that it was black.
      */
