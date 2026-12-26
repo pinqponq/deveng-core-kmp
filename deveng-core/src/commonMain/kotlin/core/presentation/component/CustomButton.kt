@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import core.presentation.theme.ButtonTheme
 import core.presentation.theme.CoreSemiBoldTextStyle
@@ -53,6 +54,7 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * @param leadingIcon Optional drawable resource for an icon displayed before the text.
  * @param leadingIconTint Color tint for the leading icon. Default is Color.Black.
  * @param leadingIconContentDescription Content description for accessibility for the leading icon.
+ * @param leadingIconSpacing Space between the leading icon and the text. Default is 15.dp.
  * @param contentArrangement Horizontal arrangement of button content (icons and text). Default is Center.
  * @param contentPadding Space between the button's edge and its content. Default is Material's ButtonDefaults.ContentPadding
  * (24.dp horizontal, 8.dp vertical). Pass a smaller value so the label fits on a narrow or short button.
@@ -93,6 +95,7 @@ fun CustomButton(
     contentArrangement: Arrangement.Horizontal = Arrangement.Center,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     isLoading: Boolean = false,
+    leadingIconSpacing: Dp = DEFAULT_LEADING_ICON_SPACING,
     onClick: () -> Unit
 ) {
     val componentTheme = LocalComponentTheme.current
@@ -143,7 +146,7 @@ fun CustomButton(
                     tint = leadingIconTint
                 )
 
-                Spacer(modifier = Modifier.width(15.dp))
+                Spacer(modifier = Modifier.width(leadingIconSpacing))
             }
 
             if (text != null) {
@@ -180,6 +183,72 @@ fun CustomButton(
             }
         }
     }
+}
+
+// Keeps the signature without leadingIconSpacing for libraries compiled against an older core version, which call it directly.
+@Deprecated("Use the CustomButton overload with leadingIconSpacing.", level = DeprecationLevel.HIDDEN)
+@Composable
+fun CustomButton(
+    modifier: Modifier = Modifier
+        .height(50.dp)
+        .width(200.dp),
+    text: String? = null,
+    textStyle: TextStyle? = null,
+    secondaryText: String? = null,
+    secondaryTextStyle: TextStyle? = null,
+    secondaryTextModifier: Modifier = Modifier,
+    textModifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: CornerBasedShape = RoundedCornerShape(8.dp),
+    border: BorderStroke? = null,
+    containerColor: Color? = null,
+    disabledContainerColor: Color? = null,
+    disabledContentColor: Color? = null,
+    contentColor: Color? = null,
+    elevation: ButtonElevation = ButtonDefaults.buttonElevation(defaultElevation = 1.dp),
+    trailingIconModifier: Modifier = Modifier,
+    trailingIcon: DrawableResource? = null,
+    trailingIconTint: Color = Color.Black,
+    trailingIconContentDescription: String? = null,
+    leadingIconModifier: Modifier = Modifier,
+    leadingIcon: DrawableResource? = null,
+    leadingIconTint: Color = Color.Black,
+    leadingIconContentDescription: String? = null,
+    contentArrangement: Arrangement.Horizontal = Arrangement.Center,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    isLoading: Boolean = false,
+    onClick: () -> Unit
+) {
+    CustomButton(
+        modifier = modifier,
+        text = text,
+        textStyle = textStyle,
+        secondaryText = secondaryText,
+        secondaryTextStyle = secondaryTextStyle,
+        secondaryTextModifier = secondaryTextModifier,
+        textModifier = textModifier,
+        enabled = enabled,
+        shape = shape,
+        border = border,
+        containerColor = containerColor,
+        disabledContainerColor = disabledContainerColor,
+        disabledContentColor = disabledContentColor,
+        contentColor = contentColor,
+        elevation = elevation,
+        trailingIconModifier = trailingIconModifier,
+        trailingIcon = trailingIcon,
+        trailingIconTint = trailingIconTint,
+        trailingIconContentDescription = trailingIconContentDescription,
+        leadingIconModifier = leadingIconModifier,
+        leadingIcon = leadingIcon,
+        leadingIconTint = leadingIconTint,
+        leadingIconContentDescription = leadingIconContentDescription,
+        contentArrangement = contentArrangement,
+        contentPadding = contentPadding,
+        isLoading = isLoading,
+        leadingIconSpacing = DEFAULT_LEADING_ICON_SPACING,
+        onClick = onClick
+    )
 }
 
 // Keeps the signature without isLoading for libraries compiled against an older core version, which call it directly.
@@ -254,6 +323,7 @@ private fun clickIgnoredWhileLoading(isLoading: Boolean, onClick: () -> Unit): (
 }
 
 private const val LOADING_INDICATOR_SPACING = 12
+private val DEFAULT_LEADING_ICON_SPACING = 15.dp
 private const val LOADING_INDICATOR_TRACK_ALPHA = 0.3f
 
 @Preview
