@@ -9,7 +9,7 @@ import kotlin.time.Duration.Companion.seconds
  * openings, because a user who sees a black viewfinder often leaves before [blackDurationLimit] passes once.
  */
 internal class PreviewStartProgress(
-    private val blackDurationLimit: Duration,
+    val blackDurationLimit: Duration,
 ) {
     var configuration = CameraSessionConfiguration.FULL
         private set
@@ -52,6 +52,6 @@ internal class PreviewStartProgress(
 
     private companion object {
         /** Every opening gets at least this long, because the camera needs time to open. */
-        val SHORTEST_WAIT = 1.seconds
+        val SHORTEST_WAIT = 2.seconds
     }
 }

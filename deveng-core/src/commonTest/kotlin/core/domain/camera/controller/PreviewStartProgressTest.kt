@@ -27,7 +27,7 @@ class PreviewStartProgressTest {
     fun remainingBlackDuration_afterTheLimit_stillGivesTheCameraTimeToOpen() {
         progress.addBlackDuration(LIMIT * 2)
 
-        assertEquals(1.seconds, progress.remainingBlackDuration)
+        assertEquals(2.seconds, progress.remainingBlackDuration)
     }
 
     @Test

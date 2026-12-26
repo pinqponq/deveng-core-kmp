@@ -633,6 +633,13 @@ private fun CameraContent(onBack: () -> Unit) {
 
             is CameraKState.Ready -> {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    DisposableEffect(state.controller) {
+                        state.controller.onPreviewStartResult = { result ->
+                            stillCaptureModePickerState.previewStartText = result.toSampleText()
+                            println("Preview start: $result")
+                        }
+                        onDispose { state.controller.onPreviewStartResult = null }
+                    }
                     DefaultCameraPreview(
                         controller = state.controller,
                         hostPlatform = Platform.ANDROID,
@@ -689,13 +696,6 @@ private fun CameraContent(onBack: () -> Unit) {
                         )
                         stillCaptureModePickerState.currentMode = state.controller.getStillCaptureMode()
                         isShutterEnabled = true
-                    }
-                    DisposableEffect(state.controller) {
-                        state.controller.onPreviewStartResult = { result ->
-                            stillCaptureModePickerState.previewStartText = result.toSampleText()
-                            println("Preview start: $result")
-                        }
-                        onDispose { state.controller.onPreviewStartResult = null }
                     }
                     StillCaptureModePicker(
                         options = stillCaptureModePickerState.options,

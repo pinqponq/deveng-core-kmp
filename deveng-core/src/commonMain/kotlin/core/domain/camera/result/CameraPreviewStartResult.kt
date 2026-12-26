@@ -7,7 +7,7 @@ import kotlin.time.Duration
 sealed interface CameraPreviewStartResult {
     val configuration: CameraSessionConfiguration
 
-    /** How long the viewfinder was black. */
+    /** The black time of this visit to the camera, over every configuration it tried. */
     val blackDuration: Duration
 
     /** Facts about the session for a log, as in [core.domain.camera.controller.CameraController.getCameraSessionDetails]. */
@@ -31,15 +31,8 @@ sealed interface CameraPreviewStartResult {
 }
 
 enum class CameraPreviewStartFailureReason {
-    /** Android refused to open the camera with this configuration. */
     BIND_FAILED,
-
-    /** The camera reported an error after it was opened. */
     CAMERA_ERROR,
-
-    /** The camera reported nothing and no picture came. */
     NO_PICTURE,
-
-    /** The user left before the first picture came. */
     LEFT_BEFORE_PICTURE,
 }

@@ -27,7 +27,9 @@ import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
+import androidx.camera.core.CameraInfoUnavailableException
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ExperimentalZeroShutterLag
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
@@ -68,7 +70,6 @@ import core.domain.camera.enums.QualityPrioritization
 import core.domain.camera.enums.StillCaptureMode
 import core.domain.camera.enums.TorchMode
 import core.domain.camera.plugins.CameraPlugin
-import core.domain.camera.result.CameraPreviewStartFailureReason
 import core.domain.camera.result.CameraPreviewStartResult
 import core.domain.camera.result.ImageCaptureResult
 import core.domain.camera.utils.InvalidConfigurationException
@@ -162,11 +163,12 @@ actual class CameraController(
     private var boundVendorExtension: CameraVendorExtension? = null
     private var bindCount = 0
     private var isSessionBound = false
+    private val previewStartProgress = AppPreviewStart.progress
     private val previewStartWatcher = PreviewStartWatcher(
         lifecycleOwner = lifecycleOwner,
         progress = previewStartProgress,
         session = object : PreviewStartWatcher.Session {
-            override val cameraInfo: CameraInfo? get() = camera?.cameraInfo?.takeIf { isSessionBound }
+            override val cameraState: CameraState? get() = camera?.cameraInfo?.cameraState?.value?.takeIf { isSessionBound }
             // Until the camera is bound, the vendor extension itself can be what keeps it from opening.
             override val canVendorExtensionBeTheCause: Boolean get() = !isSessionBound || boundVendorExtension != null
             override fun details(): Map<String, String> = getCameraSessionDetails()
@@ -196,7 +198,7 @@ actual class CameraController(
     fun bindCamera(previewView: PreviewView, onCameraReady: () -> Unit = {}) {
         Log.d("CameraK", "==> bindCamera() called for deviceType: $cameraDeviceType")
         this.previewView = previewView
-        bindCount++
+        val bindNumber = ++bindCount
         isSessionBound = false
         previewStartWatcher.watch(previewView)
 
@@ -208,7 +210,7 @@ actual class CameraController(
                 val provider = cameraProviderFuture.get()
                 cameraProvider = provider
                 if (previewStartProgress.configuration != CameraSessionConfiguration.FULL) {
-                    completeBinding(previewView, onCameraReady, extensionsManager = null)
+                    completeBinding(previewView, bindNumber, onCameraReady, extensionsManager = null)
                     return@addListener
                 }
                 val extensionsFuture = ExtensionsManager.getInstanceAsync(context, provider)
@@ -220,17 +222,17 @@ actual class CameraController(
                             Log.w("CameraK", "ExtensionsManager unavailable: ${e.message}")
                             null
                         }
-                        completeBinding(previewView, onCameraReady, extensionsManager)
+                        completeBinding(previewView, bindNumber, onCameraReady, extensionsManager)
                     },
                     ContextCompat.getMainExecutor(context),
                 )
             } catch (exc: Exception) {
-                endFailedBinding(cause = exc, onCameraReady = onCameraReady)
+                endFailedBinding(cause = exc, bindNumber = bindNumber, onCameraReady = onCameraReady)
             }
         }, ContextCompat.getMainExecutor(context))
     }
 
-    private fun endFailedBinding(cause: Exception, onCameraReady: () -> Unit) {
+    private fun endFailedBinding(cause: Exception, bindNumber: Int, onCameraReady: () -> Unit) {
         Log.e("CameraK", "==> Use case binding failed for $cameraDeviceType: ${cause.message}", cause)
         camera = null
         boundVendorExtension = null
@@ -238,10 +240,16 @@ actual class CameraController(
             isSwitchingDeviceType = false
             onDeviceTypeSwitchTransition?.invoke(false)
         }
-        val failedBindCount = bindCount
         onCameraReady()
-        val isOpenedAgainByCaller = bindCount != failedBindCount
-        if (!isOpenedAgainByCaller) previewStartWatcher.onBindFailed(cause)
+        val isOpenedAgain = bindCount != bindNumber
+        if (!isOpenedAgain) previewStartWatcher.onBindFailed(cause = cause, isCameraAvailable = isSelectedCameraAvailable())
+    }
+
+    private fun isSelectedCameraAvailable(): Boolean = try {
+        cameraProvider?.hasCamera(createCameraSelector()) == true
+    } catch (e: CameraInfoUnavailableException) {
+        Log.w("CameraK", "The phone does not say which cameras it has", e)
+        false
     }
 
     /**
@@ -445,6 +453,7 @@ actual class CameraController(
 
     private fun completeBinding(
         previewView: PreviewView,
+        bindNumber: Int,
         onCameraReady: () -> Unit,
         extensionsManager: ExtensionsManager?,
     ) {
@@ -498,7 +507,8 @@ actual class CameraController(
             val previewBuilder = Preview.Builder()
                 .setResolutionSelector(previewResolutionSelector)
                 .setTargetRotation(displayRotation)
-            if (previewStabilizationEnabled && supportsPreviewStab) {
+            val isBasicSession = previewStartProgress.configuration == CameraSessionConfiguration.BASIC
+            if (previewStabilizationEnabled && supportsPreviewStab && !isBasicSession) {
                 previewBuilder.setPreviewStabilizationEnabled(true)
             }
             applyWideSelfieInterop(previewBuilder)
@@ -608,7 +618,7 @@ actual class CameraController(
                 onDeviceTypeSwitchTransition?.invoke(false)
             }
         } catch (exc: Exception) {
-            endFailedBinding(cause = exc, onCameraReady = onCameraReady)
+            endFailedBinding(cause = exc, bindNumber = bindNumber, onCameraReady = onCameraReady)
         }
     }
 
@@ -631,14 +641,17 @@ actual class CameraController(
     }
 
     /** The viewfinder leaves the screen, before the camera itself is closed. */
-    internal fun onViewfinderRemoved() = previewStartWatcher.stop()
+    internal fun onViewfinderRemoved(removedView: PreviewView) {
+        val isReplaced = removedView !== previewView
+        if (!isReplaced) previewStartWatcher.stop()
+    }
 
     /** Preview stream: [aspectRatio] only so the viewfinder matches the screen layout. */
     private fun createPreviewResolutionSelector(): ResolutionSelector {
         memoryManager.updateMemoryStatus()
-        if (previewStartProgress.configuration == CameraSessionConfiguration.BASIC) {
+        if (!attachVideoToCameraSession && previewStartProgress.configuration == CameraSessionConfiguration.BASIC) {
             return ResolutionSelector.Builder()
-                .setAspectRatioStrategy(aspectRatio.toCameraXAspectRatioStrategy())
+                .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
                 .build()
         }
         if (!attachVideoToCameraSession) {
@@ -938,12 +951,6 @@ actual class CameraController(
         /** Used on some Android builds (AOSP / OEM) to disable the still-capture shutter click. */
         private val CAPTURE_REQUEST_PLAY_SHUTTER_SOUND: CaptureRequest.Key<Int> =
             CaptureRequest.Key("android.playShutterSound", Int::class.java)
-
-        /** Far longer than a camera that works needs, so it is not opened again for nothing. */
-        private val PREVIEW_BLACK_DURATION_LIMIT = 5.seconds
-
-        /** One for the whole app, because every camera screen has its own controller and the phone stays the same. */
-        private val previewStartProgress = PreviewStartProgress(blackDurationLimit = PREVIEW_BLACK_DURATION_LIMIT)
     }
 
     /** Syncs still-capture flash on [imageCapture] and preview torch from [torchMode] only. */
