@@ -121,12 +121,11 @@ internal class PreviewStartWatcher(
             reportedError = sessionError
             return reportNotStarted(CameraPreviewStartFailureReason.CAMERA_ERROR, canConfigurationHelp = true, cause = sessionError.cause)
         }
-        val isSessionBlack = visit.sessionBlackDuration >= progress.remainingBlackDuration(visit.view)
-        val isOtherConfigurationLeft = progress.configuration != CameraSessionConfiguration.entries.last()
+        val isSessionBlack = visit.sessionBlackDuration >= progress.remainingBlackDuration
         // While the session can still be the cause, its own limit comes soon and names the next configuration.
         val isWaitReported = !visit.isReported && visit.configurationBlackDuration >= progress.blackDurationLimit &&
-            !(isOtherConfigurationLeft && canSessionBeTheCause())
-        if (!(isSessionBlack && isOtherConfigurationLeft) && !isWaitReported) return false
+            !(progress.isOtherConfigurationLeft && canSessionBeTheCause())
+        if (!(isSessionBlack && progress.isOtherConfigurationLeft) && !isWaitReported) return false
         return reportNotStarted(CameraPreviewStartFailureReason.NO_PICTURE, canConfigurationHelp = isSessionBlack, cause = null)
     }
 
@@ -134,19 +133,19 @@ internal class PreviewStartWatcher(
         val visit = visit ?: return
         this.visit = null
         if (visit.blackDuration < SHORTEST_COUNTED_VISIT) return
-        progress.addBlackDuration(visit.view, visit.sessionBlackDuration)
+        progress.addBlackDuration(visit.sessionBlackDuration)
         if (visit.isReported) return
         report(
             visit = visit,
             reason = CameraPreviewStartFailureReason.LEFT_BEFORE_PICTURE,
-            canConfigurationHelp = progress.isBlackDurationLimitReached(visit.view),
+            canConfigurationHelp = progress.isBlackDurationLimitReached,
             cause = null,
         )
     }
 
     private fun reportStarted(visit: BlackVisit) {
         this.visit = null
-        progress.onPictureShown(visit.view)
+        progress.onPictureShown()
         if (isStartReported) return
         isStartReported = true
         onResult(

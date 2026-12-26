@@ -271,8 +271,8 @@ expect class CameraController {
     fun getVendorExtension(): CameraVendorExtension?
 
     /**
-     * Opens the camera with [configuration] or a later one from now on, for example because the viewfinder stayed black
-     * with the earlier ones on this phone. Call it before the preview is shown. Only Android uses it.
+     * Opens the camera with [configuration], which showed a picture on this phone before, and does not change it when the
+     * viewfinder stays black later. Call it before the preview is shown. Only Android uses it.
      */
     fun startFromSessionConfiguration(configuration: CameraSessionConfiguration)
 

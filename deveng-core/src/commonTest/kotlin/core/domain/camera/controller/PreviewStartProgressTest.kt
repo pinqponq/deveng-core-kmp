@@ -14,41 +14,41 @@ class PreviewStartProgressTest {
 
     @Test
     fun addBlackDuration_overSeveralVisits_reachesTheLimit() {
-        progress.addBlackDuration(BACK, 2.seconds)
-        assertEquals(3.seconds, progress.remainingBlackDuration(BACK))
-        assertFalse(progress.isBlackDurationLimitReached(BACK))
+        progress.addBlackDuration(2.seconds)
+        assertEquals(3.seconds, progress.remainingBlackDuration)
+        assertFalse(progress.isBlackDurationLimitReached)
 
-        progress.addBlackDuration(BACK, 3.seconds)
+        progress.addBlackDuration(3.seconds)
 
-        assertTrue(progress.isBlackDurationLimitReached(BACK))
+        assertTrue(progress.isBlackDurationLimitReached)
     }
 
     @Test
     fun remainingBlackDuration_afterTheLimit_stillGivesTheCameraTimeToOpen() {
-        progress.addBlackDuration(BACK, LIMIT * 2)
+        progress.addBlackDuration(LIMIT * 2)
 
-        assertEquals(2.seconds, progress.remainingBlackDuration(BACK))
+        assertEquals(2.seconds, progress.remainingBlackDuration)
     }
 
     @Test
     fun onPictureShown_afterABlackVisit_forgetsItsBlackDuration() {
-        progress.addBlackDuration(BACK, 4.seconds)
+        progress.addBlackDuration(4.seconds)
 
-        progress.onPictureShown(BACK)
+        progress.onPictureShown()
 
-        assertEquals(LIMIT, progress.remainingBlackDuration(BACK))
+        assertEquals(LIMIT, progress.remainingBlackDuration)
         assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
     }
 
     @Test
     fun moveToNextConfiguration_withAVendorExtension_leavesOutOnlyTheExtensionFirst() {
-        progress.addBlackDuration(BACK, LIMIT)
+        progress.addBlackDuration(LIMIT)
 
         assertEquals(
             CameraSessionConfiguration.WITHOUT_VENDOR_EXTENSION,
             progress.moveToNextConfiguration(hadVendorExtension = true),
         )
-        assertEquals(LIMIT, progress.remainingBlackDuration(BACK))
+        assertEquals(LIMIT, progress.remainingBlackDuration)
         assertEquals(CameraSessionConfiguration.BASIC, progress.moveToNextConfiguration(hadVendorExtension = false))
     }
 
@@ -75,19 +75,24 @@ class PreviewStartProgressTest {
     }
 
     @Test
-    fun onPictureShown_onAnotherView_keepsTheBlackDuration() {
-        progress.addBlackDuration(FRONT, 4.seconds)
+    fun moveToNextConfiguration_afterAPicture_neverChangesTheConfiguration() {
+        progress.onPictureShown()
+        progress.addBlackDuration(LIMIT * 10)
 
-        progress.onPictureShown(BACK)
-        progress.addBlackDuration(FRONT, 1.seconds)
+        assertFalse(progress.isOtherConfigurationLeft)
+        assertNull(progress.moveToNextConfiguration(hadVendorExtension = true))
+        assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
+    }
 
-        assertTrue(progress.isBlackDurationLimitReached(FRONT))
-        assertFalse(progress.isBlackDurationLimitReached(BACK))
+    @Test
+    fun moveToNextConfiguration_whenFullWorkedInAnEarlierRun_neverChangesTheConfiguration() {
+        progress.startFrom(CameraSessionConfiguration.FULL)
+
+        assertNull(progress.moveToNextConfiguration(hadVendorExtension = true))
+        assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
     }
 
     private companion object {
-        const val BACK = "BACK"
-        const val FRONT = "FRONT"
         val LIMIT = 5.seconds
     }
 }

@@ -100,7 +100,7 @@ class PreviewStartWatcherTest {
 
         assertTrue(results.isEmpty)
         assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
-        assertEquals(progress.blackDurationLimit, progress.remainingBlackDuration(session.view))
+        assertEquals(progress.blackDurationLimit, progress.remainingBlackDuration)
     }
 
     @Test
@@ -186,8 +186,7 @@ class PreviewStartWatcherTest {
         }
 
         assertEquals(CameraPreviewStartFailureReason.LEFT_BEFORE_PICTURE, awaitNotStarted().reason)
-        assertEquals(3.seconds, progress.remainingBlackDuration("BACK"))
-        assertEquals(5.seconds, progress.remainingBlackDuration("FRONT"))
+        assertEquals(3.seconds, progress.remainingBlackDuration)
     }
 
     @Test
@@ -227,7 +226,34 @@ class PreviewStartWatcherTest {
         scenario.moveToState(Lifecycle.State.CREATED)
 
         assertTrue(results.isEmpty)
-        assertEquals(progress.blackDurationLimit, progress.remainingBlackDuration(session.view))
+        assertEquals(progress.blackDurationLimit, progress.remainingBlackDuration)
+    }
+
+    @Test
+    fun watch_whenTheCameraWorkedBefore_reportsABlackViewfinderAndKeepsTheConfiguration() = withWatcher { scenario ->
+        progress.onPictureShown()
+
+        scenario.passBlackTime(6.seconds)
+
+        val result = awaitNotStarted()
+        assertEquals(CameraPreviewStartFailureReason.NO_PICTURE, result.reason)
+        assertNull(result.nextConfiguration)
+        assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
+        assertEquals(0, session.reopenCount)
+        assertTrue(results.isEmpty)
+    }
+
+    @Test
+    fun onBindFailed_whenTheCameraWorkedBefore_keepsTheConfiguration() = withWatcher { scenario ->
+        progress.onPictureShown()
+
+        scenario.onActivity {
+            session.watcher.onBindFailed(IllegalStateException("bind failed"), isCameraAvailable = true)
+        }
+
+        assertNull(awaitNotStarted().nextConfiguration)
+        assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
+        assertEquals(0, session.reopenCount)
     }
 
     @Test
