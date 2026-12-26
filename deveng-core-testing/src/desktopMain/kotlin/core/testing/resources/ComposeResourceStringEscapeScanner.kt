@@ -69,7 +69,7 @@ class ComposeResourceStringEscapeScanner {
 
         val LITERAL_ESCAPE_CANDIDATE_REGEX = Regex("""\\(u[0-9a-fA-F]{4}|[\s\S]?)""")
 
-        // Mirrors handleSpecialCharacters in the Compose resources Gradle plugin (1.10.0):
+        // Mirrors handleSpecialCharacters in the Compose resources Gradle plugin (1.13.0):
         // only \uXXXX, \n, \t and \\ are converted; every other backslash stays in the text.
         val COMPOSE_RESOLVED_ESCAPE_REGEX = Regex("""\\(u[0-9a-fA-F]{4}|n|t|\\)""")
     }

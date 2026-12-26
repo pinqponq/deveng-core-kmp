@@ -16,7 +16,7 @@ Deveng Core KMP is a KMP library that provides:
 | Platform | Support |
 |----------|---------|
 | Android  | ✅      |
-| iOS      | ✅ (device + simulator) |
+| iOS      | ✅ (device + Apple silicon simulator) |
 | Desktop  | ✅ (JVM) |
 | Web      | ✅ (Wasm/JS) |
 
