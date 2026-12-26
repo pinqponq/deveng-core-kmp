@@ -3,11 +3,7 @@ package core.util.bytearray
 import java.awt.Image
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import javax.imageio.IIOImage
 import javax.imageio.ImageIO
-import javax.imageio.ImageWriteParam
-import javax.imageio.ImageWriter
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -59,29 +55,6 @@ actual class ImageSizeProcessor {
         graphics.drawImage(scaledAwtImage, 0, 0, null)
         graphics.dispose()
 
-        val outputStream = ByteArrayOutputStream()
-        val clampedQuality = quality.coerceIn(1, 100) / 100.0f
-
-        val writers = ImageIO.getImageWritersByFormatName("jpg")
-        if (!writers.hasNext()) {
-            return inputBytes
-        }
-
-        val writer: ImageWriter = writers.next()
-
-        val writeParam: ImageWriteParam = writer.defaultWriteParam.apply {
-            if (canWriteCompressed()) {
-                compressionMode = ImageWriteParam.MODE_EXPLICIT
-                compressionQuality = clampedQuality
-            }
-        }
-
-        val imageOutputStream = ImageIO.createImageOutputStream(outputStream)
-        writer.output = imageOutputStream
-        writer.write(null, IIOImage(targetBufferedImage, null, null), writeParam)
-        writer.dispose()
-        imageOutputStream.close()
-
-        return outputStream.toByteArray()
+        return targetBufferedImage.toJpegByteArray(quality) ?: inputBytes
     }
 }

@@ -1,6 +1,5 @@
 package core.util.bytearray
 
-import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.FilterMipmap
 import org.jetbrains.skia.Image
@@ -9,6 +8,8 @@ import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+private const val MAX_QUALITY_PERCENT = 100
 
 actual class ImageSizeProcessor {
     actual suspend fun resizeAndCompressBytes(
@@ -59,9 +60,7 @@ actual class ImageSizeProcessor {
             image
         }
 
-        val clampedQuality = quality.coerceIn(1, 100)
-        val encodedData = resizedImage.encodeToData(EncodedImageFormat.JPEG, clampedQuality)
-        
-        return encodedData?.bytes ?: inputBytes
+        val clampedQuality = quality.coerceIn(1, MAX_QUALITY_PERCENT)
+        return resizedImage.toJpegByteArray(clampedQuality) ?: inputBytes
     }
 }

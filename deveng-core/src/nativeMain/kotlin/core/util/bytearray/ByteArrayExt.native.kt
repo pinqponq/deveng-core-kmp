@@ -1,9 +1,13 @@
 package core.util.bytearray
 
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import core.domain.camera.utils.toByteArray
 import org.jetbrains.skia.Image
+import platform.UIKit.UIImageJPEGRepresentation
+import platform.UIKit.UIImagePNGRepresentation
+
+private const val MAX_QUALITY_PERCENT = 100.0
 
 actual fun ByteArray.toImageBitmap(): ImageBitmap {
     val skiaImage = Image.makeFromEncoded(this)
@@ -11,13 +15,11 @@ actual fun ByteArray.toImageBitmap(): ImageBitmap {
 }
 
 actual fun ImageBitmap.toByteArray(): ByteArray? {
-    val skiaBitmap = asSkiaBitmap()
-    val skiaImage = Image.makeFromBitmap(skiaBitmap)
-    return skiaImage.encodeToData(quality = 100)?.bytes
+    val image = toUIImage() ?: return null
+    return UIImagePNGRepresentation(image)?.toByteArray()
 }
 
 actual fun ImageBitmap.toVideoThumbnailByteArray(): ByteArray? {
-    val skiaBitmap = asSkiaBitmap()
-    val skiaImage = Image.makeFromBitmap(skiaBitmap)
-    return skiaImage.encodeToData(quality = VIDEO_THUMBNAIL_JPEG_QUALITY)?.bytes
+    val image = toUIImage() ?: return null
+    return UIImageJPEGRepresentation(image, VIDEO_THUMBNAIL_JPEG_QUALITY / MAX_QUALITY_PERCENT)?.toByteArray()
 }
