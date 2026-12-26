@@ -1,6 +1,5 @@
 package core.domain.camera.controller
 
-import core.domain.camera.enums.CameraLens
 import core.util.web.ViewportBounds
 import kotlin.js.JsAny
 import kotlin.js.unsafeCast
@@ -20,18 +19,32 @@ private const val PREVIEW_VIDEO_APPEARANCE_STYLE = "object-fit:cover;z-index:-1;
 
 private const val PREVIEW_VIDEO_MIRROR_STYLE = "transform:scaleX(-1);"
 
+private const val FACING_MODE_AWAY_FROM_USER = "environment"
+
 /**
- * The front camera preview is flipped horizontally so it looks like a mirror, the same way the
- * Android and iOS front camera previews look. Only the preview is flipped: captured photos read
- * the unflipped video frame. Without [bounds] the preview covers the whole browser window.
+ * A camera that faces the user is flipped horizontally in the preview so it looks like a mirror, the same way the
+ * Android and iOS front camera previews look. Only the preview is flipped: captured photos and recordings read
+ * the unflipped video frame.
  */
-internal fun wasmPreviewVideoStyle(lens: CameraLens, bounds: ViewportBounds? = null): String {
+internal fun wasmPreviewVideoStyle(isMirrored: Boolean, bounds: ViewportBounds? = null): String {
     val layout = bounds?.let {
         "position:fixed;top:${it.top}px;left:${it.left}px;width:${it.width}px;height:${it.height}px;"
     } ?: PREVIEW_VIDEO_FULL_VIEWPORT_LAYOUT
-    val mirror = if (lens == CameraLens.FRONT) PREVIEW_VIDEO_MIRROR_STYLE else ""
+    val mirror = if (isMirrored) PREVIEW_VIDEO_MIRROR_STYLE else ""
     return layout + PREVIEW_VIDEO_APPEARANCE_STYLE + mirror
 }
+
+/**
+ * The requested lens does not tell which camera the browser opened: a computer with a single camera answers a
+ * request for the back camera with that camera, which usually faces the user. Such a camera often reports no facing
+ * mode, so only a camera that reports that it faces away from the user counts as a back camera.
+ */
+internal fun isUserFacingCameraStream(stream: JsAny): Boolean =
+    readCameraFacingMode(stream) != FACING_MODE_AWAY_FROM_USER
+
+private fun readCameraFacingMode(stream: JsAny): String? = js(
+    "{ const track = stream.getVideoTracks()[0]; return (track && track.getSettings().facingMode) || null; }",
+)
 
 internal external interface WasmJsPromiseLike : JsAny {
     fun then(

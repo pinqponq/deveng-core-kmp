@@ -71,7 +71,7 @@ import org.w3c.dom.HTMLVideoElement
  * Recording uses the browser's `MediaRecorder`. The file type depends on the browser: WebM where the browser can
  * write it, MP4 otherwise. The browser has no file system, so [VideoCaptureResult.Success.filePath] is a `blob:`
  * address that a `<video>` or `fetch` can read until the page closes or `URL.revokeObjectURL` is called with it.
- * Like the photo, the recording of the front camera is not flipped. When the user refuses the microphone, the
+ * Like the photo, the recording of a camera that faces the user is not flipped. When the user refuses the microphone, the
  * recording has no sound.
  */
 @OptIn(ExperimentalTime::class)
@@ -95,6 +95,7 @@ actual class CameraController internal constructor(
         private set
     private var isRecordingStarting = false
     private var previewBounds: ViewportBounds? = null
+    private var isPreviewMirrored = initialLens == CameraLens.FRONT
 
     /**
      * Full-viewport `<video>` mounted behind the Compose canvas on
@@ -118,7 +119,7 @@ actual class CameraController internal constructor(
         video.setAttribute("playsinline", "")
         video.setAttribute("webkit-playsinline", "")
         video.setAttribute("autoplay", "")
-        video.setAttribute("style", wasmPreviewVideoStyle(initialLens))
+        video.setAttribute("style", wasmPreviewVideoStyle(isPreviewMirrored))
         video.muted = true
     }
 
@@ -299,7 +300,7 @@ actual class CameraController internal constructor(
     }
 
     private fun applyPreviewStyle() {
-        video.setAttribute("style", wasmPreviewVideoStyle(currentLens, previewBounds))
+        video.setAttribute("style", wasmPreviewVideoStyle(isPreviewMirrored, previewBounds))
     }
 
     private suspend fun openCameraReportingFailure() {
@@ -327,6 +328,7 @@ actual class CameraController internal constructor(
             throw CancellationException("The camera screen closed before the browser opened the camera")
         }
         mediaStream = stream
+        isPreviewMirrored = isUserFacingCameraStream(stream)
         applyPreviewStyle()
         wasmSetVideoSrcObject(video, stream)
         runCatching { awaitVoidPromise(wasmVideoPlayPromise(video)) }
