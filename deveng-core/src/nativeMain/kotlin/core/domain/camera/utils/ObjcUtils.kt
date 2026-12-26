@@ -1,7 +1,6 @@
 package core.domain.camera.utils
 
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asSkiaBitmap
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
@@ -12,8 +11,6 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
-import org.jetbrains.skia.Data
-import org.jetbrains.skia.Image
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.NSData
@@ -33,6 +30,7 @@ import kotlinx.cinterop.convert
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
 import core.util.bytearray.toImageBitmap
+import core.util.bytearray.toByteArray as encodeImageBitmap
 import platform.CoreFoundation.CFDataCreate
 import platform.CoreFoundation.CFDataRef
 import platform.CoreFoundation.CFDictionaryCreateMutable
@@ -48,13 +46,7 @@ import platform.ImageIO.kCGImageSourceCreateThumbnailFromImageAlways
 import platform.ImageIO.kCGImageSourceCreateThumbnailWithTransform
 import platform.ImageIO.kCGImageSourceThumbnailMaxPixelSize
 
-fun ImageBitmap.toByteArray(): ByteArray? {
-    val skiaBitmap = this.asSkiaBitmap()
-    val skiaImage: Image = Image.makeFromBitmap(skiaBitmap)
-
-    val encodedData: Data? = skiaImage.encodeToData(quality = 100)
-    return encodedData?.bytes
-}
+fun ImageBitmap.toByteArray(): ByteArray? = encodeImageBitmap()
 
 /**
  * Copies the bytes into an [NSData] with a single bulk copy.

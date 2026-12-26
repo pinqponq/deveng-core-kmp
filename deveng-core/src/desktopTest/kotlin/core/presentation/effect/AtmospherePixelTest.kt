@@ -3,6 +3,8 @@ package core.presentation.effect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import core.presentation.motion.LocalReduceMotion
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -128,6 +131,33 @@ class AtmospherePixelTest {
     }
 
     @Test
+    fun vortexFlash_withShader_awayFromThePeak_letsTheContentBehindShowThrough() {
+        val overBlack = render { Box(Modifier.fillMaxSize().background(Color.Black)) { VortexFlash(progress = 0.2f, palette = palette) } }
+        val overWhite = render { Box(Modifier.fillMaxSize().background(Color.White)) { VortexFlash(progress = 0.2f, palette = palette) } }
+
+        val visibleContent = overWhite.centerPixel().red - overBlack.centerPixel().red
+        assertEquals(1f - vortexStrength(progress = 0.2f), visibleContent, absoluteTolerance = 0.02f)
+        assertNotEquals(Color.Black, overBlack.centerPixel())
+    }
+
+    @Test
+    fun swirlBackground_withShader_awayFromTheScreenCorner_keepsItsPictureAndItsBounds() {
+        val atCorner = render {
+            Box(Modifier.fillMaxSize()) { SwirlBackground(palette = palette, modifier = Modifier.size(SMALL_SIDE.dp)) }
+        }
+        val moved = render {
+            Box(Modifier.fillMaxSize()) {
+                SwirlBackground(palette = palette, modifier = Modifier.offset(OFFSET.dp, OFFSET.dp).size(SMALL_SIDE.dp))
+            }
+        }
+
+        val points = (1 until SMALL_SIDE step 6).flatMap { y -> (1 until SMALL_SIDE step 6).map { x -> x to y } }
+        assertEquals(points.map { (x, y) -> atCorner.pixel(x, y) }, points.map { (x, y) -> moved.pixel(x + OFFSET, y + OFFSET) })
+        assertEquals(atCorner.pixel(WIDTH - 1, HEIGHT - 1), moved.pixel(OFFSET - 2, OFFSET - 2))
+        assertEquals(atCorner.pixel(WIDTH - 1, HEIGHT - 1), moved.pixel(OFFSET + SMALL_SIDE + 1, OFFSET + 1))
+    }
+
+    @Test
     fun vortexFlash_withoutShader_tintsWithTheAccentColorAtThePeak() {
         val peak = render(isShaderEnabled = false) {
             Box(Modifier.fillMaxSize().background(Color.Black)) { VortexFlash(progress = 0.5f, palette = palette) }
@@ -186,5 +216,7 @@ class AtmospherePixelTest {
     private companion object {
         const val WIDTH = 120
         const val HEIGHT = 200
+        const val SMALL_SIDE = 60
+        const val OFFSET = 40
     }
 }

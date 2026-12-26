@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -71,9 +72,9 @@ fun SwirlBackground(
 
     val program = remember { RuntimeShaderProgram(SWIRL_SHADER) }
     val time = rememberSwirlTime()
-    Canvas(modifier = modifier.fillMaxSize()) {
-        program.apply(
-            uniforms = swirlUniforms(
+    Spacer(
+        modifier = modifier.fillMaxSize().runtimeShaderFill(program = program) { size ->
+            swirlUniforms(
                 palette = palette,
                 width = size.width,
                 height = size.height,
@@ -82,9 +83,8 @@ fun SwirlBackground(
                 spinAmount = spinAmount,
                 contrast = contrast
             )
-        )
-        drawRect(brush = program.toBrush())
-    }
+        }
+    )
 }
 
 /**
@@ -112,10 +112,11 @@ fun VortexFlash(
     }
 
     val program = remember { RuntimeShaderProgram(SWIRL_SHADER) }
-    Canvas(modifier = modifier.fillMaxSize()) {
-        program.apply(uniforms = vortexUniforms(palette = palette, width = size.width, height = size.height, progress = progress))
-        drawRect(brush = program.toBrush(), alpha = strength)
-    }
+    Spacer(
+        modifier = modifier.fillMaxSize().runtimeShaderFill(program = program, alpha = strength) { size ->
+            vortexUniforms(palette = palette, width = size.width, height = size.height, progress = progress)
+        }
+    )
 }
 
 internal fun vortexStrength(progress: Float): Float = sin(progress.coerceIn(0f, 1f) * PI.toFloat())
