@@ -278,7 +278,8 @@ expect class CameraController {
 
     /**
      * Called on the main thread when the viewfinder shows its first picture. It is also called when the viewfinder stays
-     * black for 5 seconds, and when the user leaves it after at least a second without a picture. A camera that cannot be
+     * black for about 5 seconds, added up over several visits. Time while the camera is still opening can make it longer.
+     * It is called as well when the user leaves after at least a second without a picture. A camera that cannot be
      * bound or refuses the session is reported at once. Android then opens the camera again by itself with
      * [CameraPreviewStartResult.NotStarted.nextConfiguration], unless that is null. Only Android calls it.
      * In Compose, set it in an effect placed before the preview: effects are disposed in reverse order, so the listener

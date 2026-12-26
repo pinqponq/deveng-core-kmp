@@ -236,7 +236,7 @@ internal class PreviewStartWatcher(
         var blackDuration = Duration.ZERO
             private set
 
-        /** The part of [blackDuration] since the camera opened with the current configuration. */
+        /** The part of [blackDuration] with the current configuration, also while the camera is still opening. */
         var configurationBlackDuration = Duration.ZERO
             private set
 

@@ -95,7 +95,6 @@ import java.util.*
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Android-specific implementation of [CameraController] using CameraX.
