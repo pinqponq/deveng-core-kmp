@@ -17,6 +17,7 @@ import core.domain.camera.enums.Directory
 import core.domain.camera.enums.FlashMode
 import core.domain.camera.enums.ImageFormat
 import core.domain.camera.enums.QualityPrioritization
+import core.domain.camera.enums.StillCaptureMode
 import core.domain.camera.enums.TorchMode
 import core.domain.camera.result.ImageCaptureResult
 import core.domain.camera.result.CameraPreviewStartResult
@@ -46,11 +47,17 @@ class CameraControllerPreviewStartTest {
     }
 
     @Test
-    fun onPreviewStartResult_withAWorkingCamera_reportsOneStart() = withBoundCamera { controller, previewView ->
-        val started = assertIs<CameraPreviewStartResult.Started>(controller.awaitPreviewStart())
+    fun onPreviewStartResult_whenTheCameraOpensTwice_reportsOneStart() = withBoundCamera { controller, previewView ->
+        val started = controller.awaitPreviewStart()
+        var laterResultCount = 0
+        controller.onPreviewStartResult = { laterResultCount++ }
 
-        assertEquals(PreviewView.StreamState.STREAMING, previewView.previewStreamState.value)
+        controller.setStillCaptureModeOverride(StillCaptureMode.MINIMIZE_LATENCY)
+        controller.takePictureToFile()
+
         assertEquals("STREAMING", started.sessionDetails["viewfinderState"])
+        assertEquals(PreviewView.StreamState.STREAMING, previewView.previewStreamState.value)
+        assertEquals(0, laterResultCount)
     }
 
     @Test
@@ -69,18 +76,16 @@ class CameraControllerPreviewStartTest {
         }
     }
 
-    private suspend fun CameraController.awaitPreviewStart(): CameraPreviewStartResult {
+    private suspend fun CameraController.awaitPreviewStart(): CameraPreviewStartResult.Started {
         val result = CompletableDeferred<CameraPreviewStartResult>()
         onPreviewStartResult = { result.complete(it) }
-        return result.await()
+        return assertIs<CameraPreviewStartResult.Started>(result.await())
     }
 
     private fun withBoundCamera(
         startConfiguration: CameraSessionConfiguration = CameraSessionConfiguration.FULL,
         test: suspend (CameraController, PreviewView) -> Unit,
     ) {
-        // The app-wide progress keeps the configuration of the test before.
-        AppPreviewStart.reset()
         val testResult = CompletableDeferred<Unit>()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
@@ -120,6 +125,10 @@ class CameraControllerPreviewStartTest {
         returnFilePath = false,
         aspectRatio = AspectRatio.RATIO_16_9,
         plugins = mutableListOf(),
+        targetResolution = null,
+        targetResolutionFront = null,
+        // A cold emulator can need longer than the limit of the app.
+        previewStartProgress = PreviewStartProgress(blackDurationLimit = CAMERA_TEST_TIMEOUT),
     )
 
     private companion object {

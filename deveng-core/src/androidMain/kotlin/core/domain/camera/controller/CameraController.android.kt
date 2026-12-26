@@ -100,7 +100,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Android-specific implementation of [CameraController] using CameraX.
  */
-actual class CameraController(
+actual class CameraController internal constructor(
     val context: Context,
     val lifecycleOwner: LifecycleOwner,
     internal var flashMode: FlashMode,
@@ -113,9 +113,43 @@ actual class CameraController(
     internal var returnFilePath: Boolean,
     internal var aspectRatio: AspectRatio,
     internal var plugins: MutableList<CameraPlugin>,
-    internal var targetResolution: Pair<Int, Int>? = null,
-    internal var targetResolutionFront: Pair<Int, Int>? = null,
+    internal var targetResolution: Pair<Int, Int>?,
+    internal var targetResolutionFront: Pair<Int, Int>?,
+    private val previewStartProgress: PreviewStartProgress,
 ) {
+    constructor(
+        context: Context,
+        lifecycleOwner: LifecycleOwner,
+        flashMode: FlashMode,
+        torchMode: TorchMode,
+        cameraLens: CameraLens,
+        imageFormat: ImageFormat,
+        qualityPriority: QualityPrioritization,
+        directory: Directory,
+        cameraDeviceType: CameraDeviceType,
+        returnFilePath: Boolean,
+        aspectRatio: AspectRatio,
+        plugins: MutableList<CameraPlugin>,
+        targetResolution: Pair<Int, Int>? = null,
+        targetResolutionFront: Pair<Int, Int>? = null,
+    ) : this(
+        context = context,
+        lifecycleOwner = lifecycleOwner,
+        flashMode = flashMode,
+        torchMode = torchMode,
+        cameraLens = cameraLens,
+        imageFormat = imageFormat,
+        qualityPriority = qualityPriority,
+        directory = directory,
+        cameraDeviceType = cameraDeviceType,
+        returnFilePath = returnFilePath,
+        aspectRatio = aspectRatio,
+        plugins = plugins,
+        targetResolution = targetResolution,
+        targetResolutionFront = targetResolutionFront,
+        previewStartProgress = AppPreviewStart.progress,
+    )
+
     actual val usesPhotoCaptureForVideoThumbnail: Boolean = false
 
     private var cameraProvider: ProcessCameraProvider? = null
@@ -163,7 +197,6 @@ actual class CameraController(
     private var boundVendorExtension: CameraVendorExtension? = null
     private var bindCount = 0
     private var isSessionBound = false
-    private val previewStartProgress = AppPreviewStart.progress
     private val previewStartWatcher = PreviewStartWatcher(
         lifecycleOwner = lifecycleOwner,
         progress = previewStartProgress,
@@ -171,6 +204,7 @@ actual class CameraController(
             override val cameraState: CameraState? get() = camera?.cameraInfo?.cameraState?.value?.takeIf { isSessionBound }
             // Until the camera is bound, the vendor extension itself can be what keeps it from opening.
             override val canVendorExtensionBeTheCause: Boolean get() = !isSessionBound || boundVendorExtension != null
+            override val view: String get() = "$cameraLens isVideo=$captureModeIsVideo"
             override fun details(): Map<String, String> = getCameraSessionDetails()
             override fun reopen() {
                 previewView?.let { view -> bindCamera(view) }

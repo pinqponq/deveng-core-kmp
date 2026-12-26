@@ -32,6 +32,10 @@ internal class PreviewStartWatcher(
     interface Session {
         val cameraState: CameraState?
         val canVendorExtensionBeTheCause: Boolean
+
+        /** The lens and the photo or video mode. A picture in one of them does not show that the others work. */
+        val view: String
+
         fun details(): Map<String, String>
         fun reopen()
     }
@@ -48,6 +52,8 @@ internal class PreviewStartWatcher(
 
     fun watch(previewView: PreviewView) {
         isStopped = false
+        val isViewChanged = visit.let { visit -> visit != null && visit.view != session.view }
+        if (isViewChanged) leave()
         watchJob?.cancel()
         val watchedConfiguration = progress.configuration
         watchJob = lifecycleOwner.lifecycleScope.launch {
@@ -82,7 +88,7 @@ internal class PreviewStartWatcher(
     }
 
     private suspend fun awaitPicture(previewView: PreviewView) {
-        val visit = visit ?: BlackVisit().also { newVisit -> visit = newVisit }
+        val visit = openVisit()
         val openedAt = timeSource.markNow()
         var checkedAt = openedAt
         // The stream state of the session before can still say STREAMING for a moment.
@@ -96,25 +102,25 @@ internal class PreviewStartWatcher(
                 return
             }
             delay(CHECK_INTERVAL)
-            val elapsed = checkedAt.elapsedNow()
+            // No picture can arrive while the main thread is blocked, so a long gap is not all black time.
+            val elapsed = checkedAt.elapsedNow().coerceAtMost(LONGEST_CHECK_GAP)
             checkedAt = timeSource.markNow()
             if (previewView.isStreaming || !previewView.isShown) continue
-            visit.addBlackDuration(elapsed, isCausedByTheSession = !isCameraUnavailable())
+            visit.addBlackDuration(elapsed, isCausedByTheSession = canSessionBeTheCause())
             if (reopenIfBlack(visit)) return
         }
     }
 
-    /** Returns true when the camera is opened again with the next configuration. */
     private fun reopenIfBlack(visit: BlackVisit): Boolean {
         val sessionError = session.cameraState?.error
-            ?.takeIf { error -> error.code in SESSION_ERROR_CODES && error !== reportedError }
+            ?.takeIf { error -> error.code == CameraState.ERROR_STREAM_CONFIG && error !== reportedError }
         if (sessionError != null) {
             reportedError = sessionError
             return reportNotStarted(CameraPreviewStartFailureReason.CAMERA_ERROR, canConfigurationHelp = true, cause = sessionError.cause)
         }
-        val isSessionBlack = visit.sessionBlackDuration >= progress.remainingBlackDuration
+        val isSessionBlack = visit.sessionBlackDuration >= progress.remainingBlackDuration(visit.view)
         val isOpenedAgainForIt = isSessionBlack && progress.configuration != CameraSessionConfiguration.entries.last()
-        val isUserWaitingLong = visit.blackDuration >= progress.blackDurationLimit && !visit.isReported
+        val isUserWaitingLong = visit.configurationBlackDuration >= progress.blackDurationLimit && !visit.isReported
         if (!isOpenedAgainForIt && !isUserWaitingLong) return false
         return reportNotStarted(CameraPreviewStartFailureReason.NO_PICTURE, canConfigurationHelp = isSessionBlack, cause = null)
     }
@@ -123,18 +129,19 @@ internal class PreviewStartWatcher(
         val visit = visit ?: return
         this.visit = null
         if (visit.blackDuration < SHORTEST_COUNTED_VISIT) return
-        progress.addBlackDuration(visit.sessionBlackDuration)
+        progress.addBlackDuration(visit.view, visit.sessionBlackDuration)
+        if (visit.isReported) return
         report(
             visit = visit,
             reason = CameraPreviewStartFailureReason.LEFT_BEFORE_PICTURE,
-            canConfigurationHelp = progress.isBlackDurationLimitReached,
+            canConfigurationHelp = progress.isBlackDurationLimitReached(visit.view),
             cause = null,
         )
     }
 
     private fun reportStarted(visit: BlackVisit) {
         this.visit = null
-        progress.onPictureShown()
+        progress.onPictureShown(visit.view)
         if (isStartReported) return
         isStartReported = true
         onResult(
@@ -151,8 +158,11 @@ internal class PreviewStartWatcher(
         canConfigurationHelp: Boolean,
         cause: Throwable?,
     ): Boolean {
-        val visit = visit ?: BlackVisit().also { newVisit -> visit = newVisit }
+        val visit = openVisit()
         val nextConfiguration = report(visit, reason, canConfigurationHelp, cause) ?: return false
+        // The app may have closed the camera when it got the report.
+        if (isStopped) return true
+        visit.startNextConfiguration()
         Log.i("CameraK", "Opening the camera again with $nextConfiguration")
         session.reopen()
         return true
@@ -171,7 +181,7 @@ internal class PreviewStartWatcher(
             null
         }
         isStartReported = false
-        visit.onReported(isConfigurationChanged = nextConfiguration != null)
+        visit.isReported = true
         Log.w("CameraK", "Viewfinder is black: reason=$reason configuration=$failedConfiguration next=$nextConfiguration", cause)
         onResult(
             CameraPreviewStartResult.NotStarted(
@@ -186,51 +196,55 @@ internal class PreviewStartWatcher(
         return nextConfiguration
     }
 
-    /** Another app uses the camera or the phone blocks it, so another configuration would stay black too. */
-    private fun isCameraUnavailable(): Boolean {
-        val cameraState = session.cameraState ?: return false
-        return cameraState.type == CameraState.Type.PENDING_OPEN || cameraState.error?.code in UNAVAILABLE_ERROR_CODES
+    private fun openVisit(): BlackVisit = visit ?: BlackVisit(view = session.view).also { newVisit -> visit = newVisit }
+
+    /**
+     * False while the camera itself cannot open, for example because another app uses it or the permission is missing.
+     * CameraX does not always report an error then, so only an open camera, or one that failed by itself, counts.
+     */
+    private fun canSessionBeTheCause(): Boolean {
+        val cameraState = session.cameraState ?: return true
+        return cameraState.type == CameraState.Type.OPEN || cameraState.error?.code in CAMERA_FAILURE_CODES
     }
 
     private val PreviewView.isStreaming: Boolean
         get() = previewStreamState.value == PreviewView.StreamState.STREAMING
 
-    private class BlackVisit {
+    private class BlackVisit(val view: String) {
         var blackDuration = Duration.ZERO
             private set
 
-        /** The part of [blackDuration] that the current configuration can be the cause of. */
+        /** The part of [blackDuration] since the camera opened with the current configuration. */
+        var configurationBlackDuration = Duration.ZERO
+            private set
+
+        /** The part of [configurationBlackDuration] that the configuration can be the cause of. */
         var sessionBlackDuration = Duration.ZERO
             private set
 
+        /** One report is enough while nothing about the session changes. */
         var isReported = false
-            private set
 
         fun addBlackDuration(duration: Duration, isCausedByTheSession: Boolean) {
             blackDuration += duration
+            configurationBlackDuration += duration
             if (isCausedByTheSession) sessionBlackDuration += duration
         }
 
-        fun onReported(isConfigurationChanged: Boolean) {
-            // The next configuration gets its own report when it stays black too.
-            isReported = !isConfigurationChanged
-            if (isConfigurationChanged) sessionBlackDuration = Duration.ZERO
+        fun startNextConfiguration() {
+            isReported = false
+            configurationBlackDuration = Duration.ZERO
+            sessionBlackDuration = Duration.ZERO
         }
     }
 
     private companion object {
-        /** Errors that CameraX does not recover from by itself and that another configuration can avoid. */
-        val SESSION_ERROR_CODES = setOf(
-            CameraState.ERROR_STREAM_CONFIG,
+        val CAMERA_FAILURE_CODES = setOf(
+            CameraState.ERROR_OTHER_RECOVERABLE_ERROR,
             CameraState.ERROR_CAMERA_FATAL_ERROR,
         )
-        val UNAVAILABLE_ERROR_CODES = setOf(
-            CameraState.ERROR_CAMERA_IN_USE,
-            CameraState.ERROR_MAX_CAMERAS_IN_USE,
-            CameraState.ERROR_CAMERA_DISABLED,
-            CameraState.ERROR_DO_NOT_DISTURB_MODE_ENABLED,
-        )
         val CHECK_INTERVAL = 100.milliseconds
+        val LONGEST_CHECK_GAP = 500.milliseconds
         val STALE_PICTURE_LIMIT = 1.seconds
 
         /** A working camera can need this long, so an earlier exit says nothing about it. */

@@ -1,5 +1,6 @@
 package core.domain.camera.controller
 
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -13,6 +14,7 @@ import core.domain.camera.result.CameraPreviewStartFailureReason
 import core.domain.camera.result.CameraPreviewStartResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
@@ -62,7 +64,6 @@ class PreviewStartWatcherTest {
     @Test
     fun watch_whenTheUserLeavesABlackViewfinder_reportsItWithoutAnotherConfiguration() = withWatcher { scenario ->
         scenario.passBlackTime(2.seconds)
-        scenario.awaitCheck()
 
         scenario.moveToState(Lifecycle.State.CREATED)
 
@@ -74,18 +75,16 @@ class PreviewStartWatcherTest {
 
     @Test
     fun watch_whenBlackVisitsAddUpToTheLimit_opensTheNextConfigurationOnTheNextVisit() = withWatcher { scenario ->
-        repeat(2) {
+        repeat(3) {
             scenario.moveToState(Lifecycle.State.RESUMED)
-            scenario.passBlackTime(3.seconds)
-            scenario.awaitCheck()
+            scenario.passBlackTime(1_900.milliseconds)
             scenario.moveToState(Lifecycle.State.CREATED)
         }
 
-        assertNull(awaitNotStarted().nextConfiguration)
-        val second = awaitNotStarted()
-        assertEquals(CameraPreviewStartFailureReason.LEFT_BEFORE_PICTURE, second.reason)
-        assertEquals(CameraSessionConfiguration.BASIC, second.nextConfiguration)
-        assertEquals(3.seconds, second.blackDuration)
+        val visits = List(3) { awaitNotStarted() }
+        assertEquals(List(3) { CameraPreviewStartFailureReason.LEFT_BEFORE_PICTURE }, visits.map { result -> result.reason })
+        assertEquals(listOf(null, null, CameraSessionConfiguration.BASIC), visits.map { result -> result.nextConfiguration })
+        assertEquals(1_900.milliseconds, visits.last().blackDuration)
         scenario.moveToState(Lifecycle.State.RESUMED)
         assertEquals(1, session.reopenCount)
     }
@@ -95,13 +94,12 @@ class PreviewStartWatcherTest {
         repeat(8) {
             scenario.moveToState(Lifecycle.State.RESUMED)
             scenario.passBlackTime(900.milliseconds)
-            scenario.awaitCheck()
             scenario.moveToState(Lifecycle.State.CREATED)
         }
 
         assertTrue(results.isEmpty)
         assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
-        assertEquals(progress.blackDurationLimit, progress.remainingBlackDuration)
+        assertEquals(progress.blackDurationLimit, progress.remainingBlackDuration(session.view))
     }
 
     @Test
@@ -137,15 +135,77 @@ class PreviewStartWatcherTest {
         assertEquals(CameraSessionConfiguration.WITHOUT_VENDOR_EXTENSION, result.nextConfiguration)
 
         scenario.passBlackTime(1.seconds)
-        scenario.awaitCheck()
         assertTrue(results.isEmpty)
         assertEquals(1, session.reopenCount)
     }
 
     @Test
+    fun watch_whileTheCameraIsStillOpening_reportsItAndKeepsTheConfiguration() = withWatcher { scenario ->
+        scenario.onActivity { session.cameraState = CameraState.create(CameraState.Type.OPENING) }
+
+        scenario.passBlackTime(5.seconds)
+
+        assertNull(awaitNotStarted().nextConfiguration)
+        assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
+    }
+
+    @Test
+    fun watch_whenTheUserSwitchesABlackLens_reportsItAndKeepsItsBlackTime() = withWatcher { scenario ->
+        scenario.passBlackTime(2.seconds)
+
+        scenario.onActivity {
+            session.view = "FRONT"
+            session.watcher.watch(session.previewView)
+        }
+
+        assertEquals(CameraPreviewStartFailureReason.LEFT_BEFORE_PICTURE, awaitNotStarted().reason)
+        assertEquals(3.seconds, progress.remainingBlackDuration("BACK"))
+        assertEquals(5.seconds, progress.remainingBlackDuration("FRONT"))
+    }
+
+    @Test
+    fun watch_whenTheAppClosesTheCameraOnTheReport_doesNotOpenItAgain() = withWatcher { scenario ->
+        session.onReport = { session.watcher.stop() }
+
+        scenario.passBlackTime(5.seconds)
+
+        assertEquals(CameraPreviewStartFailureReason.NO_PICTURE, awaitNotStarted().reason)
+        assertTrue(results.isEmpty)
+        assertEquals(0, session.reopenCount)
+    }
+
+    @Test
+    fun watch_whenTheUserLeavesAfterTheReport_reportsNothingMore() = withWatcher { scenario ->
+        progress.startFrom(CameraSessionConfiguration.BASIC)
+        scenario.onActivity { session.watcher.watch(session.previewView) }
+        scenario.passBlackTime(5.seconds)
+        awaitNotStarted()
+
+        scenario.moveToState(Lifecycle.State.CREATED)
+
+        assertTrue(results.isEmpty)
+    }
+
+    @Test
+    fun watch_withAHiddenViewfinder_countsNoBlackTime() = withWatcher { scenario ->
+        scenario.onActivity {
+            session.previewView.visibility = View.GONE
+            timeSource += TIME_STEP
+        }
+        // Longer than one check, so the hidden time is over before the viewfinder shows again.
+        delay(HIDDEN_TIME)
+        scenario.onActivity { session.previewView.visibility = View.VISIBLE }
+
+        scenario.passBlackTime(500.milliseconds)
+        scenario.moveToState(Lifecycle.State.CREATED)
+
+        assertTrue(results.isEmpty)
+        assertEquals(progress.blackDurationLimit, progress.remainingBlackDuration(session.view))
+    }
+
+    @Test
     fun stop_withABlackViewfinder_reportsItBeforeItReturnsAndOnlyOnce() = withWatcher { scenario ->
         scenario.passBlackTime(2.seconds)
-        scenario.awaitCheck()
         lateinit var reportAtStop: CameraPreviewStartResult
         scenario.onActivity {
             session.watcher.stop()
@@ -199,15 +259,20 @@ class PreviewStartWatcherTest {
     private suspend fun awaitNotStarted(): CameraPreviewStartResult.NotStarted =
         assertIs<CameraPreviewStartResult.NotStarted>(withTimeout(RESULT_TIMEOUT) { results.receive() })
 
-    private fun ActivityScenario<ComponentActivity>.passBlackTime(duration: Duration) {
-        onActivity { timeSource += duration }
-    }
-
-    /** The watcher reads the time only at its checks, and every check reads the camera state. */
-    private suspend fun ActivityScenario<ComponentActivity>.awaitCheck() {
-        onActivity { while (session.checks.tryReceive().isSuccess) Unit }
-        withTimeout(RESULT_TIMEOUT) { session.checks.receive() }
-        onActivity { }
+    /** Moves the time in steps and waits for the watcher to see each one, because it leaves out the rest of a long gap. */
+    private suspend fun ActivityScenario<ComponentActivity>.passBlackTime(duration: Duration) {
+        var remaining = duration
+        while (remaining > Duration.ZERO) {
+            val step = minOf(remaining, TIME_STEP)
+            onActivity {
+                while (session.checks.tryReceive().isSuccess) Unit
+                timeSource += step
+            }
+            withTimeout(RESULT_TIMEOUT) { session.checks.receive() }
+            // The check itself has to end before the next step.
+            onActivity { }
+            remaining -= step
+        }
     }
 
     private fun withWatcher(test: suspend (ActivityScenario<ComponentActivity>) -> Unit) {
@@ -221,7 +286,10 @@ class PreviewStartWatcherTest {
                     lifecycleOwner = activity,
                     progress = progress,
                     session = session,
-                    onResult = { result -> results.trySend(result) },
+                    onResult = { result ->
+                        results.trySend(result)
+                        session.onReport()
+                    },
                     timeSource = timeSource,
                 )
                 session.watcher.watch(previewView)
@@ -233,6 +301,7 @@ class PreviewStartWatcherTest {
     private class FakeSession : PreviewStartWatcher.Session {
         lateinit var watcher: PreviewStartWatcher
         lateinit var previewView: PreviewView
+        var onReport: () -> Unit = {}
         val checks = Channel<Unit>(Channel.UNLIMITED)
 
         @Volatile
@@ -240,6 +309,8 @@ class PreviewStartWatcherTest {
             private set
 
         override var canVendorExtensionBeTheCause = false
+
+        override var view = "BACK"
 
         override var cameraState: CameraState? = null
             get() {
@@ -257,5 +328,7 @@ class PreviewStartWatcherTest {
 
     private companion object {
         val RESULT_TIMEOUT = 10.seconds
+        val HIDDEN_TIME = 300.milliseconds
+        val TIME_STEP = 500.milliseconds
     }
 }
