@@ -1,6 +1,8 @@
 package core.domain.camera.controller
 
 import android.util.Log
+import android.view.SurfaceView
+import android.view.TextureView
 import androidx.camera.core.CameraState
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.Lifecycle
@@ -40,6 +42,9 @@ internal class PreviewStartWatcher(
 
         fun isStreaming(previewView: PreviewView): Boolean =
             previewView.previewStreamState.value == PreviewView.StreamState.STREAMING
+
+        /** Without a surface from the view no configuration can show a picture. */
+        fun hasSurface(previewView: PreviewView): Boolean = previewView.hasSurface()
 
         fun details(): Map<String, String>
         fun reopen()
@@ -115,12 +120,12 @@ internal class PreviewStartWatcher(
             val elapsed = checkedAt.elapsedNow().coerceAtMost(LONGEST_CHECK_GAP)
             checkedAt = timeSource.markNow()
             if (session.isStreaming(previewView) || !previewView.isShown) continue
-            visit.addBlackDuration(elapsed, isCausedByTheSession = canSessionBeTheCause(visit))
-            if (reopenIfBlack(visit)) return
+            visit.addBlackDuration(elapsed, isCausedByTheSession = canSessionBeTheCause(visit, previewView))
+            if (reopenIfBlack(visit, previewView)) return
         }
     }
 
-    private fun reopenIfBlack(visit: BlackVisit): Boolean {
+    private fun reopenIfBlack(visit: BlackVisit, previewView: PreviewView): Boolean {
         val sessionError = session.cameraState?.error
             ?.takeIf { error -> error.code == CameraState.ERROR_STREAM_CONFIG && error !== reportedError }
         if (sessionError != null) {
@@ -136,7 +141,7 @@ internal class PreviewStartWatcher(
         val isSessionBlack = visit.sessionBlackDuration >= progress.remainingBlackDuration
         // While the session can still be the cause, its own limit comes soon and names the next configuration.
         val isWaitReported = !visit.isReported && visit.configurationBlackDuration >= progress.blackDurationLimit &&
-            !(progress.isOtherConfigurationLeft && canSessionBeTheCause(visit))
+            !(progress.isOtherConfigurationLeft && canSessionBeTheCause(visit, previewView))
         if (!(isSessionBlack && progress.isOtherConfigurationLeft) && !isWaitReported) return false
         return reportNotStarted(CameraPreviewStartFailureReason.NO_PICTURE, canConfigurationHelp = isSessionBlack, cause = null)
     }
@@ -217,13 +222,13 @@ internal class PreviewStartWatcher(
     /**
      * False until the camera opened for this session, for example while CameraX starts, another app uses the camera or
      * the permission is missing. No configuration can avoid that. Later only an open camera, or one that failed by
-     * itself, counts.
+     * itself, counts, and only while the view has a surface for the picture.
      */
-    private fun canSessionBeTheCause(visit: BlackVisit): Boolean {
+    private fun canSessionBeTheCause(visit: BlackVisit, previewView: PreviewView): Boolean {
         val cameraState = session.cameraState ?: return false
         if (cameraState.type == CameraState.Type.OPEN) visit.hasCameraOpened = true
         val isOpenOrFailed = cameraState.type == CameraState.Type.OPEN || cameraState.error?.code in CAMERA_FAILURE_CODES
-        return visit.hasCameraOpened && isOpenOrFailed
+        return visit.hasCameraOpened && isOpenOrFailed && session.hasSurface(previewView)
     }
 
     private class BlackVisit(val view: String) {
@@ -267,5 +272,14 @@ internal class PreviewStartWatcher(
 
         /** A working camera can need this long, so an earlier exit says nothing about it. */
         val SHORTEST_COUNTED_VISIT = 1.seconds
+    }
+}
+
+/** CameraX puts the view that gives the surface directly into the [PreviewView]. */
+internal fun PreviewView.hasSurface(): Boolean = (0 until childCount).any { index ->
+    when (val child = getChildAt(index)) {
+        is TextureView -> child.isAvailable
+        is SurfaceView -> child.holder.surface.isValid
+        else -> false
     }
 }

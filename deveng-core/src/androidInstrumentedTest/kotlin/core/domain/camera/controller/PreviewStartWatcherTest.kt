@@ -1,5 +1,6 @@
 package core.domain.camera.controller
 
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -14,6 +15,7 @@ import core.domain.camera.result.CameraPreviewStartFailureReason
 import core.domain.camera.result.CameraPreviewStartResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
@@ -351,6 +353,52 @@ class PreviewStartWatcherTest {
     }
 
     @Test
+    fun watch_whenTheSurfaceComesOnlyAfterTheTimeout_keepsTheConfiguration() = withWatcher { scenario ->
+        // Earlier black visits leave only the shortest limit.
+        progress.addBlackDuration(4.seconds)
+        session.hasSurface = false
+        scenario.passBlackTime(4_900.milliseconds)
+        val surfaceError = CameraState.StateError.create(CameraState.ERROR_STREAM_CONFIG, TimeoutException())
+        scenario.onActivity { session.cameraState = CameraState.create(CameraState.Type.OPEN, surfaceError) }
+        scenario.passBlackTime(50.milliseconds)
+        session.hasSurface = true
+
+        scenario.passBlackTime(1_500.milliseconds)
+        session.isStreaming = true
+
+        assertEquals(CameraSessionConfiguration.FULL, awaitStarted().configuration)
+        assertEquals(1, session.reopenCount)
+    }
+
+    @Test
+    fun watch_whileTheViewHasNoSurface_reportsItAndKeepsTheConfiguration() = withWatcher { scenario ->
+        session.hasSurface = false
+
+        scenario.passBlackTime(6.seconds)
+
+        assertNull(awaitNotStarted().nextConfiguration)
+        assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
+        assertEquals(0, session.reopenCount)
+    }
+
+    @Test
+    fun hasSurface_isTrueOnlyWhenTheViewInsideCanShowAPicture() = withWatcher { scenario ->
+        scenario.onActivity { activity ->
+            assertFalse(session.previewView.hasSurface())
+            session.previewView.addView(TextureView(activity))
+            assertFalse(session.previewView.hasSurface())
+        }
+
+        withTimeout(RESULT_TIMEOUT) {
+            var hasSurface = false
+            while (!hasSurface) {
+                delay(50.milliseconds)
+                scenario.onActivity { hasSurface = session.previewView.hasSurface() }
+            }
+        }
+    }
+
+    @Test
     fun stop_withABlackViewfinder_reportsItBeforeItReturnsAndOnlyOnce() = withWatcher { scenario ->
         scenario.passBlackTime(2.seconds)
         lateinit var reportAtStop: CameraPreviewStartResult
@@ -467,6 +515,9 @@ class PreviewStartWatcherTest {
         @Volatile
         var isStreaming = false
 
+        @Volatile
+        var hasSurface = true
+
         override var canVendorExtensionBeTheCause = false
 
         override var view = "BACK"
@@ -483,6 +534,8 @@ class PreviewStartWatcherTest {
             streamChecks.trySend(Unit)
             return isStreaming
         }
+
+        override fun hasSurface(previewView: PreviewView): Boolean = hasSurface
 
         override fun details(): Map<String, String> = emptyMap()
 
