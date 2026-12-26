@@ -65,6 +65,7 @@ import core.domain.camera.compose.DefaultCameraPreview
 import core.domain.camera.compose.rememberCameraKState
 import core.domain.camera.enums.AspectRatio
 import core.domain.camera.enums.CameraLens
+import core.domain.camera.enums.CameraSessionConfiguration
 import core.domain.camera.enums.FlashMode
 import core.domain.camera.enums.ImageFormat
 import core.domain.camera.enums.QualityPrioritization
@@ -519,6 +520,7 @@ private fun CameraContent(onBack: () -> Unit) {
     var qualityPrioritization by remember { mutableStateOf(QualityPrioritization.BALANCED) }
     val stillCaptureModePickerState = remember { StillCaptureModePickerState() }
     var isPhotoAwaitingAnswer by remember { mutableStateOf(false) }
+    var workingSessionConfiguration by remember { mutableStateOf<CameraSessionConfiguration?>(null) }
     val shutterFillProgress = animateFloatAsState(
         targetValue = if (isPhotoAwaitingAnswer) 0.9f else 0f,
         animationSpec = if (isPhotoAwaitingAnswer) tween(durationMillis = 1_500) else snap(),
@@ -634,7 +636,10 @@ private fun CameraContent(onBack: () -> Unit) {
             is CameraKState.Ready -> {
                 Box(modifier = Modifier.fillMaxSize()) {
                     DisposableEffect(state.controller) {
+                        workingSessionConfiguration?.let(state.controller::startFromSessionConfiguration)
                         state.controller.onPreviewStartResult = { result ->
+                            // An app saves it on the device, so that it is also known after a restart.
+                            if (result is CameraPreviewStartResult.Started) workingSessionConfiguration = result.configuration
                             stillCaptureModePickerState.previewStartText = result.toSampleText()
                             println("Preview start: $result")
                         }

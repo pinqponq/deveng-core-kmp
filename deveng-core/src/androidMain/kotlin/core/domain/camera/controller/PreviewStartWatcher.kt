@@ -30,11 +30,18 @@ internal class PreviewStartWatcher(
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     interface Session {
+        /** False while CameraX itself starts. It can need longer than the limit on a phone with a working camera. */
+        val isCameraXReady: Boolean
+
+        /** Null until the camera is bound. */
         val cameraState: CameraState?
         val canVendorExtensionBeTheCause: Boolean
 
         /** The lens and the photo or video mode. A picture in one of them does not show that the others work. */
         val view: String
+
+        fun isStreaming(previewView: PreviewView): Boolean =
+            previewView.previewStreamState.value == PreviewView.StreamState.STREAMING
 
         fun details(): Map<String, String>
         fun reopen()
@@ -95,10 +102,10 @@ internal class PreviewStartWatcher(
         val openedAt = timeSource.markNow()
         var checkedAt = openedAt
         // The stream state of the session before can still say STREAMING for a moment.
-        var isStalePicturePossible = previewView.isStreaming
+        var isStalePicturePossible = session.isStreaming(previewView)
         while (true) {
-            if (!previewView.isStreaming) isStalePicturePossible = false
-            val isPictureShown = previewView.isStreaming &&
+            if (!session.isStreaming(previewView)) isStalePicturePossible = false
+            val isPictureShown = session.isStreaming(previewView) &&
                 (!isStalePicturePossible || openedAt.elapsedNow() >= STALE_PICTURE_LIMIT)
             if (isPictureShown) {
                 reportStarted(visit)
@@ -108,7 +115,7 @@ internal class PreviewStartWatcher(
             // No picture can arrive while the main thread is blocked, so a long gap is not all black time.
             val elapsed = checkedAt.elapsedNow().coerceAtMost(LONGEST_CHECK_GAP)
             checkedAt = timeSource.markNow()
-            if (previewView.isStreaming || !previewView.isShown) continue
+            if (session.isStreaming(previewView) || !previewView.isShown) continue
             visit.addBlackDuration(elapsed, isCausedByTheSession = canSessionBeTheCause())
             if (reopenIfBlack(visit)) return
         }
@@ -207,12 +214,9 @@ internal class PreviewStartWatcher(
      * CameraX does not always report an error then, so only an open camera, or one that failed by itself, counts.
      */
     private fun canSessionBeTheCause(): Boolean {
-        val cameraState = session.cameraState ?: return true
+        val cameraState = session.cameraState ?: return session.isCameraXReady
         return cameraState.type == CameraState.Type.OPEN || cameraState.error?.code in CAMERA_FAILURE_CODES
     }
-
-    private val PreviewView.isStreaming: Boolean
-        get() = previewStreamState.value == PreviewView.StreamState.STREAMING
 
     private class BlackVisit(val view: String) {
         var blackDuration = Duration.ZERO

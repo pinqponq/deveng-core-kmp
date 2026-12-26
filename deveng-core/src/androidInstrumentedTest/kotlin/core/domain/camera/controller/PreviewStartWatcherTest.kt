@@ -257,6 +257,56 @@ class PreviewStartWatcherTest {
     }
 
     @Test
+    fun watch_whileCameraXIsStillStarting_reportsItAndKeepsTheConfiguration() = withWatcher { scenario ->
+        session.isCameraXReady = false
+
+        scenario.passBlackTime(6.seconds)
+        session.isStreaming = true
+
+        assertNull(awaitNotStarted().nextConfiguration)
+        assertEquals(CameraSessionConfiguration.FULL, awaitStarted().configuration)
+        assertEquals(0, session.reopenCount)
+    }
+
+    @Test
+    fun watch_whenTheNextConfigurationShowsAPicture_reportsItsStart() = withWatcher { scenario ->
+        scenario.passBlackTime(5.seconds)
+        assertEquals(CameraSessionConfiguration.BASIC, awaitNotStarted().nextConfiguration)
+
+        session.isStreaming = true
+
+        assertEquals(CameraSessionConfiguration.BASIC, awaitStarted().configuration)
+    }
+
+    @Test
+    fun watch_whenAPictureReturnsAfterABlackViewfinder_reportsASecondStart() = withWatcher { scenario ->
+        session.isStreaming = true
+        awaitStarted()
+        session.isStreaming = false
+        scenario.onActivity { session.watcher.watch(session.previewView) }
+        scenario.passBlackTime(6.seconds)
+        assertNull(awaitNotStarted().nextConfiguration)
+
+        session.isStreaming = true
+
+        assertEquals(CameraSessionConfiguration.FULL, awaitStarted().configuration)
+    }
+
+    @Test
+    fun watch_whileTheViewStillShowsTheSessionBefore_waitsBeforeItReportsAStart() = withWatcher { scenario ->
+        scenario.onActivity {
+            session.isStreaming = true
+            session.watcher.watch(session.previewView)
+        }
+        delay(STALE_TIME)
+        assertTrue(results.isEmpty)
+
+        scenario.onActivity { timeSource += 1.seconds }
+
+        awaitStarted()
+    }
+
+    @Test
     fun stop_withABlackViewfinder_reportsItBeforeItReturnsAndOnlyOnce() = withWatcher { scenario ->
         scenario.passBlackTime(2.seconds)
         lateinit var reportAtStop: CameraPreviewStartResult
@@ -308,6 +358,9 @@ class PreviewStartWatcherTest {
         assertEquals(0, session.reopenCount)
         assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
     }
+
+    private suspend fun awaitStarted(): CameraPreviewStartResult.Started =
+        assertIs<CameraPreviewStartResult.Started>(withTimeout(RESULT_TIMEOUT) { results.receive() })
 
     private suspend fun awaitNotStarted(): CameraPreviewStartResult.NotStarted =
         assertIs<CameraPreviewStartResult.NotStarted>(withTimeout(RESULT_TIMEOUT) { results.receive() })
@@ -361,6 +414,11 @@ class PreviewStartWatcherTest {
         var reopenCount = 0
             private set
 
+        override var isCameraXReady = true
+
+        @Volatile
+        var isStreaming = false
+
         override var canVendorExtensionBeTheCause = false
 
         override var view = "BACK"
@@ -370,6 +428,8 @@ class PreviewStartWatcherTest {
                 checks.trySend(Unit)
                 return field
             }
+
+        override fun isStreaming(previewView: PreviewView): Boolean = isStreaming
 
         override fun details(): Map<String, String> = emptyMap()
 
@@ -382,6 +442,7 @@ class PreviewStartWatcherTest {
     private companion object {
         val RESULT_TIMEOUT = 10.seconds
         val HIDDEN_TIME = 300.milliseconds
+        val STALE_TIME = 300.milliseconds
         val TIME_STEP = 500.milliseconds
     }
 }
