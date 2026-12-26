@@ -201,7 +201,6 @@ actual class CameraController internal constructor(
         lifecycleOwner = lifecycleOwner,
         progress = previewStartProgress,
         session = object : PreviewStartWatcher.Session {
-            override val isCameraXReady: Boolean get() = cameraProvider != null
             override val cameraState: CameraState? get() = camera?.cameraInfo?.cameraState?.value?.takeIf { isSessionBound }
             // Until the camera is bound, the vendor extension itself can be what keeps it from opening.
             override val canVendorExtensionBeTheCause: Boolean get() = !isSessionBound || boundVendorExtension != null
@@ -234,8 +233,10 @@ actual class CameraController internal constructor(
         Log.d("CameraK", "==> bindCamera() called for deviceType: $cameraDeviceType")
         this.previewView = previewView
         val bindNumber = ++bindCount
+        // First, because it can still report the session before.
+        val isWatching = previewStartWatcher.watch(previewView)
         isSessionBound = false
-        if (!previewStartWatcher.watch(previewView)) {
+        if (!isWatching) {
             onCameraReady()
             return
         }

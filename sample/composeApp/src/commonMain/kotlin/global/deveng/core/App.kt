@@ -520,7 +520,7 @@ private fun CameraContent(onBack: () -> Unit) {
     var qualityPrioritization by remember { mutableStateOf(QualityPrioritization.BALANCED) }
     val stillCaptureModePickerState = remember { StillCaptureModePickerState() }
     var isPhotoAwaitingAnswer by remember { mutableStateOf(false) }
-    var workingSessionConfiguration by remember { mutableStateOf<CameraSessionConfiguration?>(null) }
+    val previewStartState = remember { PreviewStartState() }
     val shutterFillProgress = animateFloatAsState(
         targetValue = if (isPhotoAwaitingAnswer) 0.9f else 0f,
         animationSpec = if (isPhotoAwaitingAnswer) tween(durationMillis = 1_500) else snap(),
@@ -636,13 +636,8 @@ private fun CameraContent(onBack: () -> Unit) {
             is CameraKState.Ready -> {
                 Box(modifier = Modifier.fillMaxSize()) {
                     DisposableEffect(state.controller) {
-                        workingSessionConfiguration?.let(state.controller::startFromSessionConfiguration)
-                        state.controller.onPreviewStartResult = { result ->
-                            // An app saves it on the device, so that it is also known after a restart.
-                            if (result is CameraPreviewStartResult.Started) workingSessionConfiguration = result.configuration
-                            stillCaptureModePickerState.previewStartText = result.toSampleText()
-                            println("Preview start: $result")
-                        }
+                        previewStartState.workingConfiguration?.let(state.controller::startFromSessionConfiguration)
+                        state.controller.onPreviewStartResult = previewStartState::onResult
                         onDispose { state.controller.onPreviewStartResult = null }
                     }
                     DefaultCameraPreview(
@@ -705,7 +700,7 @@ private fun CameraContent(onBack: () -> Unit) {
                     StillCaptureModePicker(
                         options = stillCaptureModePickerState.options,
                         currentModeText = stillCaptureModePickerState.currentModeText,
-                        previewStartText = stillCaptureModePickerState.previewStartText,
+                        previewStartText = previewStartState.text,
                         onOverrideSelect = { mode -> stillCaptureModePickerState.selectedOverride = mode },
                         isBurstCaptureEnabled = stillCaptureModePickerState.isBurstCaptureEnabled,
                         onBurstCaptureToggle = {
@@ -779,10 +774,23 @@ private class StillCaptureModePickerState {
             StillCaptureModeOption(mode = mode, label = label, isSelected = mode == selectedOverride)
         }
 
-    var previewStartText by mutableStateOf("Viewfinder: waiting for the first picture")
-
     val currentModeText: String
         get() = "Still capture mode: ${currentMode?.name ?: "not available on this platform"}"
+}
+
+private class PreviewStartState {
+    var text by mutableStateOf("Viewfinder: waiting for the first picture")
+        private set
+
+    /** An app saves it on the device, so that it is also known after a restart. */
+    var workingConfiguration by mutableStateOf<CameraSessionConfiguration?>(null)
+        private set
+
+    fun onResult(result: CameraPreviewStartResult) {
+        if (result is CameraPreviewStartResult.Started) workingConfiguration = result.configuration
+        text = result.toSampleText()
+        println("Preview start: $result")
+    }
 }
 
 private fun CameraPreviewStartResult.toSampleText(): String = when (this) {

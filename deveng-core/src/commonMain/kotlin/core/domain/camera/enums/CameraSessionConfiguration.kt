@@ -12,7 +12,8 @@ enum class CameraSessionConfiguration {
 
     /**
      * Only the preview and photo settings that every Android camera has to support: also no zero shutter lag, no
-     * preview stabilization, no request to mute the shutter sound, and the preview size the camera prefers. The photo size stays the same.
+     * preview stabilization and no request to mute the shutter sound. Without video, the preview also has the size the
+     * camera prefers. The photo size stays the same.
      */
     BASIC,
 }

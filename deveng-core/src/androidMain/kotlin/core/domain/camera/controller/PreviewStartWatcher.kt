@@ -30,9 +30,6 @@ internal class PreviewStartWatcher(
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     interface Session {
-        /** False while CameraX itself starts. It can need longer than the limit on a phone with a working camera. */
-        val isCameraXReady: Boolean
-
         /** Null until the camera is bound. */
         val cameraState: CameraState?
         val canVendorExtensionBeTheCause: Boolean
@@ -99,6 +96,7 @@ internal class PreviewStartWatcher(
 
     private suspend fun awaitPicture(previewView: PreviewView) {
         val visit = openVisit()
+        visit.hasCameraOpened = false
         val openedAt = timeSource.markNow()
         var checkedAt = openedAt
         // The stream state of the session before can still say STREAMING for a moment.
@@ -116,7 +114,7 @@ internal class PreviewStartWatcher(
             val elapsed = checkedAt.elapsedNow().coerceAtMost(LONGEST_CHECK_GAP)
             checkedAt = timeSource.markNow()
             if (session.isStreaming(previewView) || !previewView.isShown) continue
-            visit.addBlackDuration(elapsed, isCausedByTheSession = canSessionBeTheCause())
+            visit.addBlackDuration(elapsed, isCausedByTheSession = canSessionBeTheCause(visit))
             if (reopenIfBlack(visit)) return
         }
     }
@@ -131,7 +129,7 @@ internal class PreviewStartWatcher(
         val isSessionBlack = visit.sessionBlackDuration >= progress.remainingBlackDuration
         // While the session can still be the cause, its own limit comes soon and names the next configuration.
         val isWaitReported = !visit.isReported && visit.configurationBlackDuration >= progress.blackDurationLimit &&
-            !(progress.isOtherConfigurationLeft && canSessionBeTheCause())
+            !(progress.isOtherConfigurationLeft && canSessionBeTheCause(visit))
         if (!(isSessionBlack && progress.isOtherConfigurationLeft) && !isWaitReported) return false
         return reportNotStarted(CameraPreviewStartFailureReason.NO_PICTURE, canConfigurationHelp = isSessionBlack, cause = null)
     }
@@ -210,12 +208,15 @@ internal class PreviewStartWatcher(
     private fun openVisit(): BlackVisit = visit ?: BlackVisit(view = session.view).also { newVisit -> visit = newVisit }
 
     /**
-     * False while the camera itself cannot open, for example because another app uses it or the permission is missing.
-     * CameraX does not always report an error then, so only an open camera, or one that failed by itself, counts.
+     * False until the camera opened for this session, for example while CameraX starts, another app uses the camera or
+     * the permission is missing. No configuration can avoid that. Later only an open camera, or one that failed by
+     * itself, counts.
      */
-    private fun canSessionBeTheCause(): Boolean {
-        val cameraState = session.cameraState ?: return session.isCameraXReady
-        return cameraState.type == CameraState.Type.OPEN || cameraState.error?.code in CAMERA_FAILURE_CODES
+    private fun canSessionBeTheCause(visit: BlackVisit): Boolean {
+        val cameraState = session.cameraState ?: return false
+        if (cameraState.type == CameraState.Type.OPEN) visit.hasCameraOpened = true
+        val isOpenOrFailed = cameraState.type == CameraState.Type.OPEN || cameraState.error?.code in CAMERA_FAILURE_CODES
+        return visit.hasCameraOpened && isOpenOrFailed
     }
 
     private class BlackVisit(val view: String) {
@@ -229,6 +230,8 @@ internal class PreviewStartWatcher(
         /** The part of [configurationBlackDuration] that the configuration can be the cause of. */
         var sessionBlackDuration = Duration.ZERO
             private set
+
+        var hasCameraOpened = false
 
         /** One report is enough while nothing about the session changes. */
         var isReported = false

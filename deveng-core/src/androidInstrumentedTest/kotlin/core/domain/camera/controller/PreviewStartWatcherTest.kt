@@ -14,7 +14,6 @@ import core.domain.camera.result.CameraPreviewStartFailureReason
 import core.domain.camera.result.CameraPreviewStartResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
@@ -218,8 +217,7 @@ class PreviewStartWatcherTest {
             session.previewView.visibility = View.GONE
             timeSource += TIME_STEP
         }
-        // Longer than one check, so the hidden time is over before the viewfinder shows again.
-        delay(HIDDEN_TIME)
+        awaitStreamCheck()
         scenario.onActivity { session.previewView.visibility = View.VISIBLE }
 
         scenario.passBlackTime(500.milliseconds)
@@ -257,8 +255,8 @@ class PreviewStartWatcherTest {
     }
 
     @Test
-    fun watch_whileCameraXIsStillStarting_reportsItAndKeepsTheConfiguration() = withWatcher { scenario ->
-        session.isCameraXReady = false
+    fun watch_whileTheCameraIsNotBoundYet_reportsItAndKeepsTheConfiguration() = withWatcher { scenario ->
+        session.cameraState = null
 
         scenario.passBlackTime(6.seconds)
         session.isStreaming = true
@@ -298,12 +296,45 @@ class PreviewStartWatcherTest {
             session.isStreaming = true
             session.watcher.watch(session.previewView)
         }
-        delay(STALE_TIME)
+        awaitStreamCheck()
         assertTrue(results.isEmpty)
 
         scenario.onActivity { timeSource += 1.seconds }
 
         awaitStarted()
+    }
+
+    @Test
+    fun watch_whileTheCameraServiceIsDown_reportsItAndKeepsTheConfiguration() = withWatcher { scenario ->
+        val fatalError = CameraState.StateError.create(CameraState.ERROR_CAMERA_FATAL_ERROR)
+        scenario.onActivity { session.cameraState = CameraState.create(CameraState.Type.CLOSED, fatalError) }
+
+        scenario.passBlackTime(6.seconds)
+
+        assertNull(awaitNotStarted().nextConfiguration)
+        assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
+    }
+
+    @Test
+    fun watch_whenTheOpenedCameraFails_opensTheNextConfiguration() = withWatcher { scenario ->
+        scenario.passBlackTime(500.milliseconds)
+        val fatalError = CameraState.StateError.create(CameraState.ERROR_CAMERA_FATAL_ERROR)
+        scenario.onActivity { session.cameraState = CameraState.create(CameraState.Type.CLOSED, fatalError) }
+
+        scenario.passBlackTime(4_500.milliseconds)
+
+        assertEquals(CameraSessionConfiguration.BASIC, awaitNotStarted().nextConfiguration)
+    }
+
+    @Test
+    fun watch_whenTheMainThreadWasBlocked_countsOnlyAShortPartOfTheGap() = withWatcher { scenario ->
+        scenario.onActivity { timeSource += 10.seconds }
+        awaitStreamCheck()
+
+        scenario.passBlackTime(1.seconds)
+        scenario.moveToState(Lifecycle.State.CREATED)
+
+        assertEquals(1_500.milliseconds, awaitNotStarted().blackDuration)
     }
 
     @Test
@@ -357,6 +388,12 @@ class PreviewStartWatcherTest {
         assertTrue(results.isEmpty)
         assertEquals(0, session.reopenCount)
         assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
+    }
+
+    /** Waits until the watcher looked at the viewfinder in two later rounds, so one round is complete. */
+    private suspend fun awaitStreamCheck() {
+        while (session.streamChecks.tryReceive().isSuccess) Unit
+        repeat(STREAM_CHECKS_OF_TWO_ROUNDS) { withTimeout(RESULT_TIMEOUT) { session.streamChecks.receive() } }
     }
 
     private suspend fun awaitStarted(): CameraPreviewStartResult.Started =
@@ -414,8 +451,6 @@ class PreviewStartWatcherTest {
         var reopenCount = 0
             private set
 
-        override var isCameraXReady = true
-
         @Volatile
         var isStreaming = false
 
@@ -423,13 +458,18 @@ class PreviewStartWatcherTest {
 
         override var view = "BACK"
 
-        override var cameraState: CameraState? = null
+        override var cameraState: CameraState? = CameraState.create(CameraState.Type.OPEN)
             get() {
                 checks.trySend(Unit)
                 return field
             }
 
-        override fun isStreaming(previewView: PreviewView): Boolean = isStreaming
+        val streamChecks = Channel<Unit>(Channel.UNLIMITED)
+
+        override fun isStreaming(previewView: PreviewView): Boolean {
+            streamChecks.trySend(Unit)
+            return isStreaming
+        }
 
         override fun details(): Map<String, String> = emptyMap()
 
@@ -441,8 +481,7 @@ class PreviewStartWatcherTest {
 
     private companion object {
         val RESULT_TIMEOUT = 10.seconds
-        val HIDDEN_TIME = 300.milliseconds
-        val STALE_TIME = 300.milliseconds
+        const val STREAM_CHECKS_OF_TWO_ROUNDS = 6
         val TIME_STEP = 500.milliseconds
     }
 }
