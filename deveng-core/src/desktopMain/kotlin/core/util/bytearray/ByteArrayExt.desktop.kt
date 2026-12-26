@@ -35,8 +35,6 @@ actual fun ImageBitmap.toVideoThumbnailByteArray(): ByteArray? {
 }
 
 /**
- * Copies the pixels into a [BufferedImage], so that ImageIO can encode them.
- *
  * Skia's `Image.encodeToData` and Compose's `toAwtImage` must not be used here: both differ between Compose
  * versions, so a call compiled in this library fails in an app that uses a newer Compose version.
  */

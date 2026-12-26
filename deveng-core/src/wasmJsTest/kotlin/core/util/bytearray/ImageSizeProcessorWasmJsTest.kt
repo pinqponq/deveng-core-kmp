@@ -80,6 +80,7 @@ class ImageSizeProcessorWasmJsTest {
             abs(Color.getG(expected) - actual.green * MAX_CHANNEL_VALUE),
             abs(Color.getB(expected) - actual.blue * MAX_CHANNEL_VALUE),
         )
+
         assertTrue(largestDifference < JPEG_COLOR_TOLERANCE, "largest color difference was $largestDifference")
     }
 

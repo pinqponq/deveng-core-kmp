@@ -38,6 +38,18 @@ class ImageBitmapEncodingNativeTest {
     }
 
     @Test
+    fun toByteArray_withHalfTransparentColor_keepsColorAndAlpha() {
+        val image = ImageBitmap(IMAGE_WIDTH, IMAGE_HEIGHT).also { bitmap ->
+            Canvas(bitmap).drawRect(LEFT_HALF, Paint().apply { color = LEFT_COLOR.copy(alpha = HALF_ALPHA) })
+        }
+
+        val pixels = assertNotNull(image.toByteArray()).toImageBitmap().toPixelMap()
+
+        assertEquals(HALF_ALPHA, pixels[LEFT_X, MIDDLE_Y].alpha, ALPHA_TOLERANCE)
+        assertSimilarColor(LEFT_COLOR, pixels[LEFT_X, MIDDLE_Y])
+    }
+
+    @Test
     fun toVideoThumbnailByteArray_withTwoColors_returnsJpegWithTheSameSizeAndColors() {
         val image = createTwoColorImage()
 
@@ -65,6 +77,7 @@ class ImageBitmapEncodingNativeTest {
             abs(expected.green - actual.green),
             abs(expected.blue - actual.blue),
         )
+
         assertTrue(largestDifference < JPEG_COLOR_TOLERANCE, "expected $expected but was $actual")
     }
 
@@ -75,6 +88,8 @@ class ImageBitmapEncodingNativeTest {
         const val RIGHT_X = 56
         const val MIDDLE_Y = 16
         const val JPEG_COLOR_TOLERANCE = 0.05f
+        const val HALF_ALPHA = 0.5f
+        const val ALPHA_TOLERANCE = 0.01f
         val LEFT_COLOR = Color(red = 200, green = 60, blue = 20)
         val RIGHT_COLOR = Color(red = 20, green = 90, blue = 180)
         val LEFT_HALF = Rect(0f, 0f, IMAGE_WIDTH / 2f, IMAGE_HEIGHT.toFloat())

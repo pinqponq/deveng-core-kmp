@@ -10,7 +10,7 @@ import javax.imageio.ImageWriter
 private const val JPEG_FORMAT_NAME = "jpg"
 private const val MAX_QUALITY_PERCENT = 100
 
-/** Encodes an image without an alpha channel as JPEG. [quality] is clamped to 1..100. */
+/** The image must have no alpha channel: ImageIO writes no JPEG for an image that has one. */
 internal fun BufferedImage.toJpegByteArray(quality: Int): ByteArray? {
     val writers = ImageIO.getImageWritersByFormatName(JPEG_FORMAT_NAME)
     if (!writers.hasNext()) return null

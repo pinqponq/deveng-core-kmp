@@ -30,10 +30,9 @@ private const val BYTES_PER_PIXEL = 4
 private const val BITS_PER_PIXEL = BITS_PER_COMPONENT * BYTES_PER_PIXEL
 
 /**
- * Copies the pixels into a [UIImage], so that UIKit can encode them.
- *
  * Skia's own `Image.encodeToData` must not be used here: its parameters differ between Compose versions, so a call
- * compiled in this library stops an app that uses a newer Compose version with an `IrLinkageError`.
+ * compiled in this library stops an app that uses a newer Compose version with an `IrLinkageError`. UIKit
+ * encodes the returned image instead.
  */
 @OptIn(ExperimentalForeignApi::class)
 internal fun ImageBitmap.toUIImage(): UIImage? {
@@ -44,6 +43,7 @@ internal fun ImageBitmap.toUIImage(): UIImage? {
     val pixelData = pixels.usePinned { pinned ->
         CFDataCreate(kCFAllocatorDefault, pinned.addressOf(0).reinterpret(), pixels.size.convert())
     }
+
     val dataProvider = CGDataProviderCreateWithCFData(pixelData)
     val colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
     val coreGraphicsImage = CGImageCreate(

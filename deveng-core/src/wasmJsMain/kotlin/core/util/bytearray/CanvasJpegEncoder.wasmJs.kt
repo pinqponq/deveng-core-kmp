@@ -16,7 +16,7 @@ private const val MAX_QUALITY_PERCENT = 100.0
 private const val JPEG_DATA_URL_PREFIX = "data:image/jpeg;base64,"
 
 /**
- * Encodes the image as JPEG with a browser canvas. [quality] is a value in 1..100.
+ * [quality] is a value in 1..100. Returns null when the image cannot be decoded.
  *
  * Skia's own `Image.encodeToData` must not be used here: its parameters differ between Compose versions, so a call
  * compiled in this library fails with an `IrLinkageError` in an app that uses a newer Compose version.
@@ -24,7 +24,11 @@ private const val JPEG_DATA_URL_PREFIX = "data:image/jpeg;base64,"
 @OptIn(ExperimentalEncodingApi::class)
 internal fun Image.toJpegByteArray(quality: Int): ByteArray? {
     val pixelLayout = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL, ColorSpace.sRGB)
-    val pixels = Bitmap.makeFromImage(this).readPixels(pixelLayout, width * BYTES_PER_PIXEL) ?: return null
+    val bitmap = Bitmap()
+    val isDecoded = bitmap.allocPixels(pixelLayout.withColorAlphaType(ColorAlphaType.PREMUL)) && readPixels(bitmap)
+    if (!isDecoded) return null
+
+    val pixels = bitmap.readPixels(pixelLayout, width * BYTES_PER_PIXEL) ?: return null
     val dataUrl = encodeRgbaPixelsAsJpegDataUrl(Base64.encode(pixels), width, height, quality / MAX_QUALITY_PERCENT)
     if (!dataUrl.startsWith(JPEG_DATA_URL_PREFIX)) return null
 
