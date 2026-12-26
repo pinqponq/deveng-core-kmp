@@ -204,8 +204,7 @@ actual class CameraController internal constructor(
             override val cameraState: CameraState? get() = camera?.cameraInfo?.cameraState?.value?.takeIf { isSessionBound }
             override val canVendorExtensionBeTheCause: Boolean get() = boundVendorExtension != null
             override val view: String get() = "$cameraLens isVideo=$captureModeIsVideo"
-            override fun details(): Map<String, String> =
-                getCameraSessionDetails() + ("hasPreviewSurface" to (previewView?.hasSurface() == true).toString())
+            override fun details(): Map<String, String> = getCameraSessionDetails()
             override fun reopen() {
                 previewView?.let { view -> bindCamera(view) }
             }

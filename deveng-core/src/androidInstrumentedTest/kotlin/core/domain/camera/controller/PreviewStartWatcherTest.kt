@@ -1,5 +1,8 @@
 package core.domain.camera.controller
 
+import android.graphics.SurfaceTexture
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
@@ -13,9 +16,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import core.domain.camera.enums.CameraSessionConfiguration
 import core.domain.camera.result.CameraPreviewStartFailureReason
 import core.domain.camera.result.CameraPreviewStartResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
@@ -382,20 +385,60 @@ class PreviewStartWatcherTest {
     }
 
     @Test
-    fun hasSurface_isTrueOnlyWhenTheViewInsideCanShowAPicture() = withWatcher { scenario ->
+    fun stop_afterTheViewLostItsSurface_reportsTheSurfaceOfTheLastCheck() = withWatcher { scenario ->
+        scenario.passBlackTime(2.seconds)
+
+        scenario.onActivity {
+            session.hasSurface = false
+            session.watcher.stop()
+        }
+
+        assertEquals("true", awaitNotStarted().sessionDetails["hadPreviewSurface"])
+    }
+
+    @Test
+    fun hasSurface_withATextureView_isTrueOnceItsSurfaceIsAvailable() = withWatcher { scenario ->
+        val isAvailable = CompletableDeferred<Unit>()
         scenario.onActivity { activity ->
-            assertFalse(session.previewView.hasSurface())
-            session.previewView.addView(TextureView(activity))
+            val textureView = TextureView(activity)
+            textureView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+                    isAvailable.complete(Unit)
+                }
+
+                override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
+                override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean = true
+                override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+            }
+            session.previewView.addView(textureView)
             assertFalse(session.previewView.hasSurface())
         }
 
-        withTimeout(RESULT_TIMEOUT) {
-            var hasSurface = false
-            while (!hasSurface) {
-                delay(50.milliseconds)
-                scenario.onActivity { hasSurface = session.previewView.hasSurface() }
-            }
+        withTimeout(RESULT_TIMEOUT) { isAvailable.await() }
+
+        scenario.onActivity { assertTrue(session.previewView.hasSurface()) }
+    }
+
+    @Test
+    fun hasSurface_withASurfaceView_isTrueOnceItsSurfaceIsAvailable() = withWatcher { scenario ->
+        val isAvailable = CompletableDeferred<Unit>()
+        scenario.onActivity { activity ->
+            val surfaceView = SurfaceView(activity)
+            surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: SurfaceHolder) {
+                    isAvailable.complete(Unit)
+                }
+
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+                override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+            })
+            session.previewView.addView(surfaceView)
+            assertFalse(session.previewView.hasSurface())
         }
+
+        withTimeout(RESULT_TIMEOUT) { isAvailable.await() }
+
+        scenario.onActivity { assertTrue(session.previewView.hasSurface()) }
     }
 
     @Test
