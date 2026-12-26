@@ -1,9 +1,7 @@
 package core.presentation.effect
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -37,6 +35,6 @@ internal actual fun Modifier.runtimeShaderFill(
     renderEffect = program.toFillEffect()
     this.alpha = alpha
     clip = true
-}.drawBehind { drawRect(color = Color.Black) }
+}
 
 internal actual fun isRuntimeShaderSupported(): Boolean = true

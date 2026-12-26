@@ -27,6 +27,7 @@ class RuntimeShaderProgramNativeTest {
                 contrast = 1f
             )
         )
+
         val bitmap = Bitmap().apply { allocN32Pixels(SIDE, SIDE) }
         val canvas = Canvas(bitmap)
         val area = Rect.makeWH(SIDE.toFloat(), SIDE.toFloat())
