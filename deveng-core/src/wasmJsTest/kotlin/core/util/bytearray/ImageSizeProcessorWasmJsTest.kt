@@ -63,9 +63,25 @@ class ImageSizeProcessorWasmJsTest {
         )
     }
 
-    private fun createPng(): ByteArray {
+    @Test
+    fun resizeAndCompressBytes_withHalfTransparentColor_blendsTheColorWithBlack() = runTest {
+        val png = createPng(leftColor = Color.withA(LEFT_COLOR, HALF_ALPHA))
+
+        val pixels = imageSizeProcessor.resizeAndCompressBytes(png, IMAGE_WIDTH, HIGH_QUALITY)
+            .toImageBitmap()
+            .toPixelMap()
+
+        val blendedColor = Color.makeRGB(
+            Color.getR(LEFT_COLOR) * HALF_ALPHA / MAX_CHANNEL_VALUE,
+            Color.getG(LEFT_COLOR) * HALF_ALPHA / MAX_CHANNEL_VALUE,
+            Color.getB(LEFT_COLOR) * HALF_ALPHA / MAX_CHANNEL_VALUE,
+        )
+        assertSimilarColor(blendedColor, pixels[IMAGE_WIDTH / 8, IMAGE_HEIGHT / 2])
+    }
+
+    private fun createPng(leftColor: Int = LEFT_COLOR): ByteArray {
         val surface = Surface.makeRasterN32Premul(IMAGE_WIDTH, IMAGE_HEIGHT)
-        surface.canvas.clear(LEFT_COLOR)
+        surface.canvas.clear(leftColor)
         surface.canvas.drawRect(
             Rect.makeXYWH(IMAGE_WIDTH / 2f, 0f, IMAGE_WIDTH / 2f, IMAGE_HEIGHT.toFloat()),
             Paint().apply { color = RIGHT_COLOR },
@@ -91,6 +107,7 @@ class ImageSizeProcessorWasmJsTest {
         const val HIGH_QUALITY = 95
         const val LOW_QUALITY = 10
         const val MAX_CHANNEL_VALUE = 255
+        const val HALF_ALPHA = 128
         const val JPEG_COLOR_TOLERANCE = 12
         val LEFT_COLOR = Color.makeRGB(200, 60, 20)
         val RIGHT_COLOR = Color.makeRGB(20, 90, 180)
