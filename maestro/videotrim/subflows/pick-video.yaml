@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+---
+- tapOn: "Pick a video"
+- extendedWaitUntil:
+    visible: ${VIDEO}
+    timeout: 15000
+- tapOn: ${VIDEO}
+- runFlow:
+    when:
+      visible: "Done"
+    commands:
+      - tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Use this part"
+    timeout: 90000

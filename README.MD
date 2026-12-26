@@ -48,6 +48,7 @@ Replace `VERSION` with the [latest release](https://central.sonatype.com/artifac
 - [Client Logs (deveng-pinqloq)](#client-logs-deveng-pinqloq)
 - [Crash Reporting (deveng-crash)](#crash-reporting-deveng-crash)
 - [File picker (deveng-filepicker)](#file-picker-deveng-filepicker)
+- [Video trim (deveng-videotrim)](#video-trim-deveng-videotrim)
 - [Web analytics (Google Analytics 4)](#web-analytics-google-analytics-4)
 - [Rewarded ads](#rewarded-ads)
 - [Sample App](#sample-app)
@@ -1195,13 +1196,42 @@ CustomButton(text = "Pick", onClick = pickerLauncher::launch)
 
 - `FilePickerFileType` chooses what can be picked (`Image`, `Video`, `ImageVideo`, `Pdf`, `Custom`, `Extension`, `All`, …).
 - `FilePickerSelectionMode.Single` or `Multiple(maxItems)`.
-- `FilePickerSettings.maxFileSizeBytes` applies on iOS only: a picked asset over the limit is returned without a local copy, with its size, so the app can reject it. On the other platforms the app checks `KmpFile.getSize()` itself.
+- `FilePickerSettings.maxFileSizeBytes` applies on iOS only: a picked asset over the limit is returned without a local copy, with its size, so the app can reject it. Set `isFileOverLimitCopied = true` when the app can still use a file over the limit, for example to trim it: the file is then copied to the app's temporary folder, without loading it into memory. On the other platforms the app checks `KmpFile.getSize()` itself.
 - `KmpFile` gives the name, size and bytes of a picked file (`getName()`, `getSize()`, `readByteArray()`).
 - `rememberFileSaverLauncher` saves a file; on the web it starts a browser download.
 - The fork has no camera source. Taking a photo stays with the core camera APIs (see [Camera](#camera)).
 - On desktop the picker loads a native library from the app's resources (`native/<os>-<arch>/`); the module does not ship it.
 
 Sample: the **Open File Picker Demo** screen in `sample/composeApp`.
+
+---
+
+## Video trim (deveng-videotrim)
+
+`deveng-videotrim` (artifact `global.deveng:videotrim-kmp`) lets the user choose a part of a video and writes that part to a new file. It works on Android and iOS; on desktop and web the screen shows the "unsupported" text. It is its own module so apps that do not trim videos do not pull in its dependencies. The package is `core.videotrim`.
+
+```kotlin
+VideoTrimScreen(
+    sourcePath = pickedFilePath,
+    limits = VideoTrimLimits(maxSizeBytes = 20_000_000, maxDurationMillis = 60_000),
+    texts = VideoTrimTexts(title = "Trim video", /* every text comes from the app */),
+    onTrimmed = { result -> upload(result.filePath) },
+    onClose = { /* the user went back */ },
+)
+```
+
+- `VideoTrimLimits` holds the largest file size and the longest duration. Both are optional. The user cannot continue while the selection is over a limit.
+- `sourcePath` is a file path. On Android a `content://` address also works.
+- `VideoTrimResult.Success` gives the path and size of the new file, the kept time range and the `VideoMetadata` of the source. The app owns the new file and deletes it when it no longer needs it.
+- The new file is always an MP4 with H.264 video and AAC audio. HDR video becomes SDR. The bit rate, and then the picture size, is lowered until the part fits the size limit.
+- The new file holds only the chosen part, and no recording time or location. Read those from `VideoTrimResult.Success.sourceMetadata`.
+- `VideoTrimTheme` changes colors and sizes. The default colors come from `MaterialTheme`; the handles and the play button use the colors of `ButtonTheme`.
+- `rememberVideoTrimmer()` returns the `VideoTrimmer` alone, for apps with their own screen.
+- To trim a video that is larger than the picker's limit, see `isFileOverLimitCopied` in [File picker](#file-picker-deveng-filepicker).
+- On iOS, pick with `imageRepresentationMode = ImageRepresentationMode.Current`. In the default mode the system picker encodes HEVC and HDR videos again before it hands them over, which takes time and replaces the recording time.
+- On Android the system photo picker removes the location from the video it hands over, so `VideoMetadata` has no location for a picked video.
+
+Sample: the **Open Video Trim Demo** screen in `sample/composeApp`.
 
 ---
 

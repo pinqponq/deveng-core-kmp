@@ -2,6 +2,7 @@ package com.deveng.calf.picker
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
@@ -63,10 +64,28 @@ class FilePickerSettingsTest {
         assertNotEquals(base, base.copy(initialDirectory = "/other"))
         assertNotEquals(base, base.copy(imageRepresentationMode = ImageRepresentationMode.Current))
         assertNotEquals(base, base.copy(maxFileSizeBytes = 1L))
+        assertNotEquals(base, base.copy(isFileOverLimitCopied = true))
+        assertNotEquals(base.hashCode(), base.copy(isFileOverLimitCopied = true).hashCode())
         assertNotEquals(base.hashCode(), base.copy(title = "Other").hashCode())
         assertNotEquals(base.hashCode(), base.copy(initialDirectory = "/other").hashCode())
         assertNotEquals(base.hashCode(), base.copy(imageRepresentationMode = ImageRepresentationMode.Current).hashCode())
         assertNotEquals(base.hashCode(), base.copy(maxFileSizeBytes = 1L).hashCode())
+    }
+
+    @Test
+    fun resolveCopyLimit_byDefault_isTheMaxFileSize() {
+        val settings = FilePickerSettings(maxFileSizeBytes = MAX_FILE_SIZE_BYTES)
+
+        assertFalse(settings.isFileOverLimitCopied)
+        assertEquals(MAX_FILE_SIZE_BYTES, settings.sizeLimitForCopyBytes())
+    }
+
+    @Test
+    fun resolveCopyLimit_whenFilesOverLimitAreCopied_isAbsent() {
+        val settings = FilePickerSettings(maxFileSizeBytes = MAX_FILE_SIZE_BYTES, isFileOverLimitCopied = true)
+
+        assertEquals(MAX_FILE_SIZE_BYTES, settings.maxFileSizeBytes)
+        assertNull(settings.sizeLimitForCopyBytes())
     }
 
     private companion object {
