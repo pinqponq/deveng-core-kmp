@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 class PreviewStartProgressTest {
@@ -23,6 +24,15 @@ class PreviewStartProgressTest {
         progress.addBlackDuration(LIMIT * 2)
 
         assertEquals(3.seconds, progress.remainingBlackDuration)
+    }
+
+    @Test
+    fun openAgainWithTheSameConfiguration_isTrueOnlyOnceAndShortensTheNextWait() {
+        assertTrue(progress.openAgainWithTheSameConfiguration())
+
+        assertEquals(3.seconds, progress.remainingBlackDuration)
+        assertFalse(progress.openAgainWithTheSameConfiguration())
+        assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
     }
 
     @Test

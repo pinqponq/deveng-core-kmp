@@ -1,5 +1,6 @@
 package core.domain.camera.controller
 
+import android.hardware.camera2.CameraAccessException
 import android.util.Log
 import android.view.SurfaceView
 import android.view.TextureView
@@ -128,6 +129,12 @@ internal class PreviewStartWatcher(
             if (session.isStreaming(previewView) || !previewView.isShown) continue
             visit.hadSurface = session.hasSurface(previewView)
             visit.addBlackDuration(elapsed, isCausedByTheSession = canSessionBeTheCause(visit))
+            // After an error the camera starts from nothing again, so the time before it says nothing.
+            if (session.cameraState?.type != CameraState.Type.OPEN) visit.forgetSessionBlackDuration()
+            if (visit.isRetryDue(elapsed)) {
+                session.reopen()
+                return
+            }
             if (reopenIfBlack(visit)) return
         }
     }
@@ -137,23 +144,39 @@ internal class PreviewStartWatcher(
             ?.takeIf { error -> error.code == CameraState.ERROR_STREAM_CONFIG && error !== reportedError }
         if (sessionError != null) {
             reportedError = sessionError
-            // The view gave CameraX no surface in time, for example because it was hidden. The phone did not refuse the
-            // session, and CameraX does not try again by itself.
-            val isSurfaceMissing = sessionError.cause is TimeoutException
-            if (!isSurfaceMissing) visit.refusedSessionCount++
-            // One refusal can come from a camera service that just had a problem.
-            if (isSurfaceMissing || visit.refusedSessionCount < REFUSALS_BEFORE_NEXT_CONFIGURATION) {
-                session.reopen()
-                return true
-            }
-            return reportNotStarted(CameraPreviewStartFailureReason.CAMERA_ERROR, canConfigurationHelp = true, cause = sessionError.cause)
+            return retryRefusedSession(visit, sessionError.cause)
         }
         val isSessionBlack = visit.sessionBlackDuration >= progress.remainingBlackDuration
         // While the session can still be the cause, its own limit comes soon and names the next configuration.
         val isWaitReported = !visit.isReported && visit.configurationBlackDuration >= progress.blackDurationLimit &&
             !(progress.isOtherConfigurationLeft && canSessionBeTheCause(visit))
         if (!(isSessionBlack && progress.isOtherConfigurationLeft) && !isWaitReported) return false
+        if (isSessionBlack && progress.isOtherConfigurationLeft && progress.openAgainWithTheSameConfiguration()) {
+            Log.i("CameraK", "Viewfinder is black: opening the camera again with ${progress.configuration}")
+            visit.restartDurations()
+            session.reopen()
+            return true
+        }
         return reportNotStarted(CameraPreviewStartFailureReason.NO_PICTURE, canConfigurationHelp = isSessionBlack, cause = null)
+    }
+
+    /** CameraX does not try a session again by itself after this error. */
+    private fun retryRefusedSession(visit: BlackVisit, cause: Throwable?): Boolean {
+        when (cause) {
+            // The view gave no surface in time, for example because it was hidden.
+            is TimeoutException -> {
+                session.reopen()
+                return true
+            }
+            // The camera is busy or its service has a problem, which no configuration can avoid.
+            is CameraAccessException -> visit.retryAfter(RETRY_WAITS.first())
+            else -> {
+                val wait = RETRY_WAITS.getOrNull(visit.refusedSessionCount++)
+                    ?: return reportNotStarted(CameraPreviewStartFailureReason.CAMERA_ERROR, canConfigurationHelp = true, cause = cause)
+                visit.retryAfter(wait)
+            }
+        }
+        return false
     }
 
     private fun leave() {
@@ -236,7 +259,7 @@ internal class PreviewStartWatcher(
      * service that restarts.
      */
     private fun canSessionBeTheCause(visit: BlackVisit): Boolean =
-        session.cameraState?.type == CameraState.Type.OPEN && visit.hadSurface
+        session.cameraState?.type == CameraState.Type.OPEN && visit.hadSurface && !visit.isRetryPending
 
     private class BlackVisit(val view: String) {
         var blackDuration = Duration.ZERO
@@ -250,7 +273,6 @@ internal class PreviewStartWatcher(
         var sessionBlackDuration = Duration.ZERO
             private set
 
-        /** How often the phone refused the session with the current configuration. */
         var refusedSessionCount = 0
 
         /** From the last check, because a view that leaves the screen has no surface any more when the visit is reported. */
@@ -259,22 +281,46 @@ internal class PreviewStartWatcher(
         /** One report is enough while nothing about the session changes. */
         var isReported = false
 
+        private var retryWait: Duration? = null
+
+        val isRetryPending: Boolean
+            get() = retryWait != null
+
         fun addBlackDuration(duration: Duration, isCausedByTheSession: Boolean) {
             blackDuration += duration
             configurationBlackDuration += duration
             if (isCausedByTheSession) sessionBlackDuration += duration
         }
 
-        fun startNextConfiguration() {
-            isReported = false
+        fun retryAfter(wait: Duration) {
+            retryWait = wait
+        }
+
+        fun isRetryDue(elapsed: Duration): Boolean {
+            val remainingWait = (retryWait ?: return false) - elapsed
+            retryWait = remainingWait.takeIf { wait -> wait.isPositive() }
+            return retryWait == null
+        }
+
+        fun forgetSessionBlackDuration() {
+            sessionBlackDuration = Duration.ZERO
+        }
+
+        fun restartDurations() {
             configurationBlackDuration = Duration.ZERO
             sessionBlackDuration = Duration.ZERO
+        }
+
+        fun startNextConfiguration() {
+            restartDurations()
+            isReported = false
             refusedSessionCount = 0
         }
     }
 
     private companion object {
-        const val REFUSALS_BEFORE_NEXT_CONFIGURATION = 3
+        /** The waits before a refused session is tried again. The refusal after the last one changes the configuration. */
+        val RETRY_WAITS = listOf(1.seconds, 3.seconds)
         val CHECK_INTERVAL = 100.milliseconds
         val LONGEST_CHECK_GAP = 500.milliseconds
         val STALE_PICTURE_LIMIT = 1.seconds

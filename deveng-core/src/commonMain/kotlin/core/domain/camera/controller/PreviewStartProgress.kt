@@ -16,6 +16,7 @@ internal class PreviewStartProgress(
         private set
 
     private var hasShownPicture = false
+    private var isOpenedAgain = false
     private var blackDuration = Duration.ZERO
 
     val isOtherConfigurationLeft: Boolean
@@ -40,6 +41,17 @@ internal class PreviewStartProgress(
         blackDuration = Duration.ZERO
     }
 
+    /**
+     * True once, before the first change: the camera opens again with the same configuration, because a camera service
+     * that hangs looks the same as a configuration the phone cannot show. The next opening gets [SHORTEST_WAIT].
+     */
+    fun openAgainWithTheSameConfiguration(): Boolean {
+        if (isOpenedAgain) return false
+        isOpenedAgain = true
+        blackDuration = blackDurationLimit
+        return true
+    }
+
     /** Without a vendor extension in the failed session, leaving it out would open the same session again. */
     fun moveToNextConfiguration(hadVendorExtension: Boolean): CameraSessionConfiguration? {
         if (!isOtherConfigurationLeft) return null
@@ -55,7 +67,7 @@ internal class PreviewStartProgress(
     }
 
     private companion object {
-        /** The visit in which the configuration changes is black for at least this long, so a slow camera is not taken for a failed one. */
+        /** An opening shorter than this is never enough to call it black, so a slow camera is not taken for a failed one. */
         val SHORTEST_WAIT = 3.seconds
     }
 }
