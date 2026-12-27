@@ -27,7 +27,9 @@ import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
+import androidx.camera.core.CameraInfoUnavailableException
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ExperimentalZeroShutterLag
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
@@ -59,6 +61,7 @@ import androidx.lifecycle.LifecycleOwner
 import core.domain.camera.enums.AspectRatio
 import core.domain.camera.enums.CameraDeviceType
 import core.domain.camera.enums.CameraLens
+import core.domain.camera.enums.CameraSessionConfiguration
 import core.domain.camera.enums.CameraVendorExtension
 import core.domain.camera.enums.Directory
 import core.domain.camera.enums.FlashMode
@@ -67,6 +70,7 @@ import core.domain.camera.enums.QualityPrioritization
 import core.domain.camera.enums.StillCaptureMode
 import core.domain.camera.enums.TorchMode
 import core.domain.camera.plugins.CameraPlugin
+import core.domain.camera.result.CameraPreviewStartResult
 import core.domain.camera.result.ImageCaptureResult
 import core.domain.camera.utils.InvalidConfigurationException
 import core.util.bytearray.toImageBitmap
@@ -95,7 +99,7 @@ import kotlin.coroutines.resumeWithException
 /**
  * Android-specific implementation of [CameraController] using CameraX.
  */
-actual class CameraController(
+actual class CameraController internal constructor(
     val context: Context,
     val lifecycleOwner: LifecycleOwner,
     internal var flashMode: FlashMode,
@@ -108,9 +112,43 @@ actual class CameraController(
     internal var returnFilePath: Boolean,
     internal var aspectRatio: AspectRatio,
     internal var plugins: MutableList<CameraPlugin>,
-    internal var targetResolution: Pair<Int, Int>? = null,
-    internal var targetResolutionFront: Pair<Int, Int>? = null,
+    internal var targetResolution: Pair<Int, Int>?,
+    internal var targetResolutionFront: Pair<Int, Int>?,
+    private val previewStartProgress: PreviewStartProgress,
 ) {
+    constructor(
+        context: Context,
+        lifecycleOwner: LifecycleOwner,
+        flashMode: FlashMode,
+        torchMode: TorchMode,
+        cameraLens: CameraLens,
+        imageFormat: ImageFormat,
+        qualityPriority: QualityPrioritization,
+        directory: Directory,
+        cameraDeviceType: CameraDeviceType,
+        returnFilePath: Boolean,
+        aspectRatio: AspectRatio,
+        plugins: MutableList<CameraPlugin>,
+        targetResolution: Pair<Int, Int>? = null,
+        targetResolutionFront: Pair<Int, Int>? = null,
+    ) : this(
+        context = context,
+        lifecycleOwner = lifecycleOwner,
+        flashMode = flashMode,
+        torchMode = torchMode,
+        cameraLens = cameraLens,
+        imageFormat = imageFormat,
+        qualityPriority = qualityPriority,
+        directory = directory,
+        cameraDeviceType = cameraDeviceType,
+        returnFilePath = returnFilePath,
+        aspectRatio = aspectRatio,
+        plugins = plugins,
+        targetResolution = targetResolution,
+        targetResolutionFront = targetResolutionFront,
+        previewStartProgress = AppPreviewStart.progress,
+    )
+
     actual val usesPhotoCaptureForVideoThumbnail: Boolean = false
 
     private var cameraProvider: ProcessCameraProvider? = null
@@ -156,9 +194,26 @@ actual class CameraController(
 
     private var isVendorExtensionEnabled = true
     private var boundVendorExtension: CameraVendorExtension? = null
+    private var bindCount = 0
+    private var isSessionBound = false
+    private val previewStartWatcher = PreviewStartWatcher(
+        lifecycleOwner = lifecycleOwner,
+        progress = previewStartProgress,
+        session = object : PreviewStartWatcher.Session {
+            override val cameraState: CameraState? get() = camera?.cameraInfo?.cameraState?.value?.takeIf { isSessionBound }
+            override val canVendorExtensionBeTheCause: Boolean get() = boundVendorExtension != null
+            override val view: String get() = "$cameraLens isVideo=$captureModeIsVideo"
+            override fun details(): Map<String, String> = getCameraSessionDetails()
+            override fun reopen() {
+                previewView?.let { view -> bindCamera(view) }
+            }
+        },
+        onResult = { result -> onPreviewStartResult?.invoke(result) },
+    )
 
     actual var onPreviewTapListener: ((Float, Float) -> Unit)? = null
     actual var onPreviewDoubleTapListener: (() -> Unit)? = null
+    actual var onPreviewStartResult: ((CameraPreviewStartResult) -> Unit)? = null
     actual var shouldSuppressTapToFocus: ((Float, Float) -> Boolean)? = null
 
     private val imageCaptureListeners = mutableListOf<(ByteArray) -> Unit>()
@@ -175,6 +230,14 @@ actual class CameraController(
     fun bindCamera(previewView: PreviewView, onCameraReady: () -> Unit = {}) {
         Log.d("CameraK", "==> bindCamera() called for deviceType: $cameraDeviceType")
         this.previewView = previewView
+        val bindNumber = ++bindCount
+        // First, because it can still report the session before.
+        val isWatching = previewStartWatcher.watch(previewView)
+        isSessionBound = false
+        if (!isWatching) {
+            onCameraReady()
+            return
+        }
 
         memoryManager.initialize(context)
 
@@ -183,6 +246,10 @@ actual class CameraController(
             try {
                 val provider = cameraProviderFuture.get()
                 cameraProvider = provider
+                if (previewStartProgress.configuration != CameraSessionConfiguration.FULL) {
+                    completeBinding(previewView, bindNumber, onCameraReady, extensionsManager = null)
+                    return@addListener
+                }
                 val extensionsFuture = ExtensionsManager.getInstanceAsync(context, provider)
                 extensionsFuture.addListener(
                     {
@@ -192,17 +259,17 @@ actual class CameraController(
                             Log.w("CameraK", "ExtensionsManager unavailable: ${e.message}")
                             null
                         }
-                        completeBinding(previewView, onCameraReady, extensionsManager)
+                        completeBinding(previewView, bindNumber, onCameraReady, extensionsManager)
                     },
                     ContextCompat.getMainExecutor(context),
                 )
             } catch (exc: Exception) {
-                endFailedBinding(cause = exc, onCameraReady = onCameraReady)
+                endFailedBinding(cause = exc, bindNumber = bindNumber, onCameraReady = onCameraReady)
             }
         }, ContextCompat.getMainExecutor(context))
     }
 
-    private fun endFailedBinding(cause: Exception, onCameraReady: () -> Unit) {
+    private fun endFailedBinding(cause: Exception, bindNumber: Int, onCameraReady: () -> Unit) {
         Log.e("CameraK", "==> Use case binding failed for $cameraDeviceType: ${cause.message}", cause)
         camera = null
         boundVendorExtension = null
@@ -211,6 +278,15 @@ actual class CameraController(
             onDeviceTypeSwitchTransition?.invoke(false)
         }
         onCameraReady()
+        val isOpenedAgain = bindCount != bindNumber
+        if (!isOpenedAgain) previewStartWatcher.onBindFailed(cause = cause, isCameraAvailable = isSelectedCameraAvailable())
+    }
+
+    private fun isSelectedCameraAvailable(): Boolean = try {
+        cameraProvider?.hasCamera(createCameraSelector()) == true
+    } catch (e: CameraInfoUnavailableException) {
+        Log.w("CameraK", "The phone does not say which cameras it has", e)
+        false
     }
 
     /**
@@ -414,6 +490,7 @@ actual class CameraController(
 
     private fun completeBinding(
         previewView: PreviewView,
+        bindNumber: Int,
         onCameraReady: () -> Unit,
         extensionsManager: ExtensionsManager?,
     ) {
@@ -432,7 +509,9 @@ actual class CameraController(
                 ?: Surface.ROTATION_0
 
             val cameraSelector = createCameraSelector()
-            val vendorExtension = if (isVendorExtensionEnabled) findVendorExtension(cameraSelector, extensionsManager) else null
+            val canUseVendorExtension = isVendorExtensionEnabled &&
+                previewStartProgress.configuration == CameraSessionConfiguration.FULL
+            val vendorExtension = if (canUseVendorExtension) findVendorExtension(cameraSelector, extensionsManager) else null
             val bindSelector = vendorExtension?.selector ?: cameraSelector
             // Probe with the base selector — extension filters can hide 60 fps AE/stream capabilities.
             val videoTargetFps = cameraProvider?.let { pickVideoRecordingTargetFps(it, cameraSelector) } ?: 30
@@ -465,7 +544,8 @@ actual class CameraController(
             val previewBuilder = Preview.Builder()
                 .setResolutionSelector(previewResolutionSelector)
                 .setTargetRotation(displayRotation)
-            if (previewStabilizationEnabled && supportsPreviewStab) {
+            val isBasicSession = previewStartProgress.configuration == CameraSessionConfiguration.BASIC
+            if (previewStabilizationEnabled && supportsPreviewStab && !isBasicSession) {
                 previewBuilder.setPreviewStabilizationEnabled(true)
             }
             applyWideSelfieInterop(previewBuilder)
@@ -564,6 +644,7 @@ actual class CameraController(
                     }
                 }
             }
+            isSessionBound = true
             Log.d("CameraK", "==> Camera successfully bound with deviceType: $cameraDeviceType")
 
             applyImageCaptureFlashAndTorchForCurrentState()
@@ -574,7 +655,7 @@ actual class CameraController(
                 onDeviceTypeSwitchTransition?.invoke(false)
             }
         } catch (exc: Exception) {
-            endFailedBinding(cause = exc, onCameraReady = onCameraReady)
+            endFailedBinding(cause = exc, bindNumber = bindNumber, onCameraReady = onCameraReady)
         }
     }
 
@@ -596,9 +677,20 @@ actual class CameraController(
         cameraReady.await()
     }
 
+    /** Called before the camera closes, because the app removes its listener in between. */
+    internal fun onViewfinderRemoved(removedView: PreviewView) {
+        val isReplaced = removedView !== previewView
+        if (!isReplaced) previewStartWatcher.stop()
+    }
+
     /** Preview stream: [aspectRatio] only so the viewfinder matches the screen layout. */
     private fun createPreviewResolutionSelector(): ResolutionSelector {
         memoryManager.updateMemoryStatus()
+        if (!attachVideoToCameraSession && previewStartProgress.configuration == CameraSessionConfiguration.BASIC) {
+            return ResolutionSelector.Builder()
+                .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+                .build()
+        }
         if (!attachVideoToCameraSession) {
             // Photo-only session: lower preview bandwidth so still capture can exceed 1080p.
             return ResolutionSelector.Builder()
@@ -844,10 +936,14 @@ actual class CameraController(
 
     private fun currentStillCaptureMode(): StillCaptureMode =
         resolveStillCaptureMode(stillCaptureModeOverride, qualityPriority, flashMode)
+            .supportedBy(previewStartProgress.configuration)
 
     actual fun getStillCaptureMode(): StillCaptureMode? = currentStillCaptureMode()
 
     actual fun getVendorExtension(): CameraVendorExtension? = boundVendorExtension
+
+    actual fun startFromSessionConfiguration(configuration: CameraSessionConfiguration) =
+        previewStartProgress.startFrom(configuration)
 
     actual suspend fun setStillCaptureModeOverride(mode: StillCaptureMode?, isVendorExtensionEnabled: Boolean) {
         if (stillCaptureModeOverride == mode && this.isVendorExtensionEnabled == isVendorExtensionEnabled) return
@@ -869,7 +965,9 @@ actual class CameraController(
             .setResolutionSelector(resolutionSelector)
             .setTargetRotation(displayRotation)
         applyWideSelfieInterop(builder)
-        applySilentStillCaptureRequestOptions(builder)
+        if (previewStartProgress.configuration != CameraSessionConfiguration.BASIC) {
+            applySilentStillCaptureRequestOptions(builder)
+        }
         imageCapture = builder.build()
     }
 
@@ -1016,6 +1114,7 @@ actual class CameraController(
             preview?.resolutionInfo?.let { info -> put("viewfinderStreamSize", info.resolution.toString()) }
             imageCapture?.resolutionInfo?.let { info -> put("photoSize", info.resolution.toString()) }
             put("isVideoAttached", attachVideoToCameraSession.toString())
+            put("vendorExtension", boundVendorExtension?.name ?: "NONE")
         } catch (e: Exception) {
             Log.e("CameraK", "Failed to read the camera session details", e)
         }
@@ -1485,6 +1584,7 @@ actual class CameraController(
     }
 
     actual fun stopSession() {
+        previewStartWatcher.stop()
         cameraProvider?.unbindAll()
         memoryManager.clearBufferPools()
     }
@@ -1903,6 +2003,7 @@ actual class CameraController(
      * Should be called when the controller is being destroyed
      */
     actual fun cleanup() {
+        previewStartWatcher.stop()
         activeRecording?.stop()
         activeRecording = null
         registeredAnalyzers.clear()

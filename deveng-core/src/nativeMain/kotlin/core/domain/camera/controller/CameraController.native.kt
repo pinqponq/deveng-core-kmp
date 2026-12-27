@@ -5,6 +5,7 @@ import core.domain.camera.SharedImage
 import core.domain.camera.enums.AspectRatio
 import core.domain.camera.enums.CameraDeviceType
 import core.domain.camera.enums.CameraLens
+import core.domain.camera.enums.CameraSessionConfiguration
 import core.domain.camera.enums.CameraVendorExtension
 import core.domain.camera.enums.Directory
 import core.domain.camera.enums.FlashMode
@@ -13,6 +14,7 @@ import core.domain.camera.enums.QualityPrioritization
 import core.domain.camera.enums.StillCaptureMode
 import core.domain.camera.enums.TorchMode
 import core.domain.camera.plugins.CameraPlugin
+import core.domain.camera.result.CameraPreviewStartResult
 import core.domain.camera.result.ImageCaptureResult
 import core.domain.camera.utils.MemoryManager
 import core.domain.camera.utils.fixOrientation
@@ -129,6 +131,7 @@ actual class CameraController(
 
     actual var onPreviewTapListener: ((Float, Float) -> Unit)? = null
     actual var onPreviewDoubleTapListener: (() -> Unit)? = null
+    actual var onPreviewStartResult: ((CameraPreviewStartResult) -> Unit)? = null
     actual var shouldSuppressTapToFocus: ((Float, Float) -> Boolean)? = null
 
     private val memoryManager = MemoryManager
@@ -797,6 +800,8 @@ actual class CameraController(
     actual suspend fun setStillCaptureModeOverride(mode: StillCaptureMode?, isVendorExtensionEnabled: Boolean) {}
 
     actual fun getVendorExtension(): CameraVendorExtension? = null
+
+    actual fun startFromSessionConfiguration(configuration: CameraSessionConfiguration) = Unit
 
     actual fun applyCaptureModeSessionPreset(isVideoMode: Boolean) {
         IosPreviewDbgLog.logSafe {

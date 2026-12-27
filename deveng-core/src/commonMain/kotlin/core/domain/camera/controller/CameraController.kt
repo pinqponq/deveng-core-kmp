@@ -2,6 +2,7 @@ package core.domain.camera.controller
 
 import core.domain.camera.enums.CameraDeviceType
 import core.domain.camera.enums.CameraLens
+import core.domain.camera.enums.CameraSessionConfiguration
 import core.domain.camera.enums.CameraVendorExtension
 import core.domain.camera.enums.FlashMode
 import core.domain.camera.enums.ImageFormat
@@ -9,6 +10,7 @@ import core.domain.camera.enums.QualityPrioritization
 import core.domain.camera.enums.StillCaptureMode
 import core.domain.camera.enums.TorchMode
 import androidx.compose.ui.graphics.ImageBitmap
+import core.domain.camera.result.CameraPreviewStartResult
 import core.domain.camera.result.ImageCaptureResult
 import core.domain.camera.video.VideoCaptureResult
 import core.domain.camera.video.VideoConfiguration
@@ -267,6 +269,25 @@ expect class CameraController {
      * Android opens the session without one when the camera can record at 60 fps, also in photo mode.
      */
     fun getVendorExtension(): CameraVendorExtension?
+
+    /**
+     * Opens the camera with [configuration], which showed a picture on this phone before, and does not change it when the
+     * viewfinder stays black later. A configuration before the one this app run already moved to is ignored. Call it
+     * before the preview is shown. Only Android uses it.
+     */
+    fun startFromSessionConfiguration(configuration: CameraSessionConfiguration)
+
+    /**
+     * Called on the main thread when the viewfinder shows its first picture. It is also called when the viewfinder stays
+     * black for about 5 seconds, added up over several visits, or 8 when Android first opens the camera again with the
+     * same configuration. Time while the camera is still opening can make it longer.
+     * It is called as well when the user leaves after at least a second without a picture. A camera that cannot be
+     * bound is reported at once, and one that refuses the session at the third refusal. Android then opens the camera
+     * by itself with [CameraPreviewStartResult.NotStarted.nextConfiguration], unless that is null. Only Android calls it.
+     * In Compose, set it in an effect placed before the preview: effects are disposed in reverse order, so the listener
+     * is then still there when the preview closes and reports that it was black.
+     */
+    var onPreviewStartResult: ((CameraPreviewStartResult) -> Unit)?
 
     /**
      * Aligns the native capture session with photo vs video UI mode (iOS: session preset).
