@@ -124,24 +124,29 @@ class PreviewStartWatcherTest {
     }
 
     @Test
-    fun watch_withASessionError_opensTheNextConfigurationAtOnceAndReportsTheErrorOnlyOnce() = withWatcher { scenario ->
-        session.canVendorExtensionBeTheCause = true
+    fun watch_whenThePhoneRefusesTheSessionThreeTimes_opensTheNextConfigurationWithOneReport() = withWatcher { scenario ->
         val cause = IllegalStateException("Session configuration failed")
-        scenario.onActivity {
-            session.cameraState = CameraState.create(
-                CameraState.Type.OPEN,
-                CameraState.StateError.create(CameraState.ERROR_STREAM_CONFIG, cause),
-            )
-        }
-        scenario.passBlackTime(100.milliseconds)
+
+        repeat(2) { scenario.refuseSession(cause) }
+        assertTrue(results.isEmpty)
+        assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
+        assertEquals(2, session.reopenCount)
+        scenario.refuseSession(cause)
 
         val result = awaitNotStarted()
         assertEquals(CameraPreviewStartFailureReason.CAMERA_ERROR, result.reason)
         assertSame(cause, result.cause)
-        assertEquals(CameraSessionConfiguration.WITHOUT_VENDOR_EXTENSION, result.nextConfiguration)
-
-        scenario.passBlackTime(1.seconds)
+        assertEquals(CameraSessionConfiguration.BASIC, result.nextConfiguration)
         assertTrue(results.isEmpty)
+    }
+
+    @Test
+    fun watch_whenARefusedSessionWorksOnTheNextTry_keepsTheConfiguration() = withWatcher { scenario ->
+        scenario.refuseSession(IllegalStateException("The camera service had a problem"))
+
+        session.isStreaming = true
+
+        assertEquals(CameraSessionConfiguration.FULL, awaitStarted().configuration)
         assertEquals(1, session.reopenCount)
     }
 
@@ -252,7 +257,7 @@ class PreviewStartWatcherTest {
         progress.onPictureShown()
 
         scenario.onActivity {
-            session.watcher.onBindFailed(IllegalStateException("bind failed"), isCameraAvailable = true)
+            session.watcher.onBindFailed(IllegalArgumentException("bind failed"), isCameraAvailable = true)
         }
 
         assertNull(awaitNotStarted().nextConfiguration)
@@ -322,14 +327,30 @@ class PreviewStartWatcherTest {
     }
 
     @Test
-    fun watch_whenTheOpenedCameraFails_opensTheNextConfiguration() = withWatcher { scenario ->
-        scenario.passBlackTime(500.milliseconds)
-        val fatalError = CameraState.StateError.create(CameraState.ERROR_CAMERA_FATAL_ERROR)
-        scenario.onActivity { session.cameraState = CameraState.create(CameraState.Type.CLOSED, fatalError) }
+    fun watch_whenTheOpenedCameraServiceRestarts_reportsItAndKeepsTheConfiguration() =
+        assertKeepsTheConfigurationAfter(CameraState.Type.CLOSED, CameraState.ERROR_CAMERA_FATAL_ERROR)
 
-        scenario.passBlackTime(4_500.milliseconds)
+    @Test
+    fun watch_whenTheOpenedCameraHasARecoverableError_reportsItAndKeepsTheConfiguration() =
+        assertKeepsTheConfigurationAfter(CameraState.Type.OPENING, CameraState.ERROR_OTHER_RECOVERABLE_ERROR)
 
-        assertEquals(CameraSessionConfiguration.BASIC, awaitNotStarted().nextConfiguration)
+    @Test
+    fun watch_whenAnotherAppTakesTheOpenedCamera_reportsItAndKeepsTheConfiguration() =
+        assertKeepsTheConfigurationAfter(CameraState.Type.PENDING_OPEN, CameraState.ERROR_CAMERA_IN_USE)
+
+    @Test
+    fun watch_whileThePermissionDialogIsOpen_countsNoTimeAgainstTheConfiguration() = withWatcher { scenario ->
+        // Without the permission the camera cannot open, and CameraX keeps trying.
+        scenario.onActivity { session.cameraState = CameraState.create(CameraState.Type.OPENING) }
+        scenario.passBlackTime(20.seconds)
+        assertNull(awaitNotStarted().nextConfiguration)
+
+        scenario.onActivity { session.cameraState = CameraState.create(CameraState.Type.OPEN) }
+        scenario.passBlackTime(1.seconds)
+        session.isStreaming = true
+
+        assertEquals(CameraSessionConfiguration.FULL, awaitStarted().configuration)
+        assertEquals(0, session.reopenCount)
     }
 
     @Test
@@ -483,10 +504,21 @@ class PreviewStartWatcherTest {
     }
 
     @Test
+    fun onBindFailed_withoutAnUnsupportedConfiguration_keepsTheConfiguration() = withWatcher { scenario ->
+        scenario.onActivity {
+            session.watcher.onBindFailed(cause = IllegalStateException("The camera did not start"), isCameraAvailable = true)
+        }
+
+        assertNull(awaitNotStarted().nextConfiguration)
+        assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
+        assertEquals(0, session.reopenCount)
+    }
+
+    @Test
     fun onBindFailed_afterTheScreenClosed_doesNotOpenTheCamera() = withWatcher { scenario ->
         scenario.onActivity {
             session.watcher.stop()
-            session.watcher.onBindFailed(cause = IllegalStateException("Too late"), isCameraAvailable = true)
+            session.watcher.onBindFailed(cause = IllegalArgumentException("Too late"), isCameraAvailable = true)
         }
 
         assertTrue(results.isEmpty)
@@ -498,6 +530,25 @@ class PreviewStartWatcherTest {
     private suspend fun awaitStreamCheck() {
         while (session.streamChecks.tryReceive().isSuccess) Unit
         repeat(STREAM_CHECKS_OF_TWO_ROUNDS) { withTimeout(RESULT_TIMEOUT) { session.streamChecks.receive() } }
+    }
+
+    private fun assertKeepsTheConfigurationAfter(type: CameraState.Type, errorCode: Int) = withWatcher { scenario ->
+        scenario.passBlackTime(500.milliseconds)
+        val error = CameraState.StateError.create(errorCode)
+        scenario.onActivity { session.cameraState = CameraState.create(type, error) }
+
+        scenario.passBlackTime(20.seconds)
+
+        assertNull(awaitNotStarted().nextConfiguration)
+        assertEquals(CameraSessionConfiguration.FULL, progress.configuration)
+        assertEquals(0, session.reopenCount)
+        assertTrue(results.isEmpty)
+    }
+
+    private suspend fun ActivityScenario<ComponentActivity>.refuseSession(cause: Throwable) {
+        val error = CameraState.StateError.create(CameraState.ERROR_STREAM_CONFIG, cause)
+        onActivity { session.cameraState = CameraState.create(CameraState.Type.OPEN, error) }
+        passBlackTime(100.milliseconds)
     }
 
     private suspend fun awaitStarted(): CameraPreviewStartResult.Started =

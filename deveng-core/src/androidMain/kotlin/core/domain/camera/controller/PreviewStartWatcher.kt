@@ -92,17 +92,23 @@ internal class PreviewStartWatcher(
         watchJob = null
     }
 
-    /** Another configuration cannot open a camera that the phone does not have or does not offer now. */
+    /**
+     * Another configuration helps only when CameraX says that the phone does not support this one, which it does with an
+     * [IllegalArgumentException]. It cannot open a camera that the phone does not have or does not offer now.
+     */
     fun onBindFailed(cause: Exception, isCameraAvailable: Boolean) {
         val isScreenGone = isStopped || lifecycleOwner.lifecycle.currentState == Lifecycle.State.DESTROYED
         if (isScreenGone) return
         watchJob?.cancel()
-        reportNotStarted(CameraPreviewStartFailureReason.BIND_FAILED, canConfigurationHelp = isCameraAvailable, cause = cause)
+        reportNotStarted(
+            reason = CameraPreviewStartFailureReason.BIND_FAILED,
+            canConfigurationHelp = isCameraAvailable && cause is IllegalArgumentException,
+            cause = cause,
+        )
     }
 
     private suspend fun awaitPicture(previewView: PreviewView) {
         val visit = openVisit()
-        visit.hasCameraOpened = false
         val openedAt = timeSource.markNow()
         var checkedAt = openedAt
         // The stream state of the session before can still say STREAMING for a moment.
@@ -133,7 +139,10 @@ internal class PreviewStartWatcher(
             reportedError = sessionError
             // The view gave CameraX no surface in time, for example because it was hidden. The phone did not refuse the
             // session, and CameraX does not try again by itself.
-            if (sessionError.cause is TimeoutException) {
+            val isSurfaceMissing = sessionError.cause is TimeoutException
+            if (!isSurfaceMissing) visit.refusedSessionCount++
+            // One refusal can come from a camera service that just had a problem.
+            if (isSurfaceMissing || visit.refusedSessionCount < REFUSALS_BEFORE_NEXT_CONFIGURATION) {
                 session.reopen()
                 return true
             }
@@ -221,16 +230,12 @@ internal class PreviewStartWatcher(
     private fun openVisit(): BlackVisit = visit ?: BlackVisit(view = session.view).also { newVisit -> visit = newVisit }
 
     /**
-     * False until the camera opened for this session, for example while CameraX starts, another app uses the camera or
-     * the permission is missing. No configuration can avoid that. Later only an open camera, or one that failed by
-     * itself, counts, and only while the view has a surface for the picture.
+     * True only while the camera is open and the view has a surface for the picture. No configuration can avoid the
+     * other causes, for example a slow start, a missing permission, another app that uses the camera, or a camera
+     * service that restarts.
      */
-    private fun canSessionBeTheCause(visit: BlackVisit): Boolean {
-        val cameraState = session.cameraState ?: return false
-        if (cameraState.type == CameraState.Type.OPEN) visit.hasCameraOpened = true
-        val isOpenOrFailed = cameraState.type == CameraState.Type.OPEN || cameraState.error?.code in CAMERA_FAILURE_CODES
-        return visit.hasCameraOpened && isOpenOrFailed && visit.hadSurface
-    }
+    private fun canSessionBeTheCause(visit: BlackVisit): Boolean =
+        session.cameraState?.type == CameraState.Type.OPEN && visit.hadSurface
 
     private class BlackVisit(val view: String) {
         var blackDuration = Duration.ZERO
@@ -244,7 +249,8 @@ internal class PreviewStartWatcher(
         var sessionBlackDuration = Duration.ZERO
             private set
 
-        var hasCameraOpened = false
+        /** How often the phone refused the session with the current configuration. */
+        var refusedSessionCount = 0
 
         /** From the last check, because a view that leaves the screen has no surface any more when the visit is reported. */
         var hadSurface = false
@@ -262,14 +268,12 @@ internal class PreviewStartWatcher(
             isReported = false
             configurationBlackDuration = Duration.ZERO
             sessionBlackDuration = Duration.ZERO
+            refusedSessionCount = 0
         }
     }
 
     private companion object {
-        val CAMERA_FAILURE_CODES = setOf(
-            CameraState.ERROR_OTHER_RECOVERABLE_ERROR,
-            CameraState.ERROR_CAMERA_FATAL_ERROR,
-        )
+        const val REFUSALS_BEFORE_NEXT_CONFIGURATION = 3
         val CHECK_INTERVAL = 100.milliseconds
         val LONGEST_CHECK_GAP = 500.milliseconds
         val STALE_PICTURE_LIMIT = 1.seconds
