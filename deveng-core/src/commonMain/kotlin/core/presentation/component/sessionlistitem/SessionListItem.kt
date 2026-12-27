@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,6 +26,9 @@ import core.presentation.theme.CoreMediumTextStyle
 import core.presentation.theme.CoreRegularTextStyle
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+
+private val PROGRESS_SIZE = 20.dp
+private val PROGRESS_STROKE_WIDTH = 2.dp
 
 /**
  * List row for one open session of a user: the device or browser, a short description and a button that ends it.
@@ -44,6 +48,9 @@ import org.jetbrains.compose.resources.painterResource
  * @param contentPadding Padding inside the row.
  * @param iconSize Width and height of the icon.
  * @param contentSpacing Space between the icon, the texts and the button.
+ * @param textSpacing Space between the title and the description.
+ * @param isEndSessionInProgress Whether the session is being ended. The button then shows a progress indicator
+ * and cannot be clicked.
  */
 @Composable
 fun SessionListItem(
@@ -61,7 +68,9 @@ fun SessionListItem(
     descriptionTextStyle: TextStyle = CoreRegularTextStyle().copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
     contentPadding: PaddingValues = PaddingValues(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
     iconSize: Dp = 24.dp,
-    contentSpacing: Dp = 12.dp
+    contentSpacing: Dp = 12.dp,
+    textSpacing: Dp = 2.dp,
+    isEndSessionInProgress: Boolean = false
 ) {
     Row(
         modifier = modifier
@@ -82,17 +91,25 @@ fun SessionListItem(
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(textSpacing)
         ) {
             Text(text = title, style = titleTextStyle)
             Text(text = description, style = descriptionTextStyle)
         }
 
-        TextButton(onClick = onEndSessionClick) {
-            Text(
-                text = endSessionText,
-                style = titleTextStyle.copy(color = endSessionTextColor)
-            )
+        TextButton(onClick = onEndSessionClick, enabled = !isEndSessionInProgress) {
+            if (isEndSessionInProgress) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(PROGRESS_SIZE),
+                    color = endSessionTextColor,
+                    strokeWidth = PROGRESS_STROKE_WIDTH
+                )
+            } else {
+                Text(
+                    text = endSessionText,
+                    style = titleTextStyle.copy(color = endSessionTextColor)
+                )
+            }
         }
     }
 }

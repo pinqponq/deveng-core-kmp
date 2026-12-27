@@ -3,10 +3,12 @@ package core.presentation.component.sessionlistitem
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -36,6 +38,24 @@ class SessionListItemTest {
         onNodeWithText(END_SESSION).performClick()
 
         assertEquals(1, clickCount)
+    }
+
+    @Test
+    fun showItem_whileSessionIsEnding_replacesButtonTextWithProgress() = runComposeUiTest {
+        setContent {
+            AppTheme {
+                SessionListItem(
+                    title = TITLE,
+                    description = DESCRIPTION,
+                    endSessionText = END_SESSION,
+                    onEndSessionClick = {},
+                    isEndSessionInProgress = true
+                )
+            }
+        }
+
+        onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertExists()
+        onNodeWithText(END_SESSION).assertDoesNotExist()
     }
 
     @Test

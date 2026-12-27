@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import core.domain.camera.compose.CameraKScreen
+import core.domain.camera.compose.DefaultLoadingScreen
 import core.domain.camera.compose.rememberCameraKState
 import core.domain.camera.enums.CameraLens
 import core.domain.camera.state.CameraConfiguration
@@ -44,6 +45,7 @@ import kotlinx.coroutines.flow.filterIsInstance
  *   [DefaultScannerOverlay] (centered viewfinder + scrim). Pass a no-op lambda to disable.
  * @param config Camera configuration. Defaults to back-lens, auto-everything.
  * @param scannerConfig Throttling / pause-on-first-scan behavior for the plugin.
+ * @param loadingContent Content shown while the camera starts.
  */
 @Composable
 fun QrScannerView(
@@ -52,6 +54,7 @@ fun QrScannerView(
     overlay: @Composable () -> Unit = { DefaultScannerOverlay() },
     config: CameraConfiguration = CameraConfiguration(cameraLens = CameraLens.BACK),
     scannerConfig: QrScannerConfig = QrScannerConfig(),
+    loadingContent: @Composable () -> Unit = { DefaultLoadingScreen() },
 ) {
     val plugin = remember(scannerConfig) { QrScannerPlugin(scannerConfig) }
     val currentOnScan by rememberUpdatedState(onQrScanned)
@@ -79,6 +82,7 @@ fun QrScannerView(
     CameraKScreen(
         modifier = modifier,
         cameraState = cameraState,
+        loadingContent = loadingContent,
         showPreview = true,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
