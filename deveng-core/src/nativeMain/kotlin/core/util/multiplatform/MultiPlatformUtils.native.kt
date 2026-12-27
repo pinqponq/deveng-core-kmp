@@ -62,7 +62,11 @@ actual class MultiPlatformUtils {
         val urlString = "http://maps.apple.com/?ll=$latitude,$longitude"
         val url = NSURL(string = urlString)
 
-        UIApplication.sharedApplication.openURL(url)
+        UIApplication.sharedApplication.openURL(
+            url,
+            options = emptyMap<Any?, Any>(),
+            completionHandler = null
+        )
     }
 
     actual fun openUrl(url: String) {

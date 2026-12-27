@@ -6,7 +6,7 @@ android-compileSdk = "37"
 android-compileSdkMinor = "1"
 app-version-major = "1"
 app-version-code = "7"
-app-minor-version = "148"
+app-minor-version = "149"
 
 androidx-activityCompose = "1.12.2"
 androidx-documentfile = "1.0.1"
