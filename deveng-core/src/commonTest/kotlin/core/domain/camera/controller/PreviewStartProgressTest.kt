@@ -5,7 +5,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 class PreviewStartProgressTest {
@@ -13,21 +12,17 @@ class PreviewStartProgressTest {
     private val progress = PreviewStartProgress(blackDurationLimit = LIMIT)
 
     @Test
-    fun addBlackDuration_overSeveralVisits_reachesTheLimit() {
-        progress.addBlackDuration(2.seconds)
-        assertEquals(3.seconds, progress.remainingBlackDuration)
-        assertFalse(progress.isBlackDurationLimitReached)
+    fun addBlackDuration_afterAShortVisit_leavesTheRestOfTheLimit() {
+        progress.addBlackDuration(1.seconds)
 
-        progress.addBlackDuration(3.seconds)
-
-        assertTrue(progress.isBlackDurationLimitReached)
+        assertEquals(4.seconds, progress.remainingBlackDuration)
     }
 
     @Test
     fun remainingBlackDuration_afterTheLimit_stillGivesTheCameraTimeToOpen() {
         progress.addBlackDuration(LIMIT * 2)
 
-        assertEquals(2.seconds, progress.remainingBlackDuration)
+        assertEquals(3.seconds, progress.remainingBlackDuration)
     }
 
     @Test

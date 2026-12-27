@@ -165,7 +165,8 @@ internal class PreviewStartWatcher(
         report(
             visit = visit,
             reason = CameraPreviewStartFailureReason.LEFT_BEFORE_PICTURE,
-            canConfigurationHelp = progress.isBlackDurationLimitReached,
+            // A user who leaves early says nothing about the camera. The next visit still has to stay black for a while.
+            canConfigurationHelp = false,
             cause = null,
         )
     }

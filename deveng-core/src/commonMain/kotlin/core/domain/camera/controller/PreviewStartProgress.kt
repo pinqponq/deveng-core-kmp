@@ -24,9 +24,6 @@ internal class PreviewStartProgress(
     val remainingBlackDuration: Duration
         get() = (blackDurationLimit - blackDuration).coerceAtLeast(SHORTEST_WAIT)
 
-    val isBlackDurationLimitReached: Boolean
-        get() = blackDuration >= blackDurationLimit
-
     /** Starts from a configuration that showed a picture before. It never goes back to one that already failed. */
     fun startFrom(configuration: CameraSessionConfiguration) {
         if (configuration < this.configuration) return
@@ -58,7 +55,7 @@ internal class PreviewStartProgress(
     }
 
     private companion object {
-        /** Every opening gets at least this long, because the camera needs time to open. */
-        val SHORTEST_WAIT = 2.seconds
+        /** The visit in which the configuration changes is black for at least this long, so a slow camera is not taken for a failed one. */
+        val SHORTEST_WAIT = 3.seconds
     }
 }

@@ -80,18 +80,22 @@ class PreviewStartWatcherTest {
     }
 
     @Test
-    fun watch_whenBlackVisitsAddUpToTheLimit_opensTheNextConfigurationOnTheNextVisit() = withWatcher { scenario ->
-        repeat(3) {
+    fun watch_afterManyShortBlackVisits_changesTheConfigurationOnlyInAVisitOfThreeSeconds() = withWatcher { scenario ->
+        repeat(4) {
             scenario.moveToState(Lifecycle.State.RESUMED)
-            scenario.passBlackTime(1_900.milliseconds)
+            scenario.passBlackTime(2.seconds)
             scenario.moveToState(Lifecycle.State.CREATED)
         }
+        val visits = List(4) { awaitNotStarted() }
+        assertEquals(List(4) { CameraPreviewStartFailureReason.LEFT_BEFORE_PICTURE }, visits.map { result -> result.reason })
+        assertEquals(List(4) { null }, visits.map { result -> result.nextConfiguration })
 
-        val visits = List(3) { awaitNotStarted() }
-        assertEquals(List(3) { CameraPreviewStartFailureReason.LEFT_BEFORE_PICTURE }, visits.map { result -> result.reason })
-        assertEquals(listOf(null, null, CameraSessionConfiguration.BASIC), visits.map { result -> result.nextConfiguration })
-        assertEquals(1_900.milliseconds, visits.last().blackDuration)
         scenario.moveToState(Lifecycle.State.RESUMED)
+        scenario.passBlackTime(2_900.milliseconds)
+        assertTrue(results.isEmpty)
+        scenario.passBlackTime(100.milliseconds)
+
+        assertEquals(CameraSessionConfiguration.BASIC, awaitNotStarted().nextConfiguration)
         assertEquals(1, session.reopenCount)
     }
 
