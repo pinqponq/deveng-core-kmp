@@ -1,6 +1,7 @@
 package core.domain.camera.controller
 
 import android.graphics.SurfaceTexture
+import android.hardware.camera2.CameraAccessException
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
@@ -50,12 +51,14 @@ class PreviewStartWatcherTest {
     fun watch_withABlackViewfinder_opensTheCameraWithEveryConfigurationAndThenStops() = withWatcher { scenario ->
         session.canVendorExtensionBeTheCause = true
 
-        scenario.passBlackTime(5.seconds)
-        assertTrue(results.isEmpty)
-        val notStarted = List(3) { index ->
-            scenario.passBlackTime(if (index == 0) 3.seconds else 5.seconds)
+        val changes = List(2) {
+            scenario.passBlackTime(5.seconds)
+            assertTrue(results.isEmpty)
+            scenario.passBlackTime(3.seconds)
             awaitNotStarted()
         }
+        scenario.passBlackTime(5.seconds)
+        val notStarted = changes + awaitNotStarted()
 
         assertEquals(List(3) { CameraPreviewStartFailureReason.NO_PICTURE }, notStarted.map { result -> result.reason })
         assertEquals(
@@ -66,8 +69,8 @@ class PreviewStartWatcherTest {
             ),
             notStarted.map { result -> result.configuration to result.nextConfiguration },
         )
-        assertEquals(3, session.reopenCount)
-        assertEquals(18.seconds, notStarted.last().blackDuration)
+        assertEquals(4, session.reopenCount)
+        assertEquals(21.seconds, notStarted.last().blackDuration)
     }
 
     @Test
@@ -192,15 +195,18 @@ class PreviewStartWatcherTest {
             CameraAccessExceptionCompat.CAMERA_DISCONNECTED,
             CameraAccessExceptionCompat.CAMERA_ERROR,
         )
-        for (reason in reasons) {
-            scenario.refuseSession(CameraAccessExceptionCompat(reason))
+        // Android wraps the reason when the camera is taken while the session is configured.
+        val busyWhileConfiguring = IllegalStateException("Busy", CameraAccessException(CameraAccessException.CAMERA_IN_USE))
+        val causes = reasons.map(::CameraAccessExceptionCompat) + List(3) { busyWhileConfiguring }
+        for (cause in causes) {
+            scenario.refuseSession(cause)
             scenario.passBlackTime(1.seconds)
         }
         session.isStreaming = true
 
         assertNull(awaitNotStarted().nextConfiguration)
         assertEquals(CameraSessionConfiguration.FULL, awaitStarted().configuration)
-        assertEquals(reasons.size, session.reopenCount)
+        assertEquals(causes.size, session.reopenCount)
     }
 
     @Test

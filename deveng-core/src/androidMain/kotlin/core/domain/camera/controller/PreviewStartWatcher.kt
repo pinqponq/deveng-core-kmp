@@ -1,6 +1,7 @@
 package core.domain.camera.controller
 
 import android.annotation.SuppressLint
+import android.hardware.camera2.CameraAccessException
 import android.util.Log
 import android.view.SurfaceView
 import android.view.TextureView
@@ -165,14 +166,14 @@ internal class PreviewStartWatcher(
     /** CameraX does not try a session again by itself after this error. */
     @SuppressLint("RestrictedApi") // CameraX has no public type for the reason of a refused session.
     private fun retryRefusedSession(visit: BlackVisit, cause: Throwable?): Boolean {
-        when (cause) {
+        when {
             // The view gave no surface in time, for example because it was hidden.
-            is TimeoutException -> {
+            cause is TimeoutException -> {
                 session.reopen()
                 return true
             }
             // The camera is busy, disconnected or its service has a problem. It is reported, but never changes the configuration.
-            is CameraAccessExceptionCompat -> visit.retryAfter(RETRY_WAITS.first())
+            cause is CameraAccessExceptionCompat || cause?.cause is CameraAccessException -> visit.retryAfter(RETRY_WAITS.first())
             else -> {
                 val wait = RETRY_WAITS.getOrNull(visit.refusedSessionCount++)
                     ?: return reportNotStarted(CameraPreviewStartFailureReason.CAMERA_ERROR, canConfigurationHelp = true, cause = cause)

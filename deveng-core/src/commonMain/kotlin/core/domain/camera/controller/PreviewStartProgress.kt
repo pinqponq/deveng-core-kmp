@@ -42,7 +42,7 @@ internal class PreviewStartProgress(
     }
 
     /**
-     * True the first time: the camera opens again with the same configuration, because a camera service that hangs looks
+     * True the first time for each configuration: the camera opens again with the same configuration, because a camera service that hangs looks
      * the same as a configuration the phone cannot show. Only when that opening is black for [SHORTEST_WAIT] too, without
      * an error and without the user leaving, does the configuration change.
      */
@@ -75,6 +75,7 @@ internal class PreviewStartProgress(
             CameraSessionConfiguration.BASIC -> return null
         }
         configuration = next
+        isOpenedAgain = false
         return next
     }
 

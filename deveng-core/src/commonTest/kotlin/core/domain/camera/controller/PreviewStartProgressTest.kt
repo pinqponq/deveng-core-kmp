@@ -36,6 +36,16 @@ class PreviewStartProgressTest {
     }
 
     @Test
+    fun moveToNextConfiguration_afterTheSecondOpening_opensTheNextConfigurationTwiceToo() {
+        progress.openAgainWithTheSameConfiguration()
+
+        progress.moveToNextConfiguration(hadVendorExtension = true)
+
+        assertEquals(LIMIT, progress.remainingBlackDuration)
+        assertTrue(progress.openAgainWithTheSameConfiguration())
+    }
+
+    @Test
     fun onCameraError_afterTheSecondOpening_startsFromTheFullLimitAgain() {
         progress.openAgainWithTheSameConfiguration()
 
