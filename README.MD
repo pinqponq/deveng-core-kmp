@@ -242,7 +242,7 @@ AppTheme(
 - **Layout:** `CustomHeader`, `RoundedSurface`, `LabeledSlot`, `Slot`, `ChipItem`
 - **Lists & selection:** `OptionItemList`, `OptionItemLazyListDialog`, `OptionItemMultiSelectLazyListDialog`, `CustomDropDownMenu`
 - **Navigation:** `NavigationMenu` (horizontal, expanded, collapsed, bottom bar, side bar; see [NavigationMenu bar modes](#navigationmenu-bar-modes))
-- **Feedback:** `RatingRow`, `ProgressIndicatorBars`, `JsonViewer`, `CustomQrCodeView` (see [CustomQrCodeView](#customqrcodeview))
+- **Feedback:** `RatingRow`, `ProgressIndicatorBars`, `JsonViewer`, `CustomQrCodeView` (see [CustomQrCodeView](#customqrcodeview)), `QrCodePanel` (see [QrCodePanel and SessionListItem](#qrcodepanel-and-sessionlistitem))
 - **Swipe stack:** `SwipeCards`, `SwipeCardsState`, `rememberSwipeCardsState`, `SwipeCardsScope`; optional left/right/revert icon buttons; use `pendingRevertKey` when the list updates so the revert button stays visible (see [SwipeCards](#swipecards))
 - **Scrolling:** `PaginatedListView`, `ScrollbarWithScrollState`, `ScrollbarWithLazyListState`, `ScrollToEdgeButton` (optional `unreadCount` badge: hidden at 0, shows `999+` above 999; badge colors and size in `scrollToEdgeButton` theme; demo: "Scroll To Edge" in the sample app)
 - **Cards and content dialogs:** `PromoTwoButtonCard`, `NotificationPermissionDialog`, `ScrollableContentDialog`, `EmailDisplayField`, `MediaViewerHeader` (see [Layout values in component themes](#layout-values-in-component-themes))
@@ -401,6 +401,35 @@ AppTheme(
 ```
 
 When you use `overlayContent`, prefer a backdrop sized to your logo's natural aspect ratio (a rounded pill or circle) rather than filling the whole overlay square — this hides only the QR pixels actually under the logo and reads cleaner. See the sample app's `QrGeneratorDemoScreen` for a worked example.
+
+### QrCodePanel and SessionListItem
+
+Two pieces for signing in with a QR code and managing the open sessions. The app passes every text.
+
+- `QrCodePanel` (`core.presentation.component.qrcode`) shows a QR code with the light margin a scanner needs. It shows a progress indicator while `data` is null. `coverContent` hides the code behind a message and a button, for example when the code has expired. The panel keeps its size in every state.
+- `SessionListItem` (`core.presentation.component.sessionlistitem`) is a list row with the device or browser, a description and a button that ends the session. While `isEndSessionInProgress` is true, the button shows a progress indicator and cannot be clicked.
+- `QrScannerView` (`core.domain.camera.scanner`) reads the code on the phone. `loadingContent` replaces what it shows while the camera starts.
+
+```kotlin
+QrCodePanel(
+    data = signInCode,
+    contentDescription = "Sign-in code",
+    coverContent = if (isCodeExpired) {
+        { ExpiredCodeMessage(onNewCodeClick = onNewCodeClick) }
+    } else {
+        null
+    }
+)
+
+SessionListItem(
+    title = "Chrome, Windows",
+    description = "Last used today",
+    endSessionText = "Sign out",
+    onEndSessionClick = onEndSessionClick
+)
+```
+
+The sample app shows the panel and the row on the "QR Sign-in Demo" screen.
 
 ### Atmosphere: CRT screen, swirl background and vortex
 

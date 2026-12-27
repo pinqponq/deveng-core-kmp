@@ -390,6 +390,7 @@ internal fun App() {
         var showAtmosphereScreen by remember { mutableStateOf(false) }
         var showPushNotificationsScreen by remember { mutableStateOf(false) }
         var showJwtClaimsScreen by remember { mutableStateOf(false) }
+        var showQrSignInScreen by remember { mutableStateOf(false) }
         var showPlatformConfigScreen by remember { mutableStateOf(false) }
         var showAuthSessionScreen by remember { mutableStateOf(false) }
         var showBaseViewModelScreen by remember { mutableStateOf(false) }
@@ -401,6 +402,7 @@ internal fun App() {
         when {
             showRewardedAdScreen -> RewardedAdDemoScreen(onBack = { showRewardedAdScreen = false })
             showJwtClaimsScreen -> JwtClaimsDemoScreen(onBack = { showJwtClaimsScreen = false })
+            showQrSignInScreen -> QrSignInDemoScreen(onBack = { showQrSignInScreen = false })
             showPlatformConfigScreen -> PlatformConfigDemoScreen(onBack = { showPlatformConfigScreen = false })
             showAuthSessionScreen -> AuthSessionDemoScreen(onBack = { showAuthSessionScreen = false })
             showBaseViewModelScreen -> BaseViewModelDemoScreen(onBack = { showBaseViewModelScreen = false })
@@ -437,6 +439,7 @@ internal fun App() {
                 onOpenAtmosphere = { showAtmosphereScreen = true },
                 onOpenPushNotifications = { showPushNotificationsScreen = true },
                 onOpenJwtClaims = { showJwtClaimsScreen = true },
+                onOpenQrSignIn = { showQrSignInScreen = true },
                 onOpenPlatformConfig = { showPlatformConfigScreen = true },
                 onOpenAuthSession = { showAuthSessionScreen = true },
                 onOpenBaseViewModel = { showBaseViewModelScreen = true },
@@ -879,6 +882,7 @@ private fun ThemingDemo(
     onOpenAtmosphere: () -> Unit = {},
     onOpenPushNotifications: () -> Unit = {},
     onOpenJwtClaims: () -> Unit = {},
+    onOpenQrSignIn: () -> Unit = {},
     onOpenPlatformConfig: () -> Unit = {},
     onOpenAuthSession: () -> Unit = {},
     onOpenBaseViewModel: () -> Unit = {},
@@ -1358,6 +1362,13 @@ private fun ThemingDemo(
                             text = "Open JWT Claims Demo",
                             containerColor = Color(0xFF37474F),
                             onClick = onOpenJwtClaims
+                        )
+
+                        CustomButton(
+                            modifier = launcherButtonModifier,
+                            text = "Open QR Sign-in Demo",
+                            containerColor = Color(0xFF00695C),
+                            onClick = onOpenQrSignIn
                         )
 
                         CustomButton(
@@ -2874,6 +2885,7 @@ private fun QrScannerDemoScreen(onBack: () -> Unit) {
                         onQrScanned = { code -> lastScannedCode = code },
                         scannerConfig = QrScannerConfig(scanThrottleMs = 1500L),
                         modifier = Modifier.fillMaxSize(),
+                        loadingContent = { ScannerLoadingDemo() },
                     )
 
                     Button(
@@ -2908,5 +2920,12 @@ private fun QrScannerDemoScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ScannerLoadingDemo() {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(text = "The camera is starting")
     }
 }
