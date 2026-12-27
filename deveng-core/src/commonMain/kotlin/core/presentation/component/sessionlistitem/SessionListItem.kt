@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import core.presentation.theme.CoreMediumTextStyle
 import core.presentation.theme.CoreRegularTextStyle
@@ -41,6 +42,8 @@ import org.jetbrains.compose.resources.painterResource
  * @param titleTextStyle Text style of the title.
  * @param descriptionTextStyle Text style of the description.
  * @param contentPadding Padding inside the row.
+ * @param iconSize Width and height of the icon.
+ * @param contentSpacing Space between the icon, the texts and the button.
  */
 @Composable
 fun SessionListItem(
@@ -56,7 +59,9 @@ fun SessionListItem(
     endSessionTextColor: Color = MaterialTheme.colorScheme.error,
     titleTextStyle: TextStyle = CoreMediumTextStyle().copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
     descriptionTextStyle: TextStyle = CoreRegularTextStyle().copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
-    contentPadding: PaddingValues = PaddingValues(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp)
+    contentPadding: PaddingValues = PaddingValues(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
+    iconSize: Dp = 24.dp,
+    contentSpacing: Dp = 12.dp
 ) {
     Row(
         modifier = modifier
@@ -64,11 +69,11 @@ fun SessionListItem(
             .background(color = containerColor, shape = shape)
             .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(contentSpacing)
     ) {
         if (icon != null) {
             Icon(
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(iconSize),
                 painter = painterResource(icon),
                 contentDescription = null,
                 tint = iconTint

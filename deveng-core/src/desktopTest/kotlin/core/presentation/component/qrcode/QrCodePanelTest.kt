@@ -1,5 +1,7 @@
 package core.presentation.component.qrcode
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
@@ -16,10 +18,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import core.presentation.component.Slot
 import core.presentation.theme.AppTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class QrCodePanelTest {
@@ -78,11 +84,39 @@ class QrCodePanelTest {
         onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
     }
 
+    @Test
+    fun showPanel_withLessSpaceThanItNeeds_shrinksTheCodeAndKeepsTheMargin() = runComposeUiTest {
+        setContent {
+            AppTheme {
+                Box(modifier = Modifier.size(width = NARROW_WIDTH, height = 600.dp)) {
+                    QrCodePanel(
+                        data = CODE,
+                        modifier = Modifier.testTag(PANEL_TAG),
+                        contentDescription = CODE_DESCRIPTION,
+                        contentPadding = MARGIN
+                    )
+                }
+            }
+        }
+
+        val panel = onNodeWithTag(PANEL_TAG).getUnclippedBoundsInRoot()
+        val code = onNodeWithContentDescription(CODE_DESCRIPTION).getUnclippedBoundsInRoot()
+
+        assertEquals(NARROW_WIDTH, panel.width)
+        assertEquals(NARROW_WIDTH, panel.height)
+        assertTrue(code.left - panel.left >= MARGIN)
+        assertTrue(panel.right - code.right >= MARGIN)
+        assertTrue(code.top - panel.top >= MARGIN)
+        assertTrue(panel.bottom - code.bottom >= MARGIN)
+    }
+
     private fun coverButton(onClick: () -> Unit): Slot = {
         TextButton(onClick = onClick) { Text(text = COVER_BUTTON) }
     }
 
     private companion object {
+        val NARROW_WIDTH = 272.dp
+        val MARGIN = 24.dp
         const val PANEL_TAG = "panel"
         const val CODE = "sign-in-code"
         const val CODE_DESCRIPTION = "Sign-in code"
