@@ -67,7 +67,11 @@ actual class MultiPlatformUtils {
 
     actual fun openUrl(url: String) {
         NSURL.URLWithString(url)?.let { nsUrl ->
-            UIApplication.sharedApplication.openURL(nsUrl)
+            UIApplication.sharedApplication.openURL(
+                nsUrl,
+                options = emptyMap<Any?, Any>(),
+                completionHandler = null
+            )
         }
     }
 
