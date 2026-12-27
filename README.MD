@@ -407,7 +407,8 @@ When you use `overlayContent`, prefer a backdrop sized to your logo's natural as
 Two pieces for signing in with a QR code and managing the open sessions. The app passes every text.
 
 - `QrCodePanel` (`core.presentation.component.qrcode`) shows a QR code with the light margin a scanner needs. It shows a progress indicator while `data` is null. `coverContent` hides the code behind a message and a button, for example when the code has expired. The panel keeps its size in every state.
-- `SessionListItem` (`core.presentation.component.sessionlistitem`) is a list row with the device or browser, a description and a button that ends the session.
+- `SessionListItem` (`core.presentation.component.sessionlistitem`) is a list row with the device or browser, a description and a button that ends the session. While `isEndSessionInProgress` is true, the button shows a progress indicator and cannot be clicked.
+- `QrScannerView` (`core.domain.camera.scanner`) reads the code on the phone. `loadingContent` and `errorContent` replace what it shows while the camera starts and when the camera cannot be opened.
 
 ```kotlin
 QrCodePanel(
@@ -428,7 +429,7 @@ SessionListItem(
 )
 ```
 
-The sample app shows both on the "QR Sign-in Demo" screen.
+The sample app shows the panel and the row on the "QR Sign-in Demo" screen.
 
 ### Atmosphere: CRT screen, swirl background and vortex
 

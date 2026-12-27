@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -61,7 +62,7 @@ fun DefaultScannerOverlay(
             }
             drawPath(path = scrimPath, color = scrimColor)
 
-            val bracketLength = side * 0.12f
+            val bracketLength = max(side * 0.12f, cornerRadius)
             val strokeWidth = 4.dp.toPx()
             val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             val left = topLeft.x
@@ -69,42 +70,29 @@ fun DefaultScannerOverlay(
             val right = topLeft.x + side
             val bottom = topLeft.y + side
 
-            drawPath(
-                path = Path().apply {
-                    moveTo(left, top + bracketLength)
-                    lineTo(left, top)
-                    lineTo(left + bracketLength, top)
-                },
-                color = cornerColor,
-                style = stroke,
-            )
-            drawPath(
-                path = Path().apply {
-                    moveTo(right - bracketLength, top)
-                    lineTo(right, top)
-                    lineTo(right, top + bracketLength)
-                },
-                color = cornerColor,
-                style = stroke,
-            )
-            drawPath(
-                path = Path().apply {
-                    moveTo(left, bottom - bracketLength)
-                    lineTo(left, bottom)
-                    lineTo(left + bracketLength, bottom)
-                },
-                color = cornerColor,
-                style = stroke,
-            )
-            drawPath(
-                path = Path().apply {
-                    moveTo(right - bracketLength, bottom)
-                    lineTo(right, bottom)
-                    lineTo(right, bottom - bracketLength)
-                },
-                color = cornerColor,
-                style = stroke,
-            )
+            // Each bracket follows the rounded corner of the cutout.
+            val bracketPath = Path().apply {
+                moveTo(left, top + bracketLength)
+                lineTo(left, top + cornerRadius)
+                quadraticTo(left, top, left + cornerRadius, top)
+                lineTo(left + bracketLength, top)
+
+                moveTo(right - bracketLength, top)
+                lineTo(right - cornerRadius, top)
+                quadraticTo(right, top, right, top + cornerRadius)
+                lineTo(right, top + bracketLength)
+
+                moveTo(left, bottom - bracketLength)
+                lineTo(left, bottom - cornerRadius)
+                quadraticTo(left, bottom, left + cornerRadius, bottom)
+                lineTo(left + bracketLength, bottom)
+
+                moveTo(right - bracketLength, bottom)
+                lineTo(right - cornerRadius, bottom)
+                quadraticTo(right, bottom, right, bottom - cornerRadius)
+                lineTo(right, bottom - bracketLength)
+            }
+            drawPath(path = bracketPath, color = cornerColor, style = stroke)
         }
     }
 }

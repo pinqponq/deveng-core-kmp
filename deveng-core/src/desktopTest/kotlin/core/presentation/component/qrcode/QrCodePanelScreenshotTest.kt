@@ -32,13 +32,16 @@ class QrCodePanelScreenshotTest {
         coverContent = { Text(text = "This code is no longer valid", color = Color.Black) }
     )
 
-    private fun capturePanel(name: String, coverContent: Slot?) =
+    @Test
+    fun missingCode_matchesBaseline() = capturePanel(name = "qr_code_panel_loading", data = null, coverContent = null)
+
+    private fun capturePanel(name: String, coverContent: Slot?, data: String? = "sign-in-code") =
         runDesktopComposeUiTest(width = CANVAS_SIZE_PX, height = CANVAS_SIZE_PX) {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(density = SCREENSHOT_DENSITY)) {
                     AppTheme(darkTheme = true) {
                         Box(modifier = Modifier.background(Color.DarkGray).padding(16.dp)) {
-                            QrCodePanel(data = "sign-in-code", coverContent = coverContent)
+                            QrCodePanel(data = data, coverContent = coverContent)
                         }
                     }
                 }

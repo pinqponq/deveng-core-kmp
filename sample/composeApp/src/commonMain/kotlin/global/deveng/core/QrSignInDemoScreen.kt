@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,8 +32,10 @@ import core.presentation.theme.CoreMediumTextStyle
 import deveng_core_kmp.sample.composeapp.generated.resources.Res
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_arrow_left
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_photo_library
+import kotlinx.coroutines.delay
 
 private const val DEMO_CODE = "https://deveng.global/sign-in-demo"
+private const val END_SESSION_DURATION_MILLISECONDS = 1500L
 
 private enum class QrPanelDemoState(val label: String) {
     LOADING(label = "Loading"),
@@ -43,7 +46,15 @@ private enum class QrPanelDemoState(val label: String) {
 @Composable
 internal fun QrSignInDemoScreen(onBack: () -> Unit) {
     var panelState by remember { mutableStateOf(QrPanelDemoState.READY) }
+    var endingSession by remember { mutableStateOf<String?>(null) }
     val sessions = remember { mutableStateListOf("Chrome, Windows", "Safari, macOS") }
+
+    LaunchedEffect(endingSession) {
+        val session = endingSession ?: return@LaunchedEffect
+        delay(END_SESSION_DURATION_MILLISECONDS)
+        sessions.remove(session)
+        endingSession = null
+    }
 
     Box(
         modifier = Modifier
@@ -78,8 +89,9 @@ internal fun QrSignInDemoScreen(onBack: () -> Unit) {
                     title = session,
                     description = "Last used today",
                     endSessionText = "Sign out",
-                    onEndSessionClick = { sessions.remove(session) },
-                    icon = Res.drawable.ic_photo_library
+                    onEndSessionClick = { if (endingSession == null) endingSession = session },
+                    icon = Res.drawable.ic_photo_library,
+                    isEndSessionInProgress = session == endingSession
                 )
             }
         }

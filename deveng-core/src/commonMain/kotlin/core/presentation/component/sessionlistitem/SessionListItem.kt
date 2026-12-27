@@ -27,9 +27,6 @@ import core.presentation.theme.CoreRegularTextStyle
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
-private val PROGRESS_SIZE = 20.dp
-private val PROGRESS_STROKE_WIDTH = 2.dp
-
 /**
  * List row for one open session of a user: the device or browser, a short description and a button that ends it.
  *
@@ -51,6 +48,8 @@ private val PROGRESS_STROKE_WIDTH = 2.dp
  * @param textSpacing Space between the title and the description.
  * @param isEndSessionInProgress Whether the session is being ended. The button then shows a progress indicator
  * and cannot be clicked.
+ * @param progressIndicatorSize Width and height of that progress indicator.
+ * @param progressIndicatorStrokeWidth Line width of that progress indicator.
  */
 @Composable
 fun SessionListItem(
@@ -70,7 +69,9 @@ fun SessionListItem(
     iconSize: Dp = 24.dp,
     contentSpacing: Dp = 12.dp,
     textSpacing: Dp = 2.dp,
-    isEndSessionInProgress: Boolean = false
+    isEndSessionInProgress: Boolean = false,
+    progressIndicatorSize: Dp = 20.dp,
+    progressIndicatorStrokeWidth: Dp = 2.dp
 ) {
     Row(
         modifier = modifier
@@ -100,9 +101,9 @@ fun SessionListItem(
         TextButton(onClick = onEndSessionClick, enabled = !isEndSessionInProgress) {
             if (isEndSessionInProgress) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(PROGRESS_SIZE),
+                    modifier = Modifier.size(progressIndicatorSize),
                     color = endSessionTextColor,
-                    strokeWidth = PROGRESS_STROKE_WIDTH
+                    strokeWidth = progressIndicatorStrokeWidth
                 )
             } else {
                 Text(

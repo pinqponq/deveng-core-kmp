@@ -9,11 +9,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import core.domain.camera.compose.CameraKScreen
+import core.domain.camera.compose.DefaultErrorScreen
 import core.domain.camera.compose.DefaultLoadingScreen
 import core.domain.camera.compose.rememberCameraKState
 import core.domain.camera.enums.CameraLens
 import core.domain.camera.state.CameraConfiguration
 import core.domain.camera.state.CameraKEvent
+import core.domain.camera.state.CameraKState
 import core.domain.camera.state.CameraKStateHolder
 import kotlinx.coroutines.flow.filterIsInstance
 
@@ -46,6 +48,7 @@ import kotlinx.coroutines.flow.filterIsInstance
  * @param config Camera configuration. Defaults to back-lens, auto-everything.
  * @param scannerConfig Throttling / pause-on-first-scan behavior for the plugin.
  * @param loadingContent Content shown while the camera starts.
+ * @param errorContent Content shown when the camera cannot be opened.
  */
 @Composable
 fun QrScannerView(
@@ -55,6 +58,7 @@ fun QrScannerView(
     config: CameraConfiguration = CameraConfiguration(cameraLens = CameraLens.BACK),
     scannerConfig: QrScannerConfig = QrScannerConfig(),
     loadingContent: @Composable () -> Unit = { DefaultLoadingScreen() },
+    errorContent: @Composable (CameraKState.Error) -> Unit = { DefaultErrorScreen(it) },
 ) {
     val plugin = remember(scannerConfig) { QrScannerPlugin(scannerConfig) }
     val currentOnScan by rememberUpdatedState(onQrScanned)
@@ -83,6 +87,7 @@ fun QrScannerView(
         modifier = modifier,
         cameraState = cameraState,
         loadingContent = loadingContent,
+        errorContent = errorContent,
         showPreview = true,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {

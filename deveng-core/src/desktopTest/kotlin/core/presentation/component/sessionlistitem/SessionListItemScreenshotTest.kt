@@ -30,7 +30,11 @@ class SessionListItemScreenshotTest {
     @Test
     fun itemsInLargeFont_matchBaseline() = captureItems(name = "session_list_item_large_font", fontScale = 1.5f)
 
-    private fun captureItems(name: String, fontScale: Float) =
+    @Test
+    fun itemsWhileSessionIsEnding_matchBaseline() =
+        captureItems(name = "session_list_item_ending", fontScale = 1f, isEndSessionInProgress = true)
+
+    private fun captureItems(name: String, fontScale: Float, isEndSessionInProgress: Boolean = false) =
         runDesktopComposeUiTest(width = CANVAS_WIDTH_PX, height = CANVAS_HEIGHT_PX) {
             setContent {
                 CompositionLocalProvider(
@@ -47,7 +51,8 @@ class SessionListItemScreenshotTest {
                                     description = "Last used 27 December 15:31",
                                     endSessionText = "Sign out",
                                     onEndSessionClick = {},
-                                    icon = icon
+                                    icon = icon,
+                                    isEndSessionInProgress = isEndSessionInProgress
                                 )
                             }
                         }
