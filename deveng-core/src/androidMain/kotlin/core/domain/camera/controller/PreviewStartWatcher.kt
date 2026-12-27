@@ -1,9 +1,10 @@
 package core.domain.camera.controller
 
-import android.hardware.camera2.CameraAccessException
+import android.annotation.SuppressLint
 import android.util.Log
 import android.view.SurfaceView
 import android.view.TextureView
+import androidx.camera.camera2.internal.compat.CameraAccessExceptionCompat
 import androidx.camera.core.CameraState
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.Lifecycle
@@ -131,6 +132,7 @@ internal class PreviewStartWatcher(
             visit.addBlackDuration(elapsed, isCausedByTheSession = canSessionBeTheCause(visit))
             // After an error the camera starts from nothing again, so the time before it says nothing.
             if (session.cameraState?.type != CameraState.Type.OPEN) visit.forgetSessionBlackDuration()
+            if (session.cameraState?.error != null) progress.onCameraError()
             if (visit.isRetryDue(elapsed)) {
                 session.reopen()
                 return
@@ -161,6 +163,7 @@ internal class PreviewStartWatcher(
     }
 
     /** CameraX does not try a session again by itself after this error. */
+    @SuppressLint("RestrictedApi") // CameraX has no public type for the reason of a refused session.
     private fun retryRefusedSession(visit: BlackVisit, cause: Throwable?): Boolean {
         when (cause) {
             // The view gave no surface in time, for example because it was hidden.
@@ -168,8 +171,8 @@ internal class PreviewStartWatcher(
                 session.reopen()
                 return true
             }
-            // The camera is busy or its service has a problem, which no configuration can avoid.
-            is CameraAccessException -> visit.retryAfter(RETRY_WAITS.first())
+            // The camera is busy, disconnected or its service has a problem. It is reported, but never changes the configuration.
+            is CameraAccessExceptionCompat -> visit.retryAfter(RETRY_WAITS.first())
             else -> {
                 val wait = RETRY_WAITS.getOrNull(visit.refusedSessionCount++)
                     ?: return reportNotStarted(CameraPreviewStartFailureReason.CAMERA_ERROR, canConfigurationHelp = true, cause = cause)
@@ -182,6 +185,7 @@ internal class PreviewStartWatcher(
     private fun leave() {
         val visit = visit ?: return
         this.visit = null
+        progress.onLeft()
         if (visit.blackDuration < SHORTEST_COUNTED_VISIT) return
         progress.addBlackDuration(visit.sessionBlackDuration)
         if (visit.isReported) return

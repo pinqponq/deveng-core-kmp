@@ -36,6 +36,26 @@ class PreviewStartProgressTest {
     }
 
     @Test
+    fun onCameraError_afterTheSecondOpening_startsFromTheFullLimitAgain() {
+        progress.openAgainWithTheSameConfiguration()
+
+        progress.onCameraError()
+
+        assertEquals(LIMIT, progress.remainingBlackDuration)
+        assertTrue(progress.openAgainWithTheSameConfiguration())
+    }
+
+    @Test
+    fun onLeft_afterTheSecondOpening_opensTheSameConfigurationAgainNextTime() {
+        progress.openAgainWithTheSameConfiguration()
+
+        progress.onLeft()
+
+        assertEquals(3.seconds, progress.remainingBlackDuration)
+        assertTrue(progress.openAgainWithTheSameConfiguration())
+    }
+
+    @Test
     fun onPictureShown_afterABlackVisit_forgetsItsBlackDuration() {
         progress.addBlackDuration(4.seconds)
 

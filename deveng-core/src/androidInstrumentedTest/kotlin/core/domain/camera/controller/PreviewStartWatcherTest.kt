@@ -1,7 +1,6 @@
 package core.domain.camera.controller
 
 import android.graphics.SurfaceTexture
-import android.hardware.camera2.CameraAccessException
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
@@ -9,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.camera.camera2.internal.compat.CameraAccessExceptionCompat
 import androidx.camera.core.CameraState
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.Lifecycle
@@ -185,15 +185,55 @@ class PreviewStartWatcherTest {
 
     @Test
     fun watch_whileTheCameraIsNotAccessible_triesAgainWithTheSameConfiguration() = withWatcher { scenario ->
-        repeat(4) {
-            scenario.refuseSession(CameraAccessException(CameraAccessException.CAMERA_IN_USE))
+        val reasons = listOf(
+            CameraAccessExceptionCompat.CAMERA_IN_USE,
+            CameraAccessExceptionCompat.MAX_CAMERAS_IN_USE,
+            CameraAccessExceptionCompat.CAMERA_DISABLED,
+            CameraAccessExceptionCompat.CAMERA_DISCONNECTED,
+            CameraAccessExceptionCompat.CAMERA_ERROR,
+        )
+        for (reason in reasons) {
+            scenario.refuseSession(CameraAccessExceptionCompat(reason))
             scenario.passBlackTime(1.seconds)
         }
         session.isStreaming = true
 
+        assertNull(awaitNotStarted().nextConfiguration)
         assertEquals(CameraSessionConfiguration.FULL, awaitStarted().configuration)
-        assertEquals(4, session.reopenCount)
+        assertEquals(reasons.size, session.reopenCount)
     }
+
+    @Test
+    fun watch_whenTheServiceRestartsDuringTheSecondOpening_startsTheTimeFromZero() = withWatcher { scenario ->
+        scenario.passBlackTime(5.seconds)
+        assertEquals(1, session.reopenCount)
+        val error = CameraState.StateError.create(CameraState.ERROR_CAMERA_FATAL_ERROR)
+        scenario.onActivity { session.cameraState = CameraState.create(CameraState.Type.CLOSED, error) }
+        scenario.passBlackTime(100.milliseconds)
+        scenario.onActivity { session.cameraState = CameraState.create(CameraState.Type.OPEN) }
+
+        scenario.passBlackTime(4.seconds)
+        session.isStreaming = true
+
+        assertEquals(CameraSessionConfiguration.FULL, awaitStarted().configuration)
+        assertEquals(1, session.reopenCount)
+    }
+
+    @Test
+    fun watch_whenTheUserLeavesDuringTheSecondOpening_triesTheSameConfigurationAgainInTheNextVisit() =
+        withWatcher { scenario ->
+            scenario.passBlackTime(5.seconds)
+            scenario.passBlackTime(1.seconds)
+            scenario.moveToState(Lifecycle.State.CREATED)
+            assertNull(awaitNotStarted().nextConfiguration)
+
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            scenario.passBlackTime(3.seconds)
+            assertEquals(2, session.reopenCount)
+            session.isStreaming = true
+
+            assertEquals(CameraSessionConfiguration.FULL, awaitStarted().configuration)
+        }
 
     @Test
     fun watch_whenARefusedSessionWorksOnTheNextTry_keepsTheConfiguration() = withWatcher { scenario ->

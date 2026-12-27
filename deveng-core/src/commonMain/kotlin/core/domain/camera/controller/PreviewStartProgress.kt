@@ -42,14 +42,26 @@ internal class PreviewStartProgress(
     }
 
     /**
-     * True once, before the first change: the camera opens again with the same configuration, because a camera service
-     * that hangs looks the same as a configuration the phone cannot show. The next opening gets [SHORTEST_WAIT].
+     * True the first time: the camera opens again with the same configuration, because a camera service that hangs looks
+     * the same as a configuration the phone cannot show. Only when that opening is black for [SHORTEST_WAIT] too, without
+     * an error and without the user leaving, does the configuration change.
      */
     fun openAgainWithTheSameConfiguration(): Boolean {
         if (isOpenedAgain) return false
         isOpenedAgain = true
         blackDuration = blackDurationLimit
         return true
+    }
+
+    /** The camera starts from nothing again after an error, so everything measured before it says nothing. */
+    fun onCameraError() {
+        isOpenedAgain = false
+        blackDuration = Duration.ZERO
+    }
+
+    /** The user did not wait for the second opening, so the next visit tries the same configuration again first. */
+    fun onLeft() {
+        isOpenedAgain = false
     }
 
     /** Without a vendor extension in the failed session, leaving it out would open the same session again. */

@@ -279,8 +279,8 @@ expect class CameraController {
 
     /**
      * Called on the main thread when the viewfinder shows its first picture. It is also called when the viewfinder stays
-     * black for about 8 seconds: 5 seconds added up over several visits, and 3 more after the camera opened again with
-     * the same configuration. Time while the camera is still opening can make it longer.
+     * black for about 5 seconds, added up over several visits, or 8 when Android first opens the camera again with the
+     * same configuration. Time while the camera is still opening can make it longer.
      * It is called as well when the user leaves after at least a second without a picture. A camera that cannot be
      * bound is reported at once, and one that refuses the session at the third refusal. Android then opens the camera
      * by itself with [CameraPreviewStartResult.NotStarted.nextConfiguration], unless that is null. Only Android calls it.
