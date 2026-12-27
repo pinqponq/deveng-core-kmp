@@ -18,7 +18,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
@@ -102,11 +101,13 @@ fun SessionListItem(
 
         TextButton(onClick = onEndSessionClick, enabled = !isEndSessionInProgress) {
             Box(contentAlignment = Alignment.Center) {
-                // Stays under the indicator, so the button keeps its width and its name for screen readers.
+                // Stays under the indicator, so the button keeps its width and its name. A transparent color is used
+                // because Android hides a text with alpha 0 from screen readers.
                 Text(
-                    modifier = Modifier.alpha(if (isEndSessionInProgress) 0f else 1f),
                     text = endSessionText,
-                    style = titleTextStyle.copy(color = endSessionTextColor)
+                    style = titleTextStyle.copy(
+                        color = if (isEndSessionInProgress) Color.Transparent else endSessionTextColor
+                    )
                 )
 
                 if (isEndSessionInProgress) {
