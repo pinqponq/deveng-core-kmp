@@ -2885,8 +2885,7 @@ private fun QrScannerDemoScreen(onBack: () -> Unit) {
                         onQrScanned = { code -> lastScannedCode = code },
                         scannerConfig = QrScannerConfig(scanThrottleMs = 1500L),
                         modifier = Modifier.fillMaxSize(),
-                        loadingContent = { ScannerDemoMessage(text = "The camera is starting") },
-                        errorContent = { ScannerDemoMessage(text = "The camera could not be opened") },
+                        loadingContent = { ScannerLoadingDemo() },
                     )
 
                     Button(
@@ -2925,8 +2924,8 @@ private fun QrScannerDemoScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ScannerDemoMessage(text: String) {
+private fun ScannerLoadingDemo() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = text)
+        Text(text = "The camera is starting")
     }
 }

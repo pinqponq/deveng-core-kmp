@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasProgressBarRangeInfo
@@ -41,7 +42,7 @@ class SessionListItemTest {
     }
 
     @Test
-    fun showItem_whileSessionIsEnding_replacesButtonTextWithProgress() = runComposeUiTest {
+    fun showItem_whileSessionIsEnding_showsProgressAndKeepsTheButtonName() = runComposeUiTest {
         setContent {
             AppTheme {
                 SessionListItem(
@@ -55,7 +56,7 @@ class SessionListItemTest {
         }
 
         onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertExists()
-        onNodeWithText(END_SESSION).assertDoesNotExist()
+        onNodeWithText(END_SESSION).assertExists().assertIsNotEnabled()
     }
 
     @Test

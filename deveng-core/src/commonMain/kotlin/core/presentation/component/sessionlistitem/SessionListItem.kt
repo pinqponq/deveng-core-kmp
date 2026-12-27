@@ -2,6 +2,7 @@ package core.presentation.component.sessionlistitem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
@@ -99,17 +101,21 @@ fun SessionListItem(
         }
 
         TextButton(onClick = onEndSessionClick, enabled = !isEndSessionInProgress) {
-            if (isEndSessionInProgress) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(progressIndicatorSize),
-                    color = endSessionTextColor,
-                    strokeWidth = progressIndicatorStrokeWidth
-                )
-            } else {
+            Box(contentAlignment = Alignment.Center) {
+                // Stays under the indicator, so the button keeps its width and its name for screen readers.
                 Text(
+                    modifier = Modifier.alpha(if (isEndSessionInProgress) 0f else 1f),
                     text = endSessionText,
                     style = titleTextStyle.copy(color = endSessionTextColor)
                 )
+
+                if (isEndSessionInProgress) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(progressIndicatorSize),
+                        color = endSessionTextColor,
+                        strokeWidth = progressIndicatorStrokeWidth
+                    )
+                }
             }
         }
     }

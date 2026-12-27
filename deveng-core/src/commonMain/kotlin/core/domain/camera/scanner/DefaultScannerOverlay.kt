@@ -70,7 +70,6 @@ fun DefaultScannerOverlay(
             val right = topLeft.x + side
             val bottom = topLeft.y + side
 
-            // Each bracket follows the rounded corner of the cutout.
             val bracketPath = Path().apply {
                 moveTo(left, top + bracketLength)
                 lineTo(left, top + cornerRadius)

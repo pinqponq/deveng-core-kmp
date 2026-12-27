@@ -2,6 +2,7 @@ package core.presentation.component.qrcode
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,13 +36,22 @@ class QrCodePanelScreenshotTest {
     @Test
     fun missingCode_matchesBaseline() = capturePanel(name = "qr_code_panel_loading", data = null, coverContent = null)
 
-    private fun capturePanel(name: String, coverContent: Slot?, data: String? = "sign-in-code") =
+    @Test
+    fun codeInAWiderSpace_isNotCropped() =
+        capturePanel(name = "qr_code_panel_fill_width", coverContent = null, modifier = Modifier.fillMaxWidth())
+
+    private fun capturePanel(
+        name: String,
+        coverContent: Slot?,
+        data: String? = "sign-in-code",
+        modifier: Modifier = Modifier
+    ) =
         runDesktopComposeUiTest(width = CANVAS_SIZE_PX, height = CANVAS_SIZE_PX) {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(density = SCREENSHOT_DENSITY)) {
                     AppTheme(darkTheme = true) {
                         Box(modifier = Modifier.background(Color.DarkGray).padding(16.dp)) {
-                            QrCodePanel(data = data, coverContent = coverContent)
+                            QrCodePanel(data = data, modifier = modifier, coverContent = coverContent)
                         }
                     }
                 }
