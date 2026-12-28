@@ -857,6 +857,21 @@ val containerColor: Color = Color.Transparent
 )
 
 /**
+ * Theme for NumberPad component. [keyContentColor] colors the digits and the delete icon, also when [digitTextStyle]
+ * has a color, so that a disabled key fades with [disabledContentAlpha]. A key grows above [keyHeight] when its digit
+ * needs more space.
+ */
+data class NumberPadTheme(
+    val keyColor: Color = CoreSurfaceColor,
+    val keyContentColor: Color = CoreOnSurfaceColor,
+    val disabledContentAlpha: Float = 0.38f,
+    val keyShape: Shape = RoundedCornerShape(12.dp),
+    val keyHeight: Dp = 52.dp,
+    val keySpacing: Dp = 8.dp,
+    val digitTextStyle: TextStyle = TextStyle(fontSize = 24.sp)
+)
+
+/**
  * Theme for CustomQrCodeView component.
  *
  * @param darkColor Color used for the dark modules (the "data" pixels and finder squares).
@@ -961,7 +976,8 @@ val tabRow: TabRowTheme = TabRowTheme(),
 val shutter: ShutterTheme = ShutterTheme(),
 val serverDrivenScreen: ServerDrivenScreenTheme = ServerDrivenScreenTheme(),
 val qrCodeView: QrCodeViewTheme = QrCodeViewTheme(),
-val shimmer: ShimmerTheme = ShimmerTheme()
+val shimmer: ShimmerTheme = ShimmerTheme(),
+val numberPad: NumberPadTheme = NumberPadTheme()
 )
 
 /**
