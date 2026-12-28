@@ -115,6 +115,7 @@ import core.util.markdown.MarkdownContentParser
 import core.presentation.component.navigationmenu.MenuMode
 import core.presentation.component.navigationmenu.NavigationMenu
 import core.presentation.component.navigationmenu.NavigationMenuItem
+import core.presentation.component.numberpad.NumberPad
 import core.presentation.component.optionitemlist.OptionItem
 import core.presentation.component.optionitemlist.OptionItemLazyListDialog
 import core.presentation.component.qrcode.CustomQrCodeView
@@ -2579,6 +2580,21 @@ private fun ThemingDemo(
                         CustomButton(
                             text = "Trigger OTP Error",
                             onClick = { isOtpError = !isOtpError }
+                        )
+
+                        SectionTitle("NumberPad Example")
+
+                        var numberPadCode by remember { mutableStateOf("") }
+
+                        Text(
+                            text = "Typed code: $numberPadCode",
+                            style = CoreRegularTextStyle().copy(fontSize = 14.sp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        NumberPad(
+                            onDigitClick = { digit -> numberPadCode += digit },
+                            onDeleteClick = { numberPadCode = numberPadCode.dropLast(1) }
                         )
 
                         SectionTitle("ProgressIndicatorBars Examples")

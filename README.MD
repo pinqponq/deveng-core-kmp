@@ -237,7 +237,7 @@ AppTheme(
 
 - **Actions:** `CustomButton`, `CustomIconButton`, `LabeledSwitch`
 - **Dialogs:** `CustomAlertDialog`, `CustomDialog`, `CustomDialogHeader`, `CustomDialogBody`
-- **Inputs:** `CustomTextField`, `SearchField`, `PickerField`, `CustomDatePicker`, `CustomDateRangePicker`, `OtpView` (see "OtpView" below the list)
+- **Inputs:** `CustomTextField`, `SearchField`, `PickerField`, `CustomDatePicker`, `CustomDateRangePicker`, `OtpView` (see "OtpView" below the list), `NumberPad` (see "NumberPad" below the list)
   - `CustomTextField(isErrorSpaceReserved = true)` keeps the space of a one-line error message while `errorMessage` is null, so a centered form or the button below does not move when the error appears. Demo: "Reserved Error Space" in the sample's CustomTextField examples.
 - **Layout:** `CustomHeader`, `RoundedSurface`, `LabeledSlot`, `Slot`, `ChipItem`
 - **Lists & selection:** `OptionItemList`, `OptionItemLazyListDialog`, `OptionItemMultiSelectLazyListDialog`, `CustomDropDownMenu`
@@ -250,6 +250,16 @@ AppTheme(
 **CustomTextField error border.** Set `CustomTextFieldTheme.errorBorderStroke` to draw that border around every `CustomTextField` while it shows an `errorMessage`. It is `null` by default, so fields keep their normal border. The sample app's theme sets a red border; the demo is the "Name" field in "CustomTextField Examples" (type one or two characters).
 
 **OtpView.** A long press on a box opens the platform "Paste" menu. When the clipboard holds a valid code (allowed characters, no longer than the boxes), it replaces the typed code; other clipboard text changes nothing. A keyboard shortcut paste of a whole code replaces the typed characters. `onDone` runs on the keyboard's done action. `OtpViewTheme.containerColor` fills the boxes. The demo is "OtpView Examples" in the sample app.
+
+**NumberPad.** On-screen keys 0 to 9 and a delete key (`core.presentation.component.numberpad`), for typing a code or a PIN without the system keyboard. The pad keeps no text: the caller adds the digit or removes the last one. Quick taps are not debounced. `NumberPadTheme` in `ComponentTheme.numberPad` sets the colors, the shape, the key height, the spacing and the digit text style. The demo is "NumberPad Example" in the sample app.
+
+```kotlin
+NumberPad(
+    onDigitClick = { digit -> code += digit },
+    onDeleteClick = { code = code.dropLast(1) },
+    isEnabled = !isLoading
+)
+```
 
 ### Layout values in component themes
 
