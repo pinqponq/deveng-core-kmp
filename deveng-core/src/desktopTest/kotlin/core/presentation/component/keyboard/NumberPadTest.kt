@@ -1,5 +1,6 @@
-package core.presentation.component.numberpad
+package core.presentation.component.keyboard
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -31,7 +33,7 @@ import androidx.compose.ui.unit.height
 import core.presentation.theme.AppTheme
 import core.presentation.theme.ComponentTheme
 import core.presentation.theme.DefaultComponentTheme
-import core.presentation.theme.NumberPadTheme
+import core.presentation.theme.KeyboardTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -93,7 +95,7 @@ class NumberPadTest {
 
     @Test
     fun showPad_withCustomTheme_usesItsKeyHeightAndSpacing() = runComposeUiTest {
-        setNumberPad(componentTheme = ComponentTheme(numberPad = CUSTOM_THEME))
+        setNumberPad(componentTheme = ComponentTheme(keyboard = CUSTOM_THEME))
 
         val firstKey = onNodeWithText("1").assertHeightIsEqualTo(CUSTOM_THEME.keyHeight).getUnclippedBoundsInRoot()
         val keyBelow = onNodeWithText("4").getUnclippedBoundsInRoot()
@@ -118,22 +120,46 @@ class NumberPadTest {
         val zeroKey = onNodeWithText("0").getUnclippedBoundsInRoot()
         val deleteKey = onNodeWithContentDescription(DELETE).getUnclippedBoundsInRoot()
 
-        assertTrue(zeroKey.height > DefaultComponentTheme.numberPad.keyHeight)
+        assertTrue(zeroKey.height > DefaultComponentTheme.keyboard.keyHeight)
         assertEquals(zeroKey.height, deleteKey.height)
     }
 
     @Test
-    fun showDisabledPad_withColorInDigitTextStyle_stillFadesTheDigits() = runComposeUiTest {
-        val numberPadTheme = NumberPadTheme(digitTextStyle = TextStyle(color = Color.Red))
-        setNumberPad(isEnabled = false, componentTheme = ComponentTheme(numberPad = numberPadTheme))
+    fun showPad_inTallerSpace_keepsItsKeyHeight() = runComposeUiTest {
+        setNumberPad(modifier = Modifier.height(TALL_SPACE))
 
-        val textLayoutResults = mutableListOf<TextLayoutResult>()
-        onNodeWithText("1").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(textLayoutResults) }
+        onNodeWithText("1").assertHeightIsEqualTo(DefaultComponentTheme.keyboard.keyHeight)
+        onNodeWithText("0").assertHeightIsEqualTo(DefaultComponentTheme.keyboard.keyHeight)
+    }
+
+    @Test
+    fun showDisabledPad_withColorInDigitTextStyle_stillFadesTheDigits() = runComposeUiTest {
+        val keyboardTheme = KeyboardTheme(characterTextStyle = TextStyle(color = Color.Red))
+        setNumberPad(isEnabled = false, componentTheme = ComponentTheme(keyboard = keyboardTheme))
 
         assertEquals(
-            numberPadTheme.keyContentColor.copy(alpha = numberPadTheme.disabledContentAlpha),
-            textLayoutResults.single().layoutInput.style.color
+            keyboardTheme.keyContentColor.copy(alpha = keyboardTheme.disabledContentAlpha),
+            textColorOf("1")
         )
+    }
+
+    @Test
+    fun pressKey_withMediumPressedColor_showsBlackText() = runComposeUiTest {
+        val keyboardTheme = KeyboardTheme(pressedKeyColor = MEDIUM_GREEN)
+        setNumberPad(componentTheme = ComponentTheme(keyboard = keyboardTheme))
+
+        onNodeWithText("1").performTouchInput { down(center) }
+
+        assertEquals(Color.Black, textColorOf("1"))
+        onNodeWithText("1").performTouchInput { up() }
+        assertEquals(keyboardTheme.keyContentColor, textColorOf("1"))
+    }
+
+    private fun ComposeUiTest.textColorOf(text: String): Color {
+        val textLayoutResults = mutableListOf<TextLayoutResult>()
+        onNodeWithText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(textLayoutResults) }
+
+        return textLayoutResults.single().layoutInput.style.color
     }
 
     private fun ComposeUiTest.leftOf(text: String) = onNodeWithText(text).getUnclippedBoundsInRoot().left
@@ -167,8 +193,10 @@ class NumberPadTest {
         const val DP_TOLERANCE = 0.5f
         const val VERY_LARGE_FONT_SCALE = 3f
         val START_PADDING = 32.dp
+        val MEDIUM_GREEN = Color(0xFF4CAF50)
+        val TALL_SPACE = 600.dp
         val ALL_DIGITS = listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 0)
-        val CUSTOM_THEME = NumberPadTheme(keyHeight = 72.dp, keySpacing = 20.dp)
+        val CUSTOM_THEME = KeyboardTheme(keyHeight = 72.dp, keySpacing = 20.dp)
         val IS_BUTTON = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
     }
 }

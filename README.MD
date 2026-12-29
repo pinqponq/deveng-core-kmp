@@ -237,7 +237,7 @@ AppTheme(
 
 - **Actions:** `CustomButton`, `CustomIconButton`, `LabeledSwitch`
 - **Dialogs:** `CustomAlertDialog`, `CustomDialog`, `CustomDialogHeader`, `CustomDialogBody`
-- **Inputs:** `CustomTextField`, `SearchField`, `PickerField`, `CustomDatePicker`, `CustomDateRangePicker`, `OtpView` (see "OtpView" below the list), `NumberPad` (see "NumberPad" below the list)
+- **Inputs:** `CustomTextField`, `SearchField`, `PickerField`, `CustomDatePicker`, `CustomDateRangePicker`, `OtpView` (see "OtpView" below the list), `NumberPad` (see "NumberPad" below the list), `CustomKeyboard` (see "CustomKeyboard" below the list)
   - `CustomTextField(isErrorSpaceReserved = true)` keeps the space of a one-line error message while `errorMessage` is null, so a centered form or the button below does not move when the error appears. Demo: "Reserved Error Space" in the sample's CustomTextField examples.
 - **Layout:** `CustomHeader`, `RoundedSurface`, `LabeledSlot`, `Slot`, `ChipItem`
 - **Lists & selection:** `OptionItemList`, `OptionItemLazyListDialog`, `OptionItemMultiSelectLazyListDialog`, `CustomDropDownMenu`
@@ -251,13 +251,26 @@ AppTheme(
 
 **OtpView.** A long press on a box opens the platform "Paste" menu. When the clipboard holds a valid code (allowed characters, no longer than the boxes), it replaces the typed code; other clipboard text changes nothing. A keyboard shortcut paste of a whole code replaces the typed characters. `onDone` runs on the keyboard's done action. `OtpViewTheme.containerColor` fills the boxes. The demo is "OtpView Examples" in the sample app.
 
-**NumberPad.** On-screen keys 0 to 9 and a delete key (`core.presentation.component.numberpad`), for typing a code or a PIN without the system keyboard. The pad keeps no text: the caller adds the digit or removes the last one. Quick taps are not debounced. `NumberPadTheme` in `ComponentTheme.numberPad` sets the colors, the shape, the key height, the spacing and the digit text style. The demo is "NumberPad Example" in the sample app.
+**NumberPad.** On-screen keys 0 to 9 and a delete key (`core.presentation.component.keyboard`), for typing a code or a PIN without the system keyboard. The pad keeps no text: the caller adds the digit or removes the last one. While the delete key is held, `onDeleteClick` runs again and again. Quick taps are not debounced, and a pressed key changes its colors. `KeyboardTheme` in `ComponentTheme.keyboard` sets the colors, the shape, the key height, the spacing and the digit text style. The demo is "NumberPad Example" in the sample app.
 
 ```kotlin
 NumberPad(
     onDigitClick = { digit -> code += digit },
     onDeleteClick = { code = code.dropLast(1) },
     isEnabled = !isLoading
+)
+```
+
+**CustomKeyboard.** On-screen keys for letters and digits (`core.presentation.component.keyboard`), for typing without the system keyboard. The caller holds the text and the shown `KeyboardLayout`, so the app can also change the layout itself. The key at the bottom left opens the next one of `layouts`, and the keyboard keeps its height. While the delete key is held, `onDeleteClick` runs again and again. `Digits`, `SmallLetters`, `CapitalLetters` and `Letters` are ready. `Letters` has both: it shows small letters, and its shift key switches to the capital letters and stays on until the next click on it. `withDigitRow()` adds the digits above a layout, for a wide screen. For other keys, create a layout from its `rows`, and give it `shiftRows` if it needs a shift key. `KeyboardTheme` sets the colors, also for a pressed key and for the change, shift and delete keys, the border, the shape, the sizes and the text styles. Set it once in `ComponentTheme.keyboard`, or pass `theme` for one keyboard. The demo is "CustomKeyboard Example" in the sample app.
+
+```kotlin
+var layout by remember { mutableStateOf(KeyboardLayout.Digits) }
+
+CustomKeyboard(
+    layout = layout,
+    onLayoutChange = { layout = it },
+    onCharacterClick = { character -> text += character },
+    onDeleteClick = { text = text.dropLast(1) }
 )
 ```
 
