@@ -104,6 +104,9 @@ import core.presentation.component.datepicker.CustomDatePicker
 import core.presentation.component.datepicker.CustomDateRangePicker
 import core.presentation.component.datepicker.WheelDatePicker
 import core.presentation.component.json.JsonViewer
+import core.presentation.component.keyboard.CustomKeyboard
+import core.presentation.component.keyboard.KeyboardLayout
+import core.presentation.component.keyboard.NumberPad
 import core.presentation.component.labeledslot.Label
 import core.presentation.component.labeledslot.LabeledSlot
 import core.presentation.component.lazyswipecards.SwipeCards
@@ -115,7 +118,6 @@ import core.util.markdown.MarkdownContentParser
 import core.presentation.component.navigationmenu.MenuMode
 import core.presentation.component.navigationmenu.NavigationMenu
 import core.presentation.component.navigationmenu.NavigationMenuItem
-import core.presentation.component.numberpad.NumberPad
 import core.presentation.component.optionitemlist.OptionItem
 import core.presentation.component.optionitemlist.OptionItemLazyListDialog
 import core.presentation.component.qrcode.CustomQrCodeView
@@ -2595,6 +2597,24 @@ private fun ThemingDemo(
                         NumberPad(
                             onDigitClick = { digit -> numberPadCode += digit },
                             onDeleteClick = { numberPadCode = numberPadCode.dropLast(1) }
+                        )
+
+                        SectionTitle("CustomKeyboard Example")
+
+                        var keyboardText by remember { mutableStateOf("") }
+                        var keyboardLayout by remember { mutableStateOf(KeyboardLayout.Digits) }
+
+                        Text(
+                            text = "Typed text: $keyboardText",
+                            style = CoreRegularTextStyle().copy(fontSize = 14.sp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        CustomKeyboard(
+                            layout = keyboardLayout,
+                            onLayoutChange = { keyboardLayout = it },
+                            onCharacterClick = { character -> keyboardText += character },
+                            onDeleteClick = { keyboardText = keyboardText.dropLast(1) }
                         )
 
                         SectionTitle("ProgressIndicatorBars Examples")

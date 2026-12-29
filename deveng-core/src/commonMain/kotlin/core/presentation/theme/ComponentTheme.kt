@@ -857,18 +857,39 @@ val containerColor: Color = Color.Transparent
 )
 
 /**
- * Theme for NumberPad component. [keyContentColor] colors the digits and the delete icon, also when [digitTextStyle]
- * has a color, so that a disabled key fades with [disabledContentAlpha]. A key grows above [keyHeight] when its digit
- * needs more space.
+ * Theme for the NumberPad and CustomKeyboard components. [keyContentColor] colors the text and the delete icon, also
+ * when a text style has a color. On a disabled key only the text and the icon fade, with [disabledContentAlpha].
+ *
+ * [actionKeyColor] and [actionKeyContentColor] are the colors of the switch key, the shift key and the delete key.
+ * Without them, these keys look like the others.
+ *
+ * [pressedKeyColor] is the color of any pressed key, so choose one that is different from [keyColor] and
+ * [actionKeyColor]. Its text is [pressedKeyContentColor] or, without it, black or white, whichever is easier to read.
+ * Without [pressedKeyColor], a pressed key gets its own content color as its color, and [pressedKeyContentColor] has no
+ * effect.
+ *
+ * [characterTextStyle] is the style of the digits and the letters, and [switchKeyTextStyle] is the style of the key that
+ * opens the next keyboard layout. A key grows above [keyHeight] when its text needs more space.
+ *
+ * [keySpacing] is the space between the keys. A keyboard layout with [narrowKeyColumnCount] or more keys in a row has
+ * narrow keys, so its rows use [narrowKeySpacing] between the keys.
  */
-data class NumberPadTheme(
+data class KeyboardTheme(
     val keyColor: Color = CoreSurfaceColor,
     val keyContentColor: Color = CoreOnSurfaceColor,
     val disabledContentAlpha: Float = 0.38f,
     val keyShape: Shape = RoundedCornerShape(12.dp),
     val keyHeight: Dp = 52.dp,
     val keySpacing: Dp = 8.dp,
-    val digitTextStyle: TextStyle = TextStyle(fontSize = 24.sp)
+    val characterTextStyle: TextStyle = TextStyle(fontSize = 24.sp),
+    val switchKeyTextStyle: TextStyle = TextStyle(fontSize = 18.sp),
+    val pressedKeyColor: Color = Color.Unspecified,
+    val pressedKeyContentColor: Color = Color.Unspecified,
+    val actionKeyColor: Color = Color.Unspecified,
+    val actionKeyContentColor: Color = Color.Unspecified,
+    val keyBorder: BorderStroke? = null,
+    val narrowKeySpacing: Dp = keySpacing / 2,
+    val narrowKeyColumnCount: Int = 8
 )
 
 /**
@@ -977,7 +998,7 @@ val shutter: ShutterTheme = ShutterTheme(),
 val serverDrivenScreen: ServerDrivenScreenTheme = ServerDrivenScreenTheme(),
 val qrCodeView: QrCodeViewTheme = QrCodeViewTheme(),
 val shimmer: ShimmerTheme = ShimmerTheme(),
-val numberPad: NumberPadTheme = NumberPadTheme()
+val keyboard: KeyboardTheme = KeyboardTheme()
 )
 
 /**

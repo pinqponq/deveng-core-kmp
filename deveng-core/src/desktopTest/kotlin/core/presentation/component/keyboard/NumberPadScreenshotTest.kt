@@ -1,4 +1,4 @@
-package core.presentation.component.numberpad
+package core.presentation.component.keyboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import core.presentation.theme.AppTheme
 import core.presentation.theme.ComponentTheme
-import core.presentation.theme.NumberPadTheme
+import core.presentation.theme.KeyboardTheme
 import core.testing.SCREENSHOT_DENSITY
 import core.testing.screenshotPath
 import io.github.takahirom.roborazzi.captureRoboImage
@@ -43,13 +43,13 @@ class NumberPadScreenshotTest {
         name: String,
         isEnabled: Boolean = true,
         fontScale: Float = 1f,
-        theme: NumberPadTheme = NumberPadTheme()
+        theme: KeyboardTheme = KeyboardTheme()
     ) = runDesktopComposeUiTest(width = CANVAS_WIDTH_PX, height = CANVAS_HEIGHT_PX) {
         setContent {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = SCREENSHOT_DENSITY, fontScale = fontScale)
             ) {
-                AppTheme(darkTheme = true, componentTheme = ComponentTheme(numberPad = theme)) {
+                AppTheme(darkTheme = true, componentTheme = ComponentTheme(keyboard = theme)) {
                     Box(modifier = Modifier.background(MaterialTheme.colorScheme.background).padding(16.dp)) {
                         NumberPad(onDigitClick = {}, onDeleteClick = {}, isEnabled = isEnabled)
                     }
@@ -65,13 +65,13 @@ class NumberPadScreenshotTest {
     private companion object {
         const val CANVAS_WIDTH_PX = 720
         const val CANVAS_HEIGHT_PX = 720
-        val CUSTOM_THEME = NumberPadTheme(
+        val CUSTOM_THEME = KeyboardTheme(
             keyColor = Color(0xFFE8F0FE),
             keyContentColor = Color(0xFF1A3E8C),
             keyShape = CircleShape,
             keyHeight = 64.dp,
             keySpacing = 12.dp,
-            digitTextStyle = TextStyle(fontSize = 28.sp)
+            characterTextStyle = TextStyle(fontSize = 28.sp)
         )
     }
 }

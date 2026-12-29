@@ -56,4 +56,7 @@
     <string name="shared_content_description_video_position">Video position</string>
     <string name="shared_content_description_show_video_controls">Show video controls</string>
     <string name="shared_content_description_delete_last_digit">Delete the last digit</string>
+    <string name="shared_content_description_change_keyboard">Change the keyboard</string>
+    <string name="shared_content_description_switch_letter_case">Switch between small and capital letters</string>
+    <string name="shared_content_description_delete_last_character">Delete the last character</string>
 </resources>

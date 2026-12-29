@@ -56,4 +56,7 @@
     <string name="shared_content_description_video_position">Video konumu</string>
     <string name="shared_content_description_show_video_controls">Video kontrollerini göster</string>
     <string name="shared_content_description_delete_last_digit">Son rakamı sil</string>
+    <string name="shared_content_description_change_keyboard">Klavyeyi değiştir</string>
+    <string name="shared_content_description_switch_letter_case">Büyük ve küçük harf arasında geçiş yap</string>
+    <string name="shared_content_description_delete_last_character">Son karakteri sil</string>
 </resources>
