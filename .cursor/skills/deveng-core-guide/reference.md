@@ -172,6 +172,13 @@ Use these instead of reimplementing equivalent generic components.
 | Combined clickable with debounce                   | `Modifier.debouncedCombinedClickable`                                                                                                                                |
 | Conditional modifier                               | `Modifier.ifTrue`                                                                                                                                                    |
 | Disable split motion events                        | `Modifier.disableSplitMotionEvents`                                                                                                                                  |
+| Centered, width-limited content in a wide window | `Modifier.centeredContentWidth`, `calculateCenteredContentHorizontalPadding` for lazy lists (`core.presentation.layout`) |
+| Grid that adds columns but keeps a minimum | `AdaptiveGridCells` (`core.util.grid`) |
+| Horizontal list, row or pager dragged with a mouse | `Modifier.horizontalMouseDrag`, `Modifier.mouseDraggableHorizontalScroll` (`core.presentation.pointer`) |
+| Mouse wheel must not start a pull-to-refresh | `Modifier.consumeMouseWheelOverscroll` (`core.presentation.pointer`) |
+| Refresh with a keyboard shortcut in a desktop window | `KeyEvent.isRefreshShortcut`, `LocalRefreshRequests`, `RefreshRequestsEffect` (`core.presentation.refresh`) |
+| Buttons only where people mostly use a mouse | `Platform.isMousePointerHost` (`core.util.multiplatform`) |
+| Show a file in the file manager (desktop) | `revealInFileManager` (`core.util.file`, desktop source set) |
 | Date/time formatting (daily vs full, locale-aware) | `formatDateTime`, `formatDateToString`, `formatToDayMonth`, `formatDateRange`, `getMonthAbbreviationDateFormat`, `getMonthDateFormat`, `getMonthNames`, `getDayName` |
 | Date arithmetic / epoch                            | `LocalDateTime.minus`, `LocalDate.toEpochMillis`                                                                                                                     |
 | Text width in Dp                                   | `calculateTextWidthAsDp`                                                                                                                                             |

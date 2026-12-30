@@ -500,6 +500,45 @@ NavHost(
 
 The sample app's **Motion Demo** screen shows all of them; the "Reveal motion" section there has the pop, the flip card and the count-up.
 
+### Mouse and wide windows
+
+Helpers for apps that also run in a browser or in a desktop window:
+
+| Need | Use | Package |
+|------|-----|---------|
+| Keep content readable and centered in a wide window | `Modifier.centeredContentWidth(contentMaxWidth, contentHorizontalPadding)` | `core.presentation.layout` |
+| Center the items of a lazy list while the mouse wheel still scrolls it beside the content | `calculateCenteredContentHorizontalPadding(availableWidth, minimumPadding, contentMaxWidth)` as the list's content padding | `core.presentation.layout` |
+| Add grid columns in a wide window, but never show fewer than a fixed number | `AdaptiveGridCells(minimumColumnCount, cellMinWidth)` as the `columns` of a lazy grid | `core.util.grid` |
+| Drag a horizontal lazy list or pager with a mouse | `Modifier.horizontalMouseDrag(scrollableState, flingBehavior)` | `core.presentation.pointer` |
+| Scroll a row that is not lazy, also by dragging it with a mouse | `Modifier.mouseDraggableHorizontalScroll(scrollState)` | `core.presentation.pointer` |
+| Keep the mouse wheel from starting a pull-to-refresh | `Modifier.consumeMouseWheelOverscroll()` between the pull-to-refresh container and the scrolled content | `core.presentation.pointer` |
+| Refresh with F5, Ctrl+R or Command+R in a desktop window | `KeyEvent.isRefreshShortcut()`, `LocalRefreshRequests` and `RefreshRequestsEffect(isRefreshing, onRefresh)` | `core.presentation.refresh` |
+| Show previous and next buttons only where people mostly use a mouse | `Platform.isMousePointerHost()` (web and desktop) | `core.util.multiplatform` |
+| Show a saved file in Finder or in the file explorer (desktop only) | `revealInFileManager(file)`; false when no file manager could be opened. The file must exist | `core.util.file` |
+
+The library sets no width of its own: each app passes the `contentMaxWidth` of its design.
+
+```kotlin
+// Desktop main(): the window sends a request for each press of the shortcut.
+val refreshRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+Window(
+    onCloseRequest = ::exitApplication,
+    onKeyEvent = { keyEvent -> keyEvent.isRefreshShortcut() && refreshRequests.tryEmit(Unit) },
+) {
+    CompositionLocalProvider(LocalRefreshRequests provides refreshRequests) { App() }
+}
+
+// A screen that can be refreshed:
+RefreshRequestsEffect(isRefreshing = isRefreshing, onRefresh = onRefresh)
+PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh) {
+    LazyColumn(modifier = Modifier.fillMaxSize().consumeMouseWheelOverscroll()) { /* … */ }
+}
+```
+
+The sample app shows all of them in "Open Mouse and Wide Window Demo".
+
+---
+
 ### Best Practices (UI)
 
 1. **Define theme once** — Create `ComponentTheme` at app level.
