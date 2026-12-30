@@ -3,6 +3,7 @@ package core.util.multiplatform
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 class MultiPlatformUtilsPlatformConfigTest {
@@ -40,7 +41,15 @@ class MultiPlatformUtilsPlatformConfigTest {
         assertEquals(DESKTOP_PACKAGE_VERSION_NAME, platformConfig.packageVersionName)
     }
 
+    @Test
+    fun getPlatformConfig_onDesktop_doesNotReportTheAccountNameAsDeviceName() {
+        val platformConfig = multiPlatformUtils.getPlatformConfig()
+
+        assertNotEquals(illegal = System.getProperty(USER_NAME_PROPERTY), actual = platformConfig.deviceName)
+    }
+
     private companion object {
+        const val USER_NAME_PROPERTY = "user.name"
         const val OPERATING_SYSTEM_VERSION_PROPERTY = "os.version"
         const val OPERATING_SYSTEM_VERSION = "15.4.1"
         const val BLANK_OPERATING_SYSTEM_VERSION = "  "

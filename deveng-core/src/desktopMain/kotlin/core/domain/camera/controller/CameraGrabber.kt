@@ -24,7 +24,10 @@ class CameraGrabber(
      * that need the live frame stream without stealing frames from the preview.
      */
     private val frameFlow: MutableSharedFlow<BufferedImage>? = null,
+    private val macCameraFinder: MacCameraFinder = MacCameraFinder(),
 ) {
+    private val sessionLock = Any()
+    private var isStopped = false
     private val converter = FrameConverter()
     private var grabber: FrameGrabber? = null
     private var job: Job? = null
@@ -36,71 +39,74 @@ class CameraGrabber(
         converter.setHorizontalFlip(flip)
     }
 
-    fun grabCurrentFrame(): BufferedImage? {
+    // A frame points into the camera's own memory, so the camera must not be released before the conversion ends.
+    fun grabCurrentFrame(): BufferedImage? = synchronized(sessionLock) {
         val frame = grabber?.grab()
-        return if (frame?.image != null) {
-            converter.convert(frame)
-        } else {
-            null
-        }
+        if (frame?.image != null) converter.convert(frame) else null
     }
 
     fun start(coroutineScope: CoroutineScope, customGrabber: FrameGrabber? = null) {
         if (job?.isActive == true) return
 
-        grabber =
-            (customGrabber ?: createGrabber()).apply {
-                try {
-                    // Set format for macOS AVFoundation before starting
-                    if (this is FFmpegFrameGrabber && getOperatingSystem() == OperatingSystem.MAC) {
-                        this.format = "avfoundation"
-                    }
-                    start()
-                } catch (e: Exception) {
-                    errorHandler(e)
-                    return
-                }
+        val openedGrabber = openGrabber(customGrabber = customGrabber) ?: return
+
+        // Opening a camera takes a moment, and the screen can close in the meantime.
+        synchronized(sessionLock) {
+            if (isStopped) {
+                releaseGrabber(openedGrabber = openedGrabber)
+                return
             }
 
+            grabber = openedGrabber
+            job = coroutineScope.launchFrameLoop()
+        }
+    }
+
+    private fun openGrabber(customGrabber: FrameGrabber?): FrameGrabber? = try {
+        (customGrabber ?: createGrabber()).apply {
+            if (this is FFmpegFrameGrabber && getOperatingSystem() == OperatingSystem.MAC) {
+                this.format = "avfoundation"
+            }
+
+            start()
+        }
+    } catch (e: Exception) {
+        errorHandler(e)
+        null
+    }
+
+    private fun CoroutineScope.launchFrameLoop(): Job {
         converter.setHorizontalFlip(isHorizontallyFlipped)
 
-        job =
-            coroutineScope.launch(Dispatchers.IO) {
-                var frameCount = 0
-                var lastFpsTime = System.currentTimeMillis()
-
-                try {
-                    while (isActive) {
-                        val frame = grabber?.grab()
-                        if (frame?.image != null) {
-                            converter.convert(frame)?.let { image ->
-                                frameChannel.trySend(image)
-                                frameFlow?.tryEmit(image)
-                                println("DEBUG: Sent frame to channel, image size: ${image.width}x${image.height}")
-
-                                frameCount++
-                                val currentTime = System.currentTimeMillis()
-                                if (currentTime - lastFpsTime >= 1000) {
-                                    println("Camera FPS: $frameCount")
-                                    frameCount = 0
-                                    lastFpsTime = currentTime
-                                }
-                            }
-                        }
-
-                        delay(1)
+        return launch(Dispatchers.IO) {
+            try {
+                while (isActive) {
+                    grabCurrentFrame()?.let { image ->
+                        frameChannel.trySend(image)
+                        frameFlow?.tryEmit(image)
                     }
-                } catch (e: Exception) {
-                    errorHandler(e)
+
+                    delay(1)
                 }
+            } catch (e: Exception) {
+                errorHandler(e)
             }
+        }
     }
 
     fun stop() {
-        job?.cancel()
+        synchronized(sessionLock) {
+            isStopped = true
+            job?.cancel()
+            grabber?.let(::releaseGrabber)
+            grabber = null
+        }
+    }
+
+    private fun releaseGrabber(openedGrabber: FrameGrabber) {
         try {
-            grabber?.stop()
-            grabber?.release()
+            openedGrabber.stop()
+            openedGrabber.release()
             converter.release()
         } catch (e: Exception) {
             errorHandler(e)
@@ -109,6 +115,9 @@ class CameraGrabber(
 
     private fun createGrabber(): FrameGrabber = when (getOperatingSystem()) {
         OperatingSystem.MAC -> {
+            // AVFoundation lists the screens after the cameras, so without a camera the first device is the screen.
+            if (!macCameraFinder.hasCamera()) throw FrameGrabber.Exception("No camera is connected to this Mac")
+
             // On macOS, use AVFoundation with device index as string
             FFmpegFrameGrabber("0")
         }

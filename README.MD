@@ -685,6 +685,8 @@ val pagedList = response.mapItems { dto -> MyItem(dto.id, dto.name) }
 
 The core module provides a full camera implementation for **Android**, **iOS**, and **Desktop** (Compose-first API). Capture returns in-memory bytes and an optional bitmap; the **app** is responsible for saving the photo (including adding location EXIF and notifying the Gallery on Android). On **WASM/JS** the browser camera is used for preview, photos and video recording; flash, zoom, focus and exposure do nothing there.
 
+On a Mac without a camera the desktop preview stays empty, and taking a photo returns `ImageCaptureResult.Error`.
+
 ### Quick implementation guide
 
 **Step 1 — Camera UI and capture**

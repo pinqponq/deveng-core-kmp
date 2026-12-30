@@ -253,21 +253,23 @@ actual class CameraController(
      * Starts the camera session.
      */
     actual fun startSession() {
+        // Assigned before the camera opens, so that a stop during the opening reaches it.
+        val openingGrabber = CameraGrabber(
+            frameChannel = frameChannel,
+            errorHandler = {
+                System.err.println("CameraK: Camera error: ${it.message}")
+                it.printStackTrace()
+            },
+            targetResolution = targetResolution,
+            frameFlow = frameFlow,
+        ).apply { setHorizontalFlip(horizontalFlip) }
+
+        cameraGrabber = openingGrabber
+
         CoroutineScope(Dispatchers.Default).launch {
             // If there is a custom grabber, use it, else use the default camera grabber
             // Which attempts to use the default camera
-            cameraGrabber = CameraGrabber(
-                frameChannel = frameChannel,
-                errorHandler = {
-                    System.err.println("CameraK: Camera error: ${it.message}")
-                    it.printStackTrace()
-                },
-                targetResolution = targetResolution,
-                frameFlow = frameFlow,
-            ).apply {
-                setHorizontalFlip(horizontalFlip)
-                start(this@launch, customGrabber)
-            }
+            openingGrabber.start(this, customGrabber)
         }
     }
 
