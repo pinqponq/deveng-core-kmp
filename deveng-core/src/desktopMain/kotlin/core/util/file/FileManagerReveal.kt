@@ -9,7 +9,9 @@ import java.io.IOException
  * Shows [file] in the system's file manager. Where the system cannot select a file, its folder is opened instead.
  * The desktop has no share sheet, so an app can use this to hand a saved file to the user.
  *
+ * @param file A file that exists.
  * @return false when the file manager could not be opened.
+ * @throws IllegalArgumentException when [file] does not exist.
  */
 fun revealInFileManager(file: File): Boolean = revealInFileManager(
     file = file,
@@ -17,6 +19,8 @@ fun revealInFileManager(file: File): Boolean = revealInFileManager(
 )
 
 internal fun revealInFileManager(file: File, fileManager: FileManager?): Boolean {
+    require(file.exists()) { "The file to show does not exist." }
+
     val isRevealed = try {
         when {
             fileManager == null -> false

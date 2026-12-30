@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -38,7 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import core.presentation.component.CustomButton
-import core.presentation.component.CustomIconButton
+import core.presentation.component.CustomHeader
 import core.presentation.layout.calculateCenteredContentHorizontalPadding
 import core.presentation.layout.centeredContentWidth
 import core.presentation.pointer.consumeMouseWheelOverscroll
@@ -49,8 +48,6 @@ import core.presentation.theme.CoreMediumTextStyle
 import core.presentation.theme.CoreRegularTextStyle
 import core.util.grid.AdaptiveGridCells
 import core.util.multiplatform.isMousePointerHost
-import deveng_core_kmp.sample.composeapp.generated.resources.Res
-import deveng_core_kmp.sample.composeapp.generated.resources.ic_arrow_left
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -65,6 +62,8 @@ private val CONTENT_HORIZONTAL_PADDING = 16.dp
 private val ITEM_SPACING = 12.dp
 private val TILE_COLOR = Color(0xFFE0F2F1)
 private val PAGE_COLOR = Color(0xFFD1C4E9)
+private val DISABLED_BUTTON_COLOR = Color(0xFFE0E0E0)
+private val DISABLED_BUTTON_TEXT_COLOR = Color(0xFF5F5F5F)
 
 /**
  * Playground for the mouse and wide window helpers. In a wide window the content stays centered and the wheel also
@@ -93,24 +92,19 @@ internal fun PointerAndWideWindowDemoScreen(onBack: () -> Unit) {
             .background(color = Color.White)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        Row(
-            modifier = Modifier
-                .centeredContentWidth(
-                    contentMaxWidth = CONTENT_MAX_WIDTH,
-                    contentHorizontalPadding = CONTENT_HORIZONTAL_PADDING,
-                )
-                .padding(horizontal = CONTENT_HORIZONTAL_PADDING, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(space = ITEM_SPACING),
-        ) {
-            CustomIconButton(
-                icon = Res.drawable.ic_arrow_left,
-                iconDescription = "Back",
-                onClick = onBack,
-            )
-
-            Text(text = "Refreshed $refreshCount times", style = CoreMediumTextStyle().copy(fontSize = 18.sp))
-        }
+        CustomHeader(
+            modifier = Modifier.centeredContentWidth(
+                contentMaxWidth = CONTENT_MAX_WIDTH,
+                contentHorizontalPadding = CONTENT_HORIZONTAL_PADDING,
+            ),
+            containerPadding = PaddingValues(horizontal = CONTENT_HORIZONTAL_PADDING, vertical = 12.dp),
+            backgroundColor = Color.White,
+            leftIconDescription = "Back",
+            onLeftIconClick = onBack,
+            centerSlot = {
+                Text(text = "Refreshed $refreshCount times", style = CoreMediumTextStyle().copy(fontSize = 18.sp))
+            },
+        )
 
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -194,6 +188,8 @@ private fun DraggablePager() {
                     modifier = Modifier.width(140.dp).height(48.dp),
                     text = "Previous",
                     enabled = pagerState.canScrollBackward,
+                    disabledContainerColor = DISABLED_BUTTON_COLOR,
+                    disabledContentColor = DISABLED_BUTTON_TEXT_COLOR,
                     onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
                 )
 
@@ -201,6 +197,8 @@ private fun DraggablePager() {
                     modifier = Modifier.width(140.dp).height(48.dp),
                     text = "Next",
                     enabled = pagerState.canScrollForward,
+                    disabledContainerColor = DISABLED_BUTTON_COLOR,
+                    disabledContentColor = DISABLED_BUTTON_TEXT_COLOR,
                     onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
                 )
             }

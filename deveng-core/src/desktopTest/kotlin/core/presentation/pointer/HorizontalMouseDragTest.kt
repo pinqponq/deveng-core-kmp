@@ -2,7 +2,9 @@ package core.presentation.pointer
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -11,6 +13,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -22,7 +25,9 @@ import androidx.compose.ui.test.MouseInjectionScope
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
@@ -99,6 +104,26 @@ class HorizontalMouseDragTest {
     }
 
     @Test
+    fun dragWithFinger_scrollsAsFarAsAPlainRow() = runComposeUiTest {
+        val plainScrollState = ScrollState(initial = 0)
+        setContent {
+            Column(modifier = Modifier.width(width = 200.dp)) {
+                Strip(modifier = Modifier.testTag(tag = STRIP_TAG).mouseDraggableHorizontalScroll(scrollState = scrollState))
+
+                Strip(modifier = Modifier.testTag(tag = PLAIN_STRIP_TAG).horizontalScroll(state = plainScrollState))
+            }
+        }
+
+        listOf(STRIP_TAG, PLAIN_STRIP_TAG).forEach { tag ->
+            onNodeWithTag(testTag = tag).performTouchInput { swipeLeft() }
+            waitForIdle()
+        }
+
+        assertTrue(actual = plainScrollState.value > 0, message = "The plain row did not scroll")
+        assertEquals(expected = plainScrollState.value, actual = scrollState.value)
+    }
+
+    @Test
     fun clickWithMouse_withoutMoving_clicksTheItemAndDoesNotScroll() = runComposeUiTest {
         setStrip()
 
@@ -112,11 +137,16 @@ class HorizontalMouseDragTest {
     private fun ComposeUiTest.setStrip(layoutDirection: LayoutDirection = LayoutDirection.Ltr) = setContent {
         CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
             Box(modifier = Modifier.width(width = 200.dp)) {
-                Row(modifier = Modifier.testTag(tag = STRIP_TAG).mouseDraggableHorizontalScroll(scrollState = scrollState)) {
-                    repeat(times = ITEM_COUNT) {
-                        Box(modifier = Modifier.size(size = 100.dp).clickable { clickCount++ })
-                    }
-                }
+                Strip(modifier = Modifier.testTag(tag = STRIP_TAG).mouseDraggableHorizontalScroll(scrollState = scrollState))
+            }
+        }
+    }
+
+    @Composable
+    private fun Strip(modifier: Modifier) {
+        Row(modifier = modifier) {
+            repeat(times = ITEM_COUNT) {
+                Box(modifier = Modifier.size(size = 100.dp).clickable { clickCount++ })
             }
         }
     }
@@ -137,6 +167,7 @@ class HorizontalMouseDragTest {
 
     private companion object {
         const val STRIP_TAG = "strip"
+        const val PLAIN_STRIP_TAG = "plain_strip"
         const val ITEM_COUNT = 10
         const val DRAG_DISTANCE_PX = 90f
         const val DRAG_STEP_COUNT = 9

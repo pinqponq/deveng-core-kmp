@@ -514,7 +514,7 @@ Helpers for apps that also run in a browser or in a desktop window:
 | Keep the mouse wheel from starting a pull-to-refresh | `Modifier.consumeMouseWheelOverscroll()` between the pull-to-refresh container and the scrolled content | `core.presentation.pointer` |
 | Refresh with F5, Ctrl+R or Command+R in a desktop window | `KeyEvent.isRefreshShortcut()`, `LocalRefreshRequests` and `RefreshRequestsEffect(isRefreshing, onRefresh)` | `core.presentation.refresh` |
 | Show previous and next buttons only where people mostly use a mouse | `Platform.isMousePointerHost()` (web and desktop) | `core.util.multiplatform` |
-| Show a saved file in Finder or in the file explorer (desktop only) | `revealInFileManager(file)`; false when no file manager could be opened | `core.util.file` |
+| Show a saved file in Finder or in the file explorer (desktop only) | `revealInFileManager(file)`; false when no file manager could be opened. The file must exist | `core.util.file` |
 
 The library sets no width of its own: each app passes the `contentMaxWidth` of its design.
 

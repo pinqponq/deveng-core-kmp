@@ -6,7 +6,7 @@ import androidx.compose.ui.unit.Dp
 
 /**
  * As many columns of at least [cellMinWidth] as fit, but never fewer than [minimumColumnCount].
- * [GridCells.Adaptive] has no lower limit, so it would remove a column on a narrow phone.
+ * [GridCells.Adaptive] goes down to one column, so on a narrow phone it can show fewer columns than wanted.
  *
  * @param minimumColumnCount Number of columns that is kept even when the cells become narrower than [cellMinWidth].
  * @param cellMinWidth Smallest width of a cell once more columns than [minimumColumnCount] fit.

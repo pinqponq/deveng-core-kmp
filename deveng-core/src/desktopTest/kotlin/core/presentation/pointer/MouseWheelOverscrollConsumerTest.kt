@@ -47,6 +47,15 @@ class MouseWheelOverscrollConsumerTest {
     }
 
     @Test
+    fun scrollWithWheel_downPastTheEnd_reachesTheContainer() = runComposeUiTest {
+        setScrolledContent(isWheelOverscrollConsumed = true)
+
+        scrollWheelDownPastTheEnd()
+
+        assertTrue(actual = containerConnection.upwardOverscroll < 0f, message = "The wheel did not reach the container")
+    }
+
+    @Test
     fun pullWithFinger_afterTheWheel_reachesTheContainer() = runComposeUiTest {
         setScrolledContent(isWheelOverscrollConsumed = true)
         scrollWheelUpPastTheTop()
@@ -71,6 +80,17 @@ class MouseWheelOverscrollConsumerTest {
         mainClock.advanceTimeBy(milliseconds = WHEEL_SCROLL_SETTLE_MILLISECONDS)
     }
 
+    private fun ComposeUiTest.scrollWheelDownPastTheEnd() {
+        repeat(times = WHEEL_STEP_COUNT) {
+            onRoot().performMouseInput {
+                moveTo(position = center)
+                scroll(delta = WHEEL_STEP_PAST_THE_END)
+            }
+            mainClock.advanceTimeByFrame()
+        }
+        mainClock.advanceTimeBy(milliseconds = WHEEL_SCROLL_SETTLE_MILLISECONDS)
+    }
+
     private fun ComposeUiTest.setScrolledContent(isWheelOverscrollConsumed: Boolean) {
         mainClock.autoAdvance = false
         setContent {
@@ -85,15 +105,18 @@ class MouseWheelOverscrollConsumerTest {
 
     private class OverscrollRecorder : NestedScrollConnection {
         var downwardOverscroll = 0f
+        var upwardOverscroll = 0f
 
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
             downwardOverscroll += available.y.coerceAtLeast(minimumValue = 0f)
+            upwardOverscroll += available.y.coerceAtMost(maximumValue = 0f)
             return Offset.Zero
         }
     }
 
     private companion object {
         const val WHEEL_STEP = 5f
+        const val WHEEL_STEP_PAST_THE_END = 100f
         const val WHEEL_STEP_COUNT = 10
         const val WHEEL_SCROLL_SETTLE_MILLISECONDS = 500L
     }
