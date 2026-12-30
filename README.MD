@@ -48,6 +48,7 @@ Replace `VERSION` with the [latest release](https://central.sonatype.com/artifac
 - [Client Logs (deveng-pinqloq)](#client-logs-deveng-pinqloq)
 - [Crash Reporting (deveng-crash)](#crash-reporting-deveng-crash)
 - [File picker (deveng-filepicker)](#file-picker-deveng-filepicker)
+- [Plate recognition (deveng-plate-recognition)](#plate-recognition-deveng-plate-recognition)
 - [Web analytics (Google Analytics 4)](#web-analytics-google-analytics-4)
 - [Rewarded ads](#rewarded-ads)
 - [Sample App](#sample-app)
@@ -1257,6 +1258,58 @@ CustomButton(text = "Pick", onClick = pickerLauncher::launch)
 - On desktop the picker loads a native library from the app's resources (`native/<os>-<arch>/`); the module does not ship it.
 
 Sample: the **Open File Picker Demo** screen in `sample/composeApp`.
+
+---
+
+## Plate recognition (deveng-plate-recognition)
+
+`deveng-plate-recognition` (artifact `global.deveng:plate-recognition-kmp`) reads license plates from the live camera. It runs on Android only. It is its own module because ONNX Runtime adds 23 to 38 MB of native code per processor architecture to an app.
+
+```kotlin
+// build.gradle.kts, androidMain
+implementation("global.deveng:plate-recognition-kmp:VERSION")
+```
+
+The app supplies two ONNX model files: a NanoDet model that finds the plate and a fast-plate-ocr v5 model that reads it. `PlateRecognitionModelManager` loads both in the background. Keep one manager in a ViewModel that outlives the camera screen, for example the one of the activity, so that the models stay loaded while the camera screen opens and closes:
+
+```kotlin
+class AppViewModel : ViewModel() {
+    val modelManager = PlateRecognitionModelManager()
+
+    fun prepareModels(detectorModelFile: File, ocrModelFile: File) {
+        modelManager.prepareModels(PlateRecognitionModelSpec(detectorModelFile, ocrModelFile))
+    }
+
+    override fun onCleared() {
+        modelManager.close()
+    }
+}
+```
+
+When `modelManager.state` is `Ready`, register the recognition on the controller of an open camera (see [Camera](#camera)) and close the handle when the screen leaves:
+
+```kotlin
+DisposableEffect(controller) {
+    val handle = controller.registerPlateRecognition(
+        modelManager = modelManager,
+        onPlateRecognized = { result -> /* result.plate, result.confidence, result.fullFrame?.bitmap */ },
+        onError = { error -> /* one frame failed, the next frames are still analyzed */ },
+    )
+    onDispose { handle.close() }
+}
+```
+
+- `registerPlateRecognition` must be called on the main thread. Its callbacks run on a background thread. `PlateRecognitionHandle.close()` can be called from any thread.
+- A plate is reported when 2 of the last 3 valid reads have the same text. The first plate therefore needs 3 valid reads, also when the first 2 already match. A read is valid when its OCR confidence is at least 0.90. `PlateRecognitionConfig` changes these values.
+- After one plate the recognition stops analyzing frames. Register it again for the next plate, or set `lockAfterSuccessfulRead = false` to keep reporting plates.
+- To load other models, call `closeAndAwait()` on every open handle first and then `prepareModels` with the new files. After a plain `close()` the last inference can still use the old models, and `prepareModels` then throws an `IllegalStateException`.
+- The QR scanner and plate recognition cannot run on the same camera at the same time, because they need different image formats. Plate recognition throws an `IllegalStateException` when it is registered second; a `QrScannerPlugin` that is attached second only logs the error and does not scan.
+- An overload of `registerPlateRecognition` takes the model files directly. It loads them on the main thread, so use it only when a short freeze is acceptable.
+- The module contains the R8 rules for ONNX Runtime, so a minified app needs no extra rules.
+
+More detail (in Turkish): [how the recognition works](docs/deveng-core-kmp-current-plate-recognition-runtime.md).
+
+Sample: the **Open Plate Recognition Demo** screen in `sample/composeApp` (Android). It asks for the two model files.
 
 ---
 

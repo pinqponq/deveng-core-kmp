@@ -10,7 +10,8 @@ actual interface PermissionsController {
     actual fun openAppSettings()
     actual fun openNotificationSettings()
 
-    fun bind(activity: ComponentActivity)
+    /** Does nothing by default, because a controller that never opens a system prompt, such as a test fake, needs no activity. */
+    fun bind(activity: ComponentActivity) = Unit
 
     companion object {
         operator fun invoke(

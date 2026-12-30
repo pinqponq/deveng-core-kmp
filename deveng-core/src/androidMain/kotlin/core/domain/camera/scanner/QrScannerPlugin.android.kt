@@ -1,5 +1,6 @@
 package core.domain.camera.scanner
 
+import android.util.Log
 import core.domain.camera.state.CameraKEvent
 import core.domain.camera.state.CameraKPlugin
 import core.domain.camera.state.CameraKState
@@ -39,8 +40,14 @@ actual class QrScannerPlugin actual constructor(
             val controller = ready.controller
 
             val a = MlKitQrCodeAnalyzer { code -> handleDetection(code) }
-            analyzer = a
-            controller.registerImageAnalyzer(a)
+            try {
+                controller.registerImageAnalyzer(a)
+                analyzer = a
+            } catch (error: IllegalStateException) {
+                // Nobody can catch an error of this coroutine, so throwing it would end the app.
+                Log.e("CameraK", "The QR scanner could not start next to the running frame analyzer", error)
+                a.close()
+            }
         }
     }
 

@@ -193,7 +193,7 @@ private val SAMPLE_FIELD_ERROR_COLOR = Color(0xFFD32F2F)
 
 @Preview
 @Composable
-internal fun App() {
+internal fun App(plateRecognitionDemoScreen: (@Composable (onBack: () -> Unit) -> Unit)? = null) {
     val customTheme = ComponentTheme(
         // Custom font family (using system font as example)
         typography = TypographyTheme(
@@ -402,7 +402,9 @@ internal fun App() {
         var showVisibleScreenPollerScreen by remember { mutableStateOf(false) }
         var showComponentLayoutThemeScreen by remember { mutableStateOf(false) }
         var showRewardedAdScreen by remember { mutableStateOf(false) }
+        var showPlateRecognitionScreen by remember { mutableStateOf(false) }
         when {
+            showPlateRecognitionScreen -> plateRecognitionDemoScreen?.invoke { showPlateRecognitionScreen = false }
             showRewardedAdScreen -> RewardedAdDemoScreen(onBack = { showRewardedAdScreen = false })
             showJwtClaimsScreen -> JwtClaimsDemoScreen(onBack = { showJwtClaimsScreen = false })
             showQrSignInScreen -> QrSignInDemoScreen(onBack = { showQrSignInScreen = false })
@@ -450,6 +452,8 @@ internal fun App() {
                 onOpenFilePicker = { showFilePickerScreen = true },
                 onOpenVisibleScreenPoller = { showVisibleScreenPollerScreen = true },
                 onOpenRewardedAd = { showRewardedAdScreen = true },
+                isPlateRecognitionButtonVisible = plateRecognitionDemoScreen != null,
+                onOpenPlateRecognition = { showPlateRecognitionScreen = true },
             )
         }
     }
@@ -893,6 +897,8 @@ private fun ThemingDemo(
     onOpenFilePicker: () -> Unit = {},
     onOpenVisibleScreenPoller: () -> Unit = {},
     onOpenRewardedAd: () -> Unit = {},
+    isPlateRecognitionButtonVisible: Boolean = false,
+    onOpenPlateRecognition: () -> Unit = {},
 ) {
     var showDialog by remember { mutableStateOf(false) }
     var showDefaultDialog by remember { mutableStateOf(false) }
@@ -1268,6 +1274,15 @@ private fun ThemingDemo(
                             containerColor = Color(0xFF4CAF50),
                             onClick = onOpenCamera
                         )
+
+                        if (isPlateRecognitionButtonVisible) {
+                            CustomButton(
+                                modifier = launcherButtonModifier,
+                                text = "Open Plate Recognition Demo",
+                                containerColor = Color(0xFF00897B),
+                                onClick = onOpenPlateRecognition,
+                            )
+                        }
 
                         CustomButton(
                             modifier = launcherButtonModifier,

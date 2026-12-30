@@ -2,6 +2,7 @@ package core.domain.camera.controller
 
 import android.os.Handler
 import android.os.Looper
+import android.os.Process as AndroidProcess
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -58,6 +59,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import core.domain.camera.analysis.CameraFrameAnalyzer
+import core.domain.camera.analysis.CameraFrameAnalyzerAdapter
+import core.domain.camera.analysis.FrameAnalysisOutputFormat
+import core.domain.camera.analysis.LogcatFrameAnalysisDiagnostics
 import core.domain.camera.enums.AspectRatio
 import core.domain.camera.enums.CameraDeviceType
 import core.domain.camera.enums.CameraLens
@@ -79,6 +84,7 @@ import core.domain.camera.utils.compressToByteArray
 import core.domain.camera.video.VideoCaptureResult
 import core.domain.camera.video.VideoConfiguration
 import core.domain.camera.video.VideoQuality
+import core.util.CustomLogger
 import core.util.image.JpegDebugProbe
 import core.util.video.VideoFileDbgProbe
 import kotlinx.atomicfu.atomic
@@ -92,6 +98,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -168,6 +175,18 @@ actual class CameraController internal constructor(
 
     // Multiple analyzer support: plugins register their analyzers here
     private val registeredAnalyzers = mutableListOf<ImageAnalysis.Analyzer>()
+    private val registeredFrameAnalyzers = mutableListOf<RegisteredFrameAnalyzer>()
+    private var frameAnalysisSettings: FrameAnalysisSettings? = null
+    private val imageAnalysisCallbackExecutor = Executors.newSingleThreadExecutor { task ->
+        createBackgroundThread(name = "CameraK-FrameCallback", task = task)
+    }
+
+    private val frameAnalyzerExecutor = Executors.newFixedThreadPool(2) { task ->
+        createBackgroundThread(name = "CameraK-ModelAnalysis", task = task)
+    }
+
+    /** Selector of the open camera. A use case that is added later with another selector would open a second camera. */
+    private var boundCameraSelector: CameraSelector? = null
 
     // Video recording
     private var videoCapture: VideoCapture<Recorder>? = null
@@ -234,6 +253,7 @@ actual class CameraController internal constructor(
         // First, because it can still report the session before.
         val isWatching = previewStartWatcher.watch(previewView)
         isSessionBound = false
+        boundCameraSelector = null
         if (!isWatching) {
             onCameraReady()
             return
@@ -588,15 +608,15 @@ actual class CameraController internal constructor(
                 return builder.build()
             }
 
+            fun bindSession(selector: CameraSelector, useCaseGroup: UseCaseGroup): Camera? =
+                cameraProvider?.bindToLifecycle(lifecycleOwner, selector, useCaseGroup)
+                    .also { boundCameraSelector = selector }
+
             var useCaseGroup = buildUseCaseGroup()
 
             boundVendorExtension = vendorExtension?.extension?.takeIf { lifecycleBindSelector != cameraSelector }
             camera = try {
-                cameraProvider?.bindToLifecycle(
-                    lifecycleOwner,
-                    lifecycleBindSelector,
-                    useCaseGroup,
-                )
+                bindSession(selector = lifecycleBindSelector, useCaseGroup = useCaseGroup)
             } catch (bindExc: Exception) {
                 when {
                     lifecycleBindSelector != cameraSelector -> {
@@ -606,11 +626,7 @@ actual class CameraController internal constructor(
                         )
                         boundVendorExtension = null
                         cameraProvider?.unbindAll()
-                        cameraProvider?.bindToLifecycle(
-                            lifecycleOwner,
-                            cameraSelector,
-                            useCaseGroup,
-                        )
+                        bindSession(selector = cameraSelector, useCaseGroup = useCaseGroup)
                     }
                     videoTargetFps == 60 && bindSelector != cameraSelector && lifecycleBindSelector == cameraSelector -> {
                         Log.w(
@@ -620,11 +636,7 @@ actual class CameraController internal constructor(
                         )
                         boundVendorExtension = vendorExtension?.extension
                         cameraProvider?.unbindAll()
-                        cameraProvider?.bindToLifecycle(
-                            lifecycleOwner,
-                            bindSelector,
-                            useCaseGroup,
-                        )
+                        bindSession(selector = bindSelector, useCaseGroup = useCaseGroup)
                     }
                     else -> {
                         Log.w(
@@ -636,11 +648,7 @@ actual class CameraController internal constructor(
                         imageCaptureResolutionSelector = createSafeImageCaptureResolutionSelector()
                         configureCaptureUseCase(imageCaptureResolutionSelector, displayRotation)
                         useCaseGroup = buildUseCaseGroup()
-                        cameraProvider?.bindToLifecycle(
-                            lifecycleOwner,
-                            lifecycleBindSelector,
-                            useCaseGroup,
-                        ) ?: throw bindExc
+                        bindSession(selector = lifecycleBindSelector, useCaseGroup = useCaseGroup) ?: throw bindExc
                     }
                 }
             }
@@ -1008,60 +1016,211 @@ actual class CameraController internal constructor(
     }
 
     fun updateImageAnalyzer() {
-        camera?.let {
-            cameraProvider?.unbind(imageAnalyzer)
-            imageAnalyzer?.let { analyzer ->
-                cameraProvider?.bindToLifecycle(
-                    lifecycleOwner,
-                    CameraSelector.Builder().requireLensFacing(cameraLens.toCameraXLensFacing())
-                        .build(),
-                    analyzer,
-                )
-            }
-        } ?: throw InvalidConfigurationException("Camera not initialized.")
+        if (camera == null) throw InvalidConfigurationException("Camera not initialized.")
+
+        imageAnalyzer?.let { analyzer ->
+            cameraProvider?.unbind(analyzer)
+            bindImageAnalyzer(analyzer)
+        }
     }
 
     /**
-     * Registers an [ImageAnalysis.Analyzer] to receive camera frames.
+     * Registers an [ImageAnalysis.Analyzer] to receive camera frames on the main thread.
      * Multiple analyzers can be registered simultaneously — they share a single
      * [ImageAnalysis] use case via ref-counted frame dispatch.
+     *
+     * A call from another thread registers the analyzer shortly afterwards on the main thread and only logs a failure.
+     *
+     * @throws IllegalStateException on the main thread, when a registered frame analyzer needs another image format than
+     * [FrameAnalysisOutputFormat.YUV_420_888].
      */
     fun registerImageAnalyzer(analyzer: ImageAnalysis.Analyzer) {
-        registeredAnalyzers.add(analyzer)
-        rebuildMultiplexedAnalyzer()
-    }
-
-    /**
-     * Unregisters a previously registered analyzer.
-     */
-    fun unregisterImageAnalyzer(analyzer: ImageAnalysis.Analyzer) {
-        registeredAnalyzers.remove(analyzer)
-        rebuildMultiplexedAnalyzer()
-    }
-
-    private fun rebuildMultiplexedAnalyzer() {
-        if (registeredAnalyzers.isEmpty()) {
-            if (imageAnalyzer != null) {
-                try { cameraProvider?.unbind(imageAnalyzer) } catch (_: Exception) {}
-                imageAnalyzer = null
-            }
+        if (isMainThread()) {
+            addImageAnalyzer(analyzer)
             return
         }
 
-        val composite = MultiplexingAnalyzer(registeredAnalyzers.toList())
-        imageAnalyzer = ImageAnalysis.Builder()
-            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            .build()
-            .apply {
-                setAnalyzer(ContextCompat.getMainExecutor(context), composite)
+        runOnMainThread {
+            try {
+                addImageAnalyzer(analyzer)
+            } catch (error: IllegalStateException) {
+                Log.e("CameraK", "The image analyzer could not be registered", error)
             }
-
-        try {
-            updateImageAnalyzer()
-        } catch (_: Exception) {
-            // Camera may not be initialized yet; will be bound at bindCamera time
         }
     }
+
+    private fun addImageAnalyzer(analyzer: ImageAnalysis.Analyzer) {
+        registeredAnalyzers.add(analyzer)
+        try {
+            rebuildMultiplexedAnalyzer()
+        } catch (error: Throwable) {
+            registeredAnalyzers.remove(analyzer)
+            throw error
+        }
+    }
+
+    /**
+     * Registers a frame analyzer and starts it. Call it on the main thread.
+     *
+     * The analyzer is stopped and closed when it is unregistered or the controller is cleaned up.
+     *
+     * @param analyzer Analyzer to run. It gets one frame at a time and skips the frames that arrive meanwhile.
+     * @param onResult Called on a background thread with every result that is not null.
+     * @param onError Called on a background thread when [analyzer] fails on a frame. The next frames are still analyzed.
+     * @param debugLogTag Logcat tag for the timing of every analyzed frame, or null for no log.
+     * @param analyzeEveryNthFrame Analyzes one of every this many camera frames.
+     * @param minAnalysisIntervalMs Shortest time between the start of two analyses.
+     * @param outputImageFormat Pixel format of the frames.
+     * @param targetResolution Preferred size of the frames, or null for the CameraX default of 640x480.
+     * @param onClosed Called once after the last analysis has finished and [analyzer] is closed.
+     * @throws IllegalStateException when the registered analyzers need different formats or resolutions.
+     */
+    fun <R> registerFrameAnalyzer(
+        analyzer: CameraFrameAnalyzer<R>,
+        onResult: (R) -> Unit,
+        onError: (Throwable) -> Unit,
+        debugLogTag: String? = null,
+        analyzeEveryNthFrame: Int = 1,
+        minAnalysisIntervalMs: Long = 0,
+        outputImageFormat: FrameAnalysisOutputFormat = FrameAnalysisOutputFormat.YUV_420_888,
+        targetResolution: Size? = null,
+        onClosed: (() -> Unit)? = null,
+    ) {
+        check(isMainThread()) { "registerFrameAnalyzer must be called on the main thread." }
+        val registration = RegisteredFrameAnalyzer(
+            analyzer = analyzer,
+            adapter = CameraFrameAnalyzerAdapter(
+                analyzer = analyzer,
+                executor = frameAnalyzerExecutor,
+                onResult = onResult,
+                onError = onError,
+                analyzeEveryNthFrame = analyzeEveryNthFrame,
+                minAnalysisIntervalMs = minAnalysisIntervalMs,
+                diagnostics = debugLogTag?.let(::LogcatFrameAnalysisDiagnostics),
+                onClosed = onClosed,
+            ),
+            settings = FrameAnalysisSettings(
+                outputImageFormat = outputImageFormat,
+                targetResolution = targetResolution,
+            ),
+        )
+
+        registeredFrameAnalyzers += registration
+        try {
+            registration.adapter.start()
+            rebuildMultiplexedAnalyzer()
+        } catch (error: Throwable) {
+            registeredFrameAnalyzers -= registration
+            registration.adapter.close()
+            throw error
+        }
+    }
+
+    /**
+     * Unregisters a previously registered analyzer. Can be called from any thread.
+     */
+    fun unregisterImageAnalyzer(analyzer: ImageAnalysis.Analyzer) {
+        runOnMainThread {
+            registeredAnalyzers.remove(analyzer)
+            rebuildMultiplexedAnalyzer()
+        }
+    }
+
+    /**
+     * Unregisters a previously registered frame analyzer and closes it. Can be called from any thread.
+     */
+    fun unregisterFrameAnalyzer(analyzer: CameraFrameAnalyzer<*>) {
+        runOnMainThread {
+            registeredFrameAnalyzers.find { registration -> registration.analyzer === analyzer }?.let { registration ->
+                registeredFrameAnalyzers -= registration
+                try {
+                    rebuildMultiplexedAnalyzer()
+                } finally {
+                    registration.adapter.close()
+                }
+            }
+        }
+    }
+
+    private fun rebuildMultiplexedAnalyzer() {
+        val analyzers = registeredAnalyzers + registeredFrameAnalyzers.map { registration -> registration.adapter }
+        if (analyzers.isEmpty()) {
+            removeImageAnalyzer()
+            return
+        }
+
+        val settings = resolveFrameAnalysisSettings()
+        val currentImageAnalyzer = imageAnalyzer
+        if (currentImageAnalyzer != null && settings == frameAnalysisSettings) {
+            // Keeps the use case, because binding a new one restarts the camera stream and the viewfinder freezes.
+            currentImageAnalyzer.setAnalyzer(selectCallbackExecutor(), MultiplexingAnalyzer(analyzers))
+            return
+        }
+
+        removeImageAnalyzer()
+        val nextImageAnalyzer = createImageAnalyzer(settings)
+        nextImageAnalyzer.setAnalyzer(selectCallbackExecutor(), MultiplexingAnalyzer(analyzers))
+        imageAnalyzer = nextImageAnalyzer
+        frameAnalysisSettings = settings
+        bindImageAnalyzer(nextImageAnalyzer)
+    }
+
+    /** An [ImageAnalysis.Analyzer] always gets its frames on the main thread, also next to a frame analyzer. */
+    private fun selectCallbackExecutor(): Executor =
+        if (registeredAnalyzers.isEmpty()) imageAnalysisCallbackExecutor else ContextCompat.getMainExecutor(context)
+
+    private fun removeImageAnalyzer() {
+        imageAnalyzer?.let { analyzer -> cameraProvider?.unbind(analyzer) }
+        imageAnalyzer = null
+        frameAnalysisSettings = null
+    }
+
+    /** Adds the use case to the open camera. While no camera is open it does nothing, because [completeBinding] adds it. */
+    private fun bindImageAnalyzer(analyzer: ImageAnalysis) {
+        val selector = boundCameraSelector ?: return
+        try {
+            cameraProvider?.bindToLifecycle(lifecycleOwner, selector, analyzer)
+        } catch (error: Exception) {
+            // A vendor extension can refuse frame analysis. Opening the camera again falls back to a camera without it.
+            Log.w("CameraK", "The open camera refused frame analysis; opening it again", error)
+            previewView?.let { view -> bindCamera(view) }
+        }
+    }
+
+    private fun createImageAnalyzer(settings: FrameAnalysisSettings): ImageAnalysis {
+        val builder = ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setOutputImageFormat(settings.outputImageFormat.toCameraXOutputImageFormat())
+        if (settings.isPreviewAspectRatioUsed) {
+            builder.setResolutionSelector(createFrameAnalysisResolutionSelector(settings.targetResolution))
+        }
+
+        return builder.build()
+    }
+
+    /** Uses the aspect ratio of the preview, so that a position found in a frame matches the same position on the screen. */
+    private fun createFrameAnalysisResolutionSelector(targetResolution: Size?): ResolutionSelector {
+        val builder = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(createPreviewResolutionSelector().aspectRatioStrategy)
+        if (targetResolution != null) {
+            builder.setResolutionStrategy(
+                ResolutionStrategy(targetResolution, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+            )
+        }
+
+        return builder.build()
+    }
+
+    private fun resolveFrameAnalysisSettings(): FrameAnalysisSettings = resolveFrameAnalysisSettings(
+        requestedSettings = registeredFrameAnalyzers.map { registration -> registration.settings },
+        hasImageAnalyzer = registeredAnalyzers.isNotEmpty(),
+    )
+
+    private fun runOnMainThread(action: () -> Unit) {
+        if (isMainThread()) action() else Handler(Looper.getMainLooper()).post(action)
+    }
+
+    private fun isMainThread(): Boolean = Looper.myLooper() == Looper.getMainLooper()
 
     @Deprecated(
         message = "Use takePictureToFile() instead for better performance",
@@ -1586,6 +1745,7 @@ actual class CameraController internal constructor(
     actual fun stopSession() {
         previewStartWatcher.stop()
         cameraProvider?.unbindAll()
+        boundCameraSelector = null
         memoryManager.clearBufferPools()
     }
 
@@ -2006,19 +2166,38 @@ actual class CameraController internal constructor(
         previewStartWatcher.stop()
         activeRecording?.stop()
         activeRecording = null
+        imageAnalyzer?.clearAnalyzer()
+        registeredFrameAnalyzers.forEach { registration -> registration.adapter.close() }
+        registeredFrameAnalyzers.clear()
         registeredAnalyzers.clear()
         recordingFinalizeChannel.close()
+        imageAnalysisCallbackExecutor.shutdown()
+        frameAnalyzerExecutor.shutdown()
         imageProcessingExecutor.shutdown()
         memoryManager.clearBufferPools()
     }
 }
+
+private class RegisteredFrameAnalyzer(
+    val analyzer: CameraFrameAnalyzer<*>,
+    val adapter: CameraFrameAnalyzerAdapter<*>,
+    val settings: FrameAnalysisSettings,
+)
+
+private fun createBackgroundThread(name: String, task: Runnable) = Thread(
+    {
+        AndroidProcess.setThreadPriority(AndroidProcess.THREAD_PRIORITY_BACKGROUND)
+        task.run()
+    },
+    name,
+)
 
 /**
  * Dispatches each camera frame to multiple [ImageAnalysis.Analyzer] instances.
  * Uses [RefCountedImageProxy] so each analyzer can call `close()` independently;
  * the underlying buffer is released only when all analyzers have finished.
  */
-private class MultiplexingAnalyzer(
+internal class MultiplexingAnalyzer(
     private val analyzers: List<ImageAnalysis.Analyzer>,
 ) : ImageAnalysis.Analyzer {
     override fun analyze(imageProxy: ImageProxy) {
@@ -2027,12 +2206,22 @@ private class MultiplexingAnalyzer(
             return
         }
         if (analyzers.size == 1) {
-            analyzers[0].analyze(imageProxy)
+            analyzeOrClose(analyzer = analyzers.single(), imageProxy = imageProxy)
             return
         }
         val refCount = java.util.concurrent.atomic.AtomicInteger(analyzers.size)
         for (analyzer in analyzers) {
-            analyzer.analyze(RefCountedImageProxy(imageProxy, refCount))
+            analyzeOrClose(analyzer = analyzer, imageProxy = RefCountedImageProxy(imageProxy, refCount))
+        }
+    }
+
+    /** CameraX sends no further frames until this one is closed, so a failing analyzer must not keep it open. */
+    private fun analyzeOrClose(analyzer: ImageAnalysis.Analyzer, imageProxy: ImageProxy) {
+        try {
+            analyzer.analyze(imageProxy)
+        } catch (error: Exception) {
+            CustomLogger.log("CameraK: a frame analyzer failed. ${error.stackTraceToString()}")
+            imageProxy.close()
         }
     }
 }
@@ -2041,12 +2230,14 @@ private class MultiplexingAnalyzer(
  * Wraps an [ImageProxy] with reference-counted close semantics.
  * The real proxy is closed only when the last holder calls [close].
  */
-private class RefCountedImageProxy(
+internal class RefCountedImageProxy(
     private val delegate: ImageProxy,
     private val refCount: java.util.concurrent.atomic.AtomicInteger,
 ) : ImageProxy by delegate {
+    private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
+
     override fun close() {
-        if (refCount.decrementAndGet() <= 0) {
+        if (closed.compareAndSet(false, true) && refCount.decrementAndGet() <= 0) {
             delegate.close()
         }
     }

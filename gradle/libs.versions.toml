@@ -66,6 +66,7 @@ facebook-android-sdk = "18.3.0"
 install-referrer = "2.2"
 basic-ads = "1.1.0"
 google-play-services-ads = "23.6.0"
+onnxruntime = "1.29.0"
 
 [libraries]
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
@@ -119,6 +120,7 @@ purchases-kmp-ui = { module = "com.revenuecat.purchases:purchases-kmp-ui", versi
 qrose = { module = "io.github.alexzhirkevich:qrose", version.ref = "qrose" }
 # QR scanner
 mlkit-barcode-scanning = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkit-barcode" }
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
 
 # Analytics, attribution and ads
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }

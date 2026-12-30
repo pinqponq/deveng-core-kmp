@@ -73,6 +73,7 @@ kotlin {
             implementation(libs.androidx.activityCompose)
             implementation(libs.basic.ads)
             implementation(libs.google.play.services.ads)
+            implementation(project(":deveng-plate-recognition"))
         }
 
         desktopMain.dependencies {
