@@ -159,7 +159,7 @@ internal fun PointerAndWideWindowDemoScreen(onBack: () -> Unit) {
 
 @Composable
 private fun DraggableStrip() {
-    DemoSection(title = "mouseDraggableHorizontalScroll") {
+    DemoSection(title = "Drag this row with the mouse") {
         Row(
             modifier = Modifier.mouseDraggableHorizontalScroll(),
             horizontalArrangement = Arrangement.spacedBy(space = ITEM_SPACING),
@@ -176,7 +176,7 @@ private fun DraggablePager() {
     val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
     val coroutineScope = rememberCoroutineScope()
 
-    DemoSection(title = "horizontalMouseDrag on a pager") {
+    DemoSection(title = "Drag these pages with the mouse") {
         HorizontalPager(
             state = pagerState,
             pageSpacing = ITEM_SPACING,
