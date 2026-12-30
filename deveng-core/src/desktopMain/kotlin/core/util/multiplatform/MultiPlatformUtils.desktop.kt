@@ -84,7 +84,6 @@ actual class MultiPlatformUtils(
             // Try to get computer name first
             System.getenv("COMPUTERNAME") // Windows
                 ?: System.getenv("HOSTNAME") // Unix/Linux/macOS
-                ?: System.getProperty("user.name") // Fallback to username
                 ?: "Unknown Desktop"
         } catch (e: Exception) {
             "Unknown Desktop"
