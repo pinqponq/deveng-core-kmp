@@ -10,7 +10,7 @@ import java.io.File
 
 internal object PlatformFilePicker {
 
-    internal var native: NativeDialogs = JniNativeDialogs
+    internal var native: NativeDialogs = selectDialogs()
 
     fun warmup() {
         native.init()
@@ -124,6 +124,9 @@ internal object PlatformFilePicker {
         native.destroyDialog(handle)
     }
 }
+
+internal fun selectDialogs(isNativeLibraryPackaged: Boolean = isNativeLibraryPackaged()): NativeDialogs =
+    if (isNativeLibraryPackaged) JniNativeDialogs else SystemDialogs()
 
 /**
  * Resolves [FilePickerFileType] to a list of file extensions for the native dialog filter.
