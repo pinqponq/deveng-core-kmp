@@ -5,6 +5,8 @@ import core.domain.camera.enums.Directory
 import core.domain.camera.enums.ImageFormat
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -52,6 +54,21 @@ class CameraControllerSessionTest {
         controller.cleanup()
 
         assertEquals(expected = 1, actual = frameGrabber.releaseCount)
+    }
+
+    @Test
+    fun stopSession_whileAFrameIsRead_releasesTheCameraAfterTheFrame() = runSessionTest {
+        frameGrabber.holdFrames()
+        frameGrabber.finishOpening()
+        controller.startSession()
+        frameGrabber.firstFrameGrabbed.await()
+
+        val stoppingThread = thread { controller.stopSession() }
+        while (stoppingThread.state != Thread.State.BLOCKED && stoppingThread.isAlive) yield()
+        frameGrabber.deliverFrame()
+        frameGrabber.released.await()
+
+        assertEquals(expected = listOf(FakeFrameGrabber.FRAME_GRABBED, FakeFrameGrabber.RELEASED), actual = frameGrabber.eventList.take(2))
     }
 
     /** The session runs on real threads, so a camera that is never released must fail the test instead of blocking it. */
