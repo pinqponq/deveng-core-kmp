@@ -30,6 +30,7 @@ internal class SystemDialogs(
             title = title,
             initialDirectory = initialDirectory,
             extensions = extensions.orEmpty().toList(),
+            parentWindowHandle = parentWindow,
         )
     )
 
@@ -39,6 +40,7 @@ internal class SystemDialogs(
                 mode = FileDialogMode.OPEN_DIRECTORY,
                 title = title,
                 initialDirectory = initialDirectory,
+                parentWindowHandle = parentWindow,
             )
         )
 
@@ -54,6 +56,7 @@ internal class SystemDialogs(
             title = title,
             initialDirectory = initialDirectory,
             fileName = defaultName,
+            parentWindowHandle = parentWindow,
         )
     )
 

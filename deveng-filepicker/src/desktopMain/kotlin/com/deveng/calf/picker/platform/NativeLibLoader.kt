@@ -7,10 +7,6 @@ import java.nio.file.StandardCopyOption
 
 private const val LIB_NAME = "calf_filepicker_native"
 
-/**
- * Where the native library of this system is expected in the app's resources: native/<os>-<arch>/<libFileName>.
- * Returns null for a system the library is not built for.
- */
 internal fun resolveNativeLibraryResourcePath(
     osName: String = System.getProperty("os.name").orEmpty(),
     osArch: String = System.getProperty("os.arch").orEmpty(),

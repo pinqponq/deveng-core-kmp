@@ -40,6 +40,7 @@ class SystemDialogsTest {
             title = TITLE,
             initialDirectory = DIRECTORY,
             extensions = listOf("pdf"),
+            parentWindowHandle = PARENT_WINDOW_HANDLE,
         )
         assertEquals(expectedRequest, requests.single())
     }
@@ -55,7 +56,7 @@ class SystemDialogsTest {
     @Test
     fun showDirectoryDialog_whenAFolderIsChosen_returnsItsPath() {
         chosenFiles = listOf(File("photos"))
-        val handle = dialogs.createDirectoryDialog(title = TITLE, initialDirectory = DIRECTORY, parentWindow = 0L)
+        val handle = dialogs.createDirectoryDialog(title = TITLE, initialDirectory = DIRECTORY, parentWindow = PARENT_WINDOW_HANDLE)
 
         assertEquals("photos", dialogs.showDirectoryDialog(handle = handle))
         assertEquals(FileDialogMode.OPEN_DIRECTORY, requests.single().mode)
@@ -96,7 +97,7 @@ class SystemDialogsTest {
         initialDirectory = DIRECTORY,
         extensions = extensions,
         multiple = isMultiple,
-        parentWindow = 0L,
+        parentWindow = PARENT_WINDOW_HANDLE,
     )
 
     private fun createSaveDialog(): Long = dialogs.createSaveDialog(
@@ -104,10 +105,11 @@ class SystemDialogsTest {
         initialDirectory = DIRECTORY,
         defaultName = "report.pdf",
         extension = "pdf",
-        parentWindow = 0L,
+        parentWindow = PARENT_WINDOW_HANDLE,
     )
 
     private companion object {
+        const val PARENT_WINDOW_HANDLE = 42L
         const val TITLE = "Pick"
         const val DIRECTORY = "/home"
     }

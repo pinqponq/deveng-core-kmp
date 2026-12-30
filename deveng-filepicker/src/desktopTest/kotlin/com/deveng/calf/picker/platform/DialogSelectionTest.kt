@@ -43,11 +43,19 @@ class DialogSelectionTest {
     }
 
     @Test
-    fun isNativeLibraryPackaged_checksTheResources() {
+    fun isNativeLibraryPackaged_withExistingResource_returnsTrue() {
         val existingResource = DialogSelectionTest::class.java.name.replace('.', '/') + ".class"
 
         assertTrue(isNativeLibraryPackaged(resourcePath = existingResource))
+    }
+
+    @Test
+    fun isNativeLibraryPackaged_withMissingResource_returnsFalse() {
         assertFalse(isNativeLibraryPackaged(resourcePath = "native/missing/library.so"))
+    }
+
+    @Test
+    fun isNativeLibraryPackaged_onAnUnknownSystem_returnsFalse() {
         assertFalse(isNativeLibraryPackaged(resourcePath = null))
     }
 }

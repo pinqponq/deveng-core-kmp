@@ -8,6 +8,7 @@ internal data class FileDialogRequest(
     val initialDirectory: String? = null,
     val fileName: String? = null,
     val extensions: List<String> = emptyList(),
+    val parentWindowHandle: Long = 0L,
 ) {
     fun accepts(file: File): Boolean =
         extensions.isEmpty() || extensions.any { extension -> file.extension.equals(other = extension, ignoreCase = true) }

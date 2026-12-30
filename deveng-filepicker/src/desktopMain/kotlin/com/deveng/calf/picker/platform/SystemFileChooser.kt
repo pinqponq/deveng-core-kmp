@@ -1,8 +1,11 @@
 package com.deveng.calf.picker.platform
 
+import androidx.compose.ui.awt.ComposeWindow
+import java.awt.Dialog
 import java.awt.FileDialog
 import java.awt.Frame
 import java.awt.KeyboardFocusManager
+import java.awt.Window
 import java.io.File
 import java.io.FilenameFilter
 import javax.swing.JFileChooser
@@ -17,7 +20,7 @@ internal class AwtFileChooser : SystemFileChooser {
     override fun chooseFiles(request: FileDialogRequest): List<File> {
         var chosenFiles = emptyList<File>()
         SwingUtilities.invokeAndWait {
-            val parentWindow = KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow as? Frame
+            val parentWindow = findParentWindow(handle = request.parentWindowHandle)
             chosenFiles = if (request.mode == FileDialogMode.OPEN_DIRECTORY) {
                 chooseDirectory(request = request, parentWindow = parentWindow)
             } else {
@@ -28,9 +31,19 @@ internal class AwtFileChooser : SystemFileChooser {
         return chosenFiles
     }
 
-    private fun chooseWithFileDialog(request: FileDialogRequest, parentWindow: Frame?): List<File> {
+    private fun findParentWindow(handle: Long): Window? =
+        Window.getWindows().firstOrNull { window -> window is ComposeWindow && window.windowHandle == handle }
+            ?: KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
+
+    private fun chooseWithFileDialog(request: FileDialogRequest, parentWindow: Window?): List<File> {
         val dialogMode = if (request.mode == FileDialogMode.SAVE) FileDialog.SAVE else FileDialog.LOAD
-        val dialog = FileDialog(parentWindow, request.title.orEmpty(), dialogMode).apply {
+        val title = request.title.orEmpty()
+        val dialog = if (parentWindow is Dialog) {
+            FileDialog(parentWindow, title, dialogMode)
+        } else {
+            FileDialog(parentWindow as? Frame, title, dialogMode)
+        }
+        dialog.apply {
             directory = request.initialDirectory
             file = request.fileName
             isMultipleMode = request.mode == FileDialogMode.OPEN_FILES
@@ -41,7 +54,7 @@ internal class AwtFileChooser : SystemFileChooser {
         return dialog.files.toList().also { dialog.dispose() }
     }
 
-    private fun chooseDirectory(request: FileDialogRequest, parentWindow: Frame?): List<File> {
+    private fun chooseDirectory(request: FileDialogRequest, parentWindow: Window?): List<File> {
         val chooser = JFileChooser(request.initialDirectory).apply {
             dialogTitle = request.title
             fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
