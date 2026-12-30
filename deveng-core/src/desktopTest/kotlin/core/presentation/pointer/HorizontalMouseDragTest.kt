@@ -104,7 +104,7 @@ class HorizontalMouseDragTest {
     }
 
     @Test
-    fun dragWithFinger_scrollsAsFarAsAPlainRow() = runComposeUiTest {
+    fun dragWithFinger_onMouseDraggableRow_scrollsAsFarAsAPlainRow() = runComposeUiTest {
         val plainScrollState = ScrollState(initial = 0)
         setContent {
             Column(modifier = Modifier.width(width = 200.dp)) {
