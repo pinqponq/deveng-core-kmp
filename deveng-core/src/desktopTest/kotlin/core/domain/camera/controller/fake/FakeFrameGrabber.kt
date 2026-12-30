@@ -1,15 +1,19 @@
-package core.domain.camera.controller
+package core.domain.camera.controller.fake
 
 import kotlinx.coroutines.CompletableDeferred
 import org.bytedeco.javacv.Frame
 import org.bytedeco.javacv.FrameGrabber
 import java.util.concurrent.CountDownLatch
 
-/** A camera whose opening waits until the test lets it finish. */
 internal class FakeFrameGrabber : FrameGrabber() {
     val openingStarted = CompletableDeferred<Unit>()
     val firstFrameGrabbed = CompletableDeferred<Unit>()
     val released = CompletableDeferred<Unit>()
+
+    @Volatile
+    var releaseCount = 0
+        private set
+
     private val openingAllowed = CountDownLatch(1)
 
     fun finishOpening() = openingAllowed.countDown()
@@ -29,6 +33,7 @@ internal class FakeFrameGrabber : FrameGrabber() {
     override fun stop() = Unit
 
     override fun release() {
+        releaseCount++
         released.complete(Unit)
     }
 }

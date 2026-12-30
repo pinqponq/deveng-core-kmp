@@ -39,13 +39,10 @@ class CameraGrabber(
         converter.setHorizontalFlip(flip)
     }
 
-    fun grabCurrentFrame(): BufferedImage? {
+    // A frame points into the camera's own memory, so the camera must not be released before the conversion ends.
+    fun grabCurrentFrame(): BufferedImage? = synchronized(sessionLock) {
         val frame = grabber?.grab()
-        return if (frame?.image != null) {
-            converter.convert(frame)
-        } else {
-            null
-        }
+        if (frame?.image != null) converter.convert(frame) else null
     }
 
     fun start(coroutineScope: CoroutineScope, customGrabber: FrameGrabber? = null) {
@@ -67,10 +64,10 @@ class CameraGrabber(
 
     private fun openGrabber(customGrabber: FrameGrabber?): FrameGrabber? = try {
         (customGrabber ?: createGrabber()).apply {
-            // Set format for macOS AVFoundation before starting
             if (this is FFmpegFrameGrabber && getOperatingSystem() == OperatingSystem.MAC) {
                 this.format = "avfoundation"
             }
+
             start()
         }
     } catch (e: Exception) {
@@ -84,12 +81,9 @@ class CameraGrabber(
         return launch(Dispatchers.IO) {
             try {
                 while (isActive) {
-                    val frame = grabber?.grab()
-                    if (frame?.image != null) {
-                        converter.convert(frame)?.let { image ->
-                            frameChannel.trySend(image)
-                            frameFlow?.tryEmit(image)
-                        }
+                    grabCurrentFrame()?.let { image ->
+                        frameChannel.trySend(image)
+                        frameFlow?.tryEmit(image)
                     }
 
                     delay(1)

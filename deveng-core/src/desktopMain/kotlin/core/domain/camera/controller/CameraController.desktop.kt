@@ -263,6 +263,7 @@ actual class CameraController(
             targetResolution = targetResolution,
             frameFlow = frameFlow,
         ).apply { setHorizontalFlip(horizontalFlip) }
+
         cameraGrabber = openingGrabber
 
         CoroutineScope(Dispatchers.Default).launch {
