@@ -8,43 +8,49 @@ import java.nio.file.StandardCopyOption
 private const val LIB_NAME = "calf_filepicker_native"
 
 /**
+ * Where the native library of this system is expected in the app's resources: native/<os>-<arch>/<libFileName>.
+ * Returns null for a system the library is not built for.
+ */
+internal fun resolveNativeLibraryResourcePath(
+    osName: String = System.getProperty("os.name").orEmpty(),
+    osArch: String = System.getProperty("os.arch").orEmpty(),
+): String? {
+    val lowercaseOsName = osName.lowercase()
+    val (osPart, libFileName) = when {
+        "mac" in lowercaseOsName || "darwin" in lowercaseOsName -> "macos" to "lib$LIB_NAME.dylib"
+        "win" in lowercaseOsName -> "windows" to "$LIB_NAME.dll"
+        "nux" in lowercaseOsName || "nix" in lowercaseOsName -> "linux" to "lib$LIB_NAME.so"
+        else -> return null
+    }
+
+    val archPart = when (osArch.lowercase()) {
+        "aarch64", "arm64" -> "arm64"
+        "amd64", "x86_64" -> "x64"
+        else -> return null
+    }
+
+    return "native/$osPart-$archPart/$libFileName"
+}
+
+internal fun isNativeLibraryPackaged(resourcePath: String? = resolveNativeLibraryResourcePath()): Boolean =
+    resourcePath != null && PlatformFilePicker::class.java.classLoader?.getResource(resourcePath) != null
+
+/**
  * Loads the native file picker library from JAR resources.
  *
- * The library is expected at: native/<os>-<arch>/<libFileName>
  * It is extracted to a user-scoped cache directory and loaded via [System.load].
  *
  * Called once from [NativeFilePickerBridge]'s object init block
  */
 internal fun loadNativeLibrary() {
-    val osName = System.getProperty("os.name")?.lowercase().orEmpty()
-    val osArch = System.getProperty("os.arch")?.lowercase().orEmpty()
-
-    val (osPart, libFileName) = when {
-        "mac" in osName || "darwin" in osName ->
-            "macos" to "lib$LIB_NAME.dylib"
-
-        "win" in osName ->
-            "windows" to "$LIB_NAME.dll"
-
-        "nux" in osName || "nix" in osName ->
-            "linux" to "lib$LIB_NAME.so"
-
-        else -> error("Unsupported OS: $osName")
-    }
-
-    val archPart = when {
-        osArch == "aarch64" || osArch == "arm64" -> "arm64"
-        osArch == "amd64" || osArch == "x86_64" -> "x64"
-        else -> error("Unsupported architecture: $osArch")
-    }
-
-    val resourcePath = "native/$osPart-$archPart/$libFileName"
+    val resourcePath = resolveNativeLibraryResourcePath()
+        ?: error("Unsupported system: ${System.getProperty("os.name")} ${System.getProperty("os.arch")}")
 
     val inputStream: InputStream = NativeFilePickerBridge::class.java.classLoader
         ?.getResourceAsStream(resourcePath)
         ?: error(
             "Native library not found in JAR resources at '$resourcePath'. " +
-                "Ensure the native library is built for $osPart-$archPart."
+                "Ensure the native library is built for this system."
         )
 
     // Use a user-scoped cache directory to avoid shared /tmp security risks
@@ -52,7 +58,7 @@ internal fun loadNativeLibrary() {
     val cacheDir = File(userHome, ".cache/calf-filepicker")
     cacheDir.mkdirs()
 
-    val targetFile = File(cacheDir, libFileName)
+    val targetFile = File(cacheDir, File(resourcePath).name)
 
     inputStream.use { input ->
         val bytes = input.readBytes()

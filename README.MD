@@ -1254,7 +1254,7 @@ CustomButton(text = "Pick", onClick = pickerLauncher::launch)
 - `KmpFile` gives the name, size and bytes of a picked file (`getName()`, `getSize()`, `readByteArray()`).
 - `rememberFileSaverLauncher` saves a file; on the web it starts a browser download.
 - The fork has no camera source. Taking a photo stays with the core camera APIs (see [Camera](#camera)).
-- On desktop the picker loads a native library from the app's resources (`native/<os>-<arch>/`); the module does not ship it.
+- On desktop the picker opens the JVM's own file dialogs. An app that puts the native library `calf_filepicker_native` into its resources (`native/<os>-<arch>/`) gets the native dialogs instead; the module does not ship that library.
 
 Sample: the **Open File Picker Demo** screen in `sample/composeApp`.
 
