@@ -386,6 +386,7 @@ internal fun App() {
         var showPaginatedListStatesScreen by remember { mutableStateOf(false) }
         var showInlineVideoScreen by remember { mutableStateOf(false) }
         var showSwipeToReplyScreen by remember { mutableStateOf(false) }
+        var showPointerAndWideWindowScreen by remember { mutableStateOf(false) }
         var showMediaViewerScreen by remember { mutableStateOf(false) }
         var showNavigationBarScreen by remember { mutableStateOf(false) }
         var showServerDrivenScreen by remember { mutableStateOf(false) }
@@ -420,6 +421,8 @@ internal fun App() {
             showComponentLayoutThemeScreen -> ComponentLayoutThemeDemoScreen(onBack = { showComponentLayoutThemeScreen = false })
             showInlineVideoScreen -> InlineVideoDemoScreen(onBack = { showInlineVideoScreen = false })
             showSwipeToReplyScreen -> SwipeToReplyDemoScreen(onBack = { showSwipeToReplyScreen = false })
+            showPointerAndWideWindowScreen ->
+                PointerAndWideWindowDemoScreen(onBack = { showPointerAndWideWindowScreen = false })
             showMediaViewerScreen -> MediaViewerDemoScreen(onBack = { showMediaViewerScreen = false })
             showNavigationBarScreen -> NavigationBarDemoScreen(onBack = { showNavigationBarScreen = false })
             showServerDrivenScreen -> ServerDrivenDemoScreen(onBack = { showServerDrivenScreen = false })
@@ -435,6 +438,7 @@ internal fun App() {
                 onOpenComponentLayoutTheme = { showComponentLayoutThemeScreen = true },
                 onOpenInlineVideo = { showInlineVideoScreen = true },
                 onOpenSwipeToReply = { showSwipeToReplyScreen = true },
+                onOpenPointerAndWideWindow = { showPointerAndWideWindowScreen = true },
                 onOpenMediaViewer = { showMediaViewerScreen = true },
                 onOpenNavigationBar = { showNavigationBarScreen = true },
                 onOpenServerDriven = { showServerDrivenScreen = true },
@@ -878,6 +882,7 @@ private fun ThemingDemo(
     onOpenComponentLayoutTheme: () -> Unit = {},
     onOpenInlineVideo: () -> Unit = {},
     onOpenSwipeToReply: () -> Unit = {},
+    onOpenPointerAndWideWindow: () -> Unit = {},
     onOpenMediaViewer: () -> Unit = {},
     onOpenNavigationBar: () -> Unit = {},
     onOpenServerDriven: () -> Unit = {},
@@ -1316,6 +1321,13 @@ private fun ThemingDemo(
                             text = "Open Swipe-to-Reply Demo",
                             containerColor = Color(0xFF00796B),
                             onClick = onOpenSwipeToReply
+                        )
+
+                        CustomButton(
+                            modifier = launcherButtonModifier,
+                            text = "Open Mouse and Wide Window Demo",
+                            containerColor = Color(0xFF00796B),
+                            onClick = onOpenPointerAndWideWindow
                         )
 
                         CustomButton(
