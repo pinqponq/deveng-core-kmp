@@ -37,6 +37,9 @@ internal class DesktopVideoPlaybackControls(
     private var pausedSeek by mutableStateOf<PausedSeek?>(null)
     private var onEvent: ((VideoPlaybackEvent) -> Unit)? = null
 
+    val isLoading: Boolean
+        get() = !isReporting && playerState.error == null
+
     val playbackState: VideoPlaybackState
         get() {
             val time = readTime()
@@ -54,6 +57,7 @@ internal class DesktopVideoPlaybackControls(
             playerState.volume = MUTED_VOLUME
             isPlayRequested = false
             isPositionReported = false
+            pausedSeek = null
             hasEnded = true
         }
     }
@@ -61,6 +65,7 @@ internal class DesktopVideoPlaybackControls(
     override fun play() {
         hasEnded = false
         isPositionReported = true
+        pausedSeek = null
         isPlayRequested = true
     }
 
@@ -118,7 +123,7 @@ internal class DesktopVideoPlaybackControls(
                 .collect { onEvent?.invoke(VideoPlaybackEvent.MediaEnd) }
         }
         launch {
-            snapshotFlow { pausedSeek }.filterNotNull().collectLatest { seek -> showPictureAt(seek = seek) }
+            snapshotFlow { pausedSeek }.collectLatest { seek -> if (seek != null) showPictureAt(seek = seek) }
         }
     }
 

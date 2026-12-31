@@ -119,6 +119,21 @@ class DesktopVideoPlaybackControlsTest {
     }
 
     @Test
+    fun reachEnd_rightAfterASeek_staysAtTheStart() = runTest {
+        collectEvents()
+        showFirstFrame()
+        controls.play()
+        controls.seekToFraction(fraction = 0.99f)
+        Snapshot.sendApplyNotifications()
+
+        playerState.reachEnd()
+        Snapshot.sendApplyNotifications()
+        advanceTimeBy(delayTimeMillis = REPEAT_WAIT_MILLIS)
+
+        assertEquals(1, playerState.seekedPositions.size)
+    }
+
+    @Test
     fun seekToFraction_beforeTheFirstPicture_doesNothing() {
         playerState.duration = DURATION_SECONDS
 

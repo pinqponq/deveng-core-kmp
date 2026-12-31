@@ -1,14 +1,17 @@
 package core.presentation.component.mediaviewer
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -111,6 +114,32 @@ class MediaViewerVideoPageDesktopTest {
         assertEquals(1f, progress.last())
     }
 
+    @Test
+    fun loadVideo_showsAProgressIndicatorUntilTheFirstPicture() = runComposeUiTest {
+        setContent { PageWithControls(videoUrl = video.path) }
+        onNode(LOADING_INDICATOR).assertExists()
+
+        waitUntil(timeoutMillis = LOAD_TIMEOUT_MILLIS) { onAllNodes(LOADING_INDICATOR).fetchSemanticsNodes().isEmpty() }
+
+        waitUntil(timeoutMillis = LOAD_TIMEOUT_MILLIS) { isLeftHalfRed() }
+    }
+
+    @Test
+    fun loadMissingVideo_hidesTheProgressIndicator() = runComposeUiTest {
+        setContent { PageWithControls(videoUrl = video.path + ".missing") }
+
+        waitUntil(timeoutMillis = LOAD_TIMEOUT_MILLIS) { onAllNodes(LOADING_INDICATOR).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Composable
+    private fun PageWithControls(videoUrl: String) = MediaViewerVideoPage(
+        mediaId = 1,
+        videoUrl = videoUrl,
+        videoContentDescription = DESCRIPTION,
+        modifier = Modifier.size(width = PAGE_WIDTH.dp, height = PAGE_HEIGHT.dp),
+        isActive = false,
+    )
+
     private fun ComposeUiTest.leftHalfColor() = onNodeWithContentDescription(DESCRIPTION).captureToImage().toPixelMap()
         .let { pixels -> pixels[pixels.width / 4, pixels.height / 2] }
 
@@ -119,9 +148,10 @@ class MediaViewerVideoPageDesktopTest {
     private fun ComposeUiTest.isLeftHalfBlue(): Boolean = TestVideo.isBlue(leftHalfColor())
 
     private companion object {
+        val LOADING_INDICATOR = hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)
         const val DESCRIPTION = "Video"
-        const val PAGE_WIDTH = 160
-        const val PAGE_HEIGHT = 90
+        const val PAGE_WIDTH = 320
+        const val PAGE_HEIGHT = 180
         const val PLACE_WITH_SWAPPED_COLORS = 0.75f
         const val LOAD_TIMEOUT_MILLIS = 15_000L
     }

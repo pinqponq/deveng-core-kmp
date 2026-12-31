@@ -3,6 +3,7 @@ package core.presentation.component.mediaviewer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -14,6 +15,7 @@ import androidx.compose.ui.semantics.semantics
 import core.presentation.component.mediaviewer.internal.VideoControls
 import core.presentation.component.videoplayer.DesktopVideoPlayerEffects
 import core.presentation.component.videoplayer.rememberDesktopVideoPlayerState
+import core.presentation.theme.LocalComponentTheme
 import core.util.CustomLogger
 import io.github.kdroidfilter.composemediaplayer.VideoPlayerSurface
 
@@ -59,6 +61,9 @@ actual fun MediaViewerVideoPage(
         contentAlignment = Alignment.Center,
     ) {
         VideoPlayerSurface(playerState = playerState, modifier = Modifier.fillMaxSize())
+        if (arePlayerControlsVisible && playbackControls.isLoading) {
+            CircularProgressIndicator(color = LocalComponentTheme.current.mediaViewerHeader.closeIconTint)
+        }
         if (arePlayerControlsVisible) {
             VideoControls(
                 playbackState = playbackControls.playbackState,
