@@ -688,6 +688,8 @@ The core module provides a full camera implementation for **Android**, **iOS**, 
 
 On a Mac without a camera the desktop preview stays empty, and taking a photo returns `ImageCaptureResult.Error`.
 
+On a Mac with a camera the desktop preview opens in the requested resolution when the camera offers it, otherwise in the first of 1920×1080, 1280×720 and 640×480 that it offers, at 60, 30, 25 or 15 frames per second. The desktop preview, photos and videos are not mirrored unless `DesktopCameraControllerBuilder.setHorizontalFlip(true)` is set. Desktop videos have no sound and no thumbnail; without an output directory they are saved in the `CameraK` folder of the temporary directory.
+
 ### Quick implementation guide
 
 **Step 1 — Camera UI and capture**

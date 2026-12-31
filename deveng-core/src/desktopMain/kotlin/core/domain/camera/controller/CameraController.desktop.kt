@@ -17,20 +17,21 @@ import core.domain.camera.result.ImageCaptureResult
 import core.domain.camera.video.VideoCaptureResult
 import core.domain.camera.video.VideoConfiguration
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bytedeco.ffmpeg.global.avcodec
 import org.bytedeco.javacv.FFmpegFrameRecorder
 import org.bytedeco.javacv.FrameGrabber
+import org.bytedeco.javacv.FrameRecorder
 import org.bytedeco.javacv.Java2DFrameConverter
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -38,6 +39,8 @@ import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import javax.imageio.ImageIO
+
+private const val VIDEO_DIRECTORY_NAME = "CameraK"
 
 /**
  * Interface defining the core functionalities of the CameraController.
@@ -78,10 +81,9 @@ actual class CameraController(
 
     @Volatile private var isCurrentlyRecording = false
 
-    @Volatile private var isPausedRecording = false
     private var recordingJob: Job? = null
     private var recordingOutputPath: String? = null
-    private var recordingStartMs: Long = 0L
+    private var recordingClock = RecordingClock()
 
     actual var onPreviewTapListener: ((Float, Float) -> Unit)? = null
     actual var onPreviewDoubleTapListener: (() -> Unit)? = null
@@ -352,7 +354,7 @@ actual class CameraController(
         recordingOutputPath = outputPath
 
         System.err.println(
-            "CameraK: desktop videoFpsProbe: no hardware probe — using 60fps recorder timeline and ~16ms frame pacing",
+            "CameraK: desktop videoFpsProbe: no hardware probe — using 60fps recorder timeline and the camera's own pace",
         )
 
         val recorder = FFmpegFrameRecorder(
@@ -374,30 +376,10 @@ actual class CameraController(
         }
         frameRecorder = recorder
         isCurrentlyRecording = true
-        isPausedRecording = false
-        recordingStartMs = System.currentTimeMillis()
+        recordingClock = RecordingClock()
 
-        // Launch recording coroutine that grabs frames independently
-        recordingJob = CoroutineScope(Dispatchers.IO).launch {
-            val converter = Java2DFrameConverter()
-            try {
-                while (isActive && isCurrentlyRecording) {
-                    if (!isPausedRecording) {
-                        val frame = cameraGrabber?.grabCurrentFrame()
-                        if (frame != null) {
-                            try {
-                                val videoFrame = converter.convert(frame)
-                                recorder.record(videoFrame)
-                            } catch (e: Exception) {
-                                System.err.println("CameraK recording frame error: ${e.message}")
-                            }
-                        }
-                    }
-                    delay(16L) // ~60fps pacing (camera may deliver fewer frames on some hardware)
-                }
-            } catch (e: Exception) {
-                System.err.println("CameraK recording loop error: ${e.message}")
-            }
+        recordingJob = CoroutineScope(Dispatchers.IO).launch(start = CoroutineStart.UNDISPATCHED) {
+            recordFrames(recorder = recorder, clock = recordingClock)
         }
 
         outputPath
@@ -405,9 +387,9 @@ actual class CameraController(
 
     actual suspend fun stopRecording(): VideoCaptureResult = withContext(Dispatchers.IO) {
         isCurrentlyRecording = false
-        recordingJob?.cancel()
+        val durationMs = recordingClock.elapsed.inWholeMilliseconds
+        recordingJob?.cancelAndJoin()
         recordingJob = null
-        val durationMs = System.currentTimeMillis() - recordingStartMs
         return@withContext try {
             frameRecorder?.stop()
             frameRecorder?.release()
@@ -422,11 +404,27 @@ actual class CameraController(
     actual suspend fun applyRecordingPostProcessing(result: VideoCaptureResult): VideoCaptureResult = result
 
     actual suspend fun pauseRecording() {
-        isPausedRecording = true
+        recordingClock.pause()
     }
 
     actual suspend fun resumeRecording() {
-        isPausedRecording = false
+        recordingClock.resume()
+    }
+
+    /** The camera sets the pace, so each frame is stored with the time it arrived and the video plays at normal speed. */
+    private suspend fun recordFrames(recorder: FFmpegFrameRecorder, clock: RecordingClock) {
+        Java2DFrameConverter().use { converter ->
+            frameFlow.collect { frame ->
+                if (clock.isPaused) return@collect
+
+                try {
+                    recorder.timestamp = maxOf(a = recorder.timestamp, b = clock.elapsed.inWholeMicroseconds)
+                    recorder.record(converter.convert(frame))
+                } catch (e: FrameRecorder.Exception) {
+                    System.err.println("CameraK recording frame error: ${e.message}")
+                }
+            }
+        }
     }
 
     private fun stopVideoRecorderIfActive() {
@@ -450,7 +448,7 @@ actual class CameraController(
         val dir = if (config.outputDirectory != null) {
             File(config.outputDirectory).also { it.mkdirs() }
         } else {
-            File("captured_videos").also { it.mkdirs() }
+            File(System.getProperty("java.io.tmpdir"), VIDEO_DIRECTORY_NAME).also { it.mkdirs() }
         }
         return File(dir, "${config.filePrefix}_$timestamp.mp4").absolutePath
     }
