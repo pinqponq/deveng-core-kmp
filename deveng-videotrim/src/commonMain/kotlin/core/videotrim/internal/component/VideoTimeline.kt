@@ -62,7 +62,7 @@ internal fun VideoTimeline(
 
     // Time runs from left to right in every language, like in the drawing and the touch handling.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(verticalArrangement = Arrangement.spacedBy(theme.timelineTimeSpacing)) {
+        Column(verticalArrangement = Arrangement.spacedBy(theme.textSpacing)) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(theme.timelineHeight)) {
                 val geometry = with(LocalDensity.current) {
                     VideoTimelineGeometry(widthPixels = maxWidth.toPx(), handleWidthPixels = theme.handleWidth.toPx())

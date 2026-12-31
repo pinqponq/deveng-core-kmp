@@ -38,12 +38,12 @@ data class VideoTrimTheme(
     val playButtonSize: Dp = 48.dp,
     val timelineHeight: Dp = 56.dp,
     val timelineCornerRadius: Dp = 8.dp,
-    val timelineTimeSpacing: Dp = 4.dp,
     val handleWidth: Dp = 20.dp,
     val selectionBorderWidth: Dp = 3.dp,
     val playheadWidth: Dp = 3.dp,
     val contentPadding: Dp = 16.dp,
     val contentSpacing: Dp = 12.dp,
+    val textSpacing: Dp = 4.dp,
 )
 
 object VideoTrimDefaults {

@@ -135,9 +135,11 @@ internal class VideoTrimScreenRobot(composeUiTest: ComposeUiTest) : ScreenRobot<
 
     fun assertSpokenTimeShown(time: String) = apply { composeUiTest.onNode(hasStateDescription(time)).assertIsDisplayed() }
 
-    fun assertStartTime(expectedMillis: Float) = apply { assertEquals(expectedMillis, startTimeMillis()) }
+    fun assertStartTime(expectedMillis: Float) = apply { assertEquals(expectedMillis, startHandle().timeMillis()) }
 
-    fun assertStartTimeNear(expectedMillis: Float) = apply { assertTimeNear(expectedMillis, startTimeMillis()) }
+    fun assertStartTimeIs(readTimeMillis: () -> Long) = apply { assertEquals(readTimeMillis(), startHandle().timeMillis().toLong()) }
+
+    fun assertStartTimeNear(expectedMillis: Float) = apply { assertTimeNear(expectedMillis, startHandle().timeMillis()) }
 
     fun assertEndTimeNear(expectedMillis: Float) = apply { assertTimeNear(expectedMillis, endHandle().timeMillis()) }
 
@@ -183,8 +185,6 @@ internal class VideoTrimScreenRobot(composeUiTest: ComposeUiTest) : ScreenRobot<
             assertTrue(node.touchBoundsInRoot.width >= minimumPixels && node.touchBoundsInRoot.height >= minimumPixels, "$node")
         }
     }
-
-    fun startTimeMillis(): Float = startHandle().timeMillis()
 
     private fun startHandle() = composeUiTest.onNodeWithContentDescription(TestTexts.startHandleDescription)
 

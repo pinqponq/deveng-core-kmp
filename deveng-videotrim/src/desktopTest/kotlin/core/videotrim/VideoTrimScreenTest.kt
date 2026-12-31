@@ -48,8 +48,7 @@ class VideoTrimScreenTest {
             .dragStartHandle(DRAG_PIXELS)
             .assertStartTimeNear(DRAG_MILLIS)
             .assertEndTimeNear(VIDEO_MILLIS)
-
-        assertEquals(robot.startTimeMillis().toLong(), platform.player.seekTimesMillis.last())
+            .assertStartTimeIs { platform.player.seekTimesMillis.last() }
     }
 
     @Test

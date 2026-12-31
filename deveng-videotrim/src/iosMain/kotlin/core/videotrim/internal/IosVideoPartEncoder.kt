@@ -53,9 +53,9 @@ private const val AUDIO_BIT_DEPTH = 16
 private const val KEY_FRAME_INTERVAL_SECONDS = 1
 
 // AVFoundation always defines these constants. Only their Kotlin type is nullable.
-private val Mp4FileType = AVFileTypeMPEG4!!
-private val VideoMediaType = AVMediaTypeVideo!!
-private val AudioMediaType = AVMediaTypeAudio!!
+private val MP4_FILE_TYPE = AVFileTypeMPEG4!!
+private val VIDEO_MEDIA_TYPE = AVMediaTypeVideo!!
+private val AUDIO_MEDIA_TYPE = AVMediaTypeAudio!!
 
 internal class IosVideoPartEncoder : VideoPartEncoder {
     override fun createOutputPath(): String = NSTemporaryDirectory().removeSuffix("/") + "/${NSUUID().UUIDString}.mp4"
@@ -110,7 +110,7 @@ private class VideoPartExport(
         timeRange = CMTimeRangeFromTimeToTime(request.startMillis.toMediaTime(), request.endMillis.toMediaTime())
     }
     private val writer = createWithError("The new file cannot be written") {
-        AVAssetWriter.assetWriterWithURL(NSURL.fileURLWithPath(outputPath), fileType = Mp4FileType, error = it)
+        AVAssetWriter.assetWriterWithURL(NSURL.fileURLWithPath(outputPath), fileType = MP4_FILE_TYPE, error = it)
     }.apply { shouldOptimizeForNetworkUse = true }
     private val tracks = listOfNotNull(createVideoTrack(), createAudioTrack())
 
@@ -191,7 +191,7 @@ private class VideoPartExport(
             videoComposition = asset.createStandardColorComposition()
             alwaysCopiesSampleData = false
         }
-        val input = AVAssetWriterInput(mediaType = VideoMediaType, outputSettings = videoSettings())
+        val input = AVAssetWriterInput(mediaType = VIDEO_MEDIA_TYPE, outputSettings = videoSettings())
 
         return addTrack(ExportTrack("video", output, input, isVideo = true))
     }
@@ -212,7 +212,7 @@ private class VideoPartExport(
             ),
         ).apply { alwaysCopiesSampleData = false }
         val input = AVAssetWriterInput(
-            mediaType = AudioMediaType,
+            mediaType = AUDIO_MEDIA_TYPE,
             outputSettings = mapOf<Any?, Any?>(
                 AVFormatIDKey to kAudioFormatMPEG4AAC,
                 AVSampleRateKey to AUDIO_SAMPLE_RATE,

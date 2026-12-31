@@ -5,6 +5,9 @@ import android.media.MediaMetadataRetriever
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertNull
+import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
@@ -14,6 +17,14 @@ class AndroidVideoTrimmerTest : VideoTrimmerPlatformTest() {
     override fun createFileReader(): VideoFileReader = AndroidVideoFileReader(context)
 
     override fun createPartEncoder(): VideoPartEncoder = AndroidVideoPartEncoder(context)
+
+    @Test
+    fun loadThumbnail_afterRelease_isNull() = runBlocking {
+        val loader = createThumbnailLoader(writeFile("released.mov", testVideoBytes()))
+        loader.release()
+
+        assertNull(loader.load(0))
+    }
 
     override fun createThumbnailLoader(path: String): VideoThumbnailLoader =
         AndroidVideoThumbnailLoader(context, path.toVideoUri(), TEST_THUMBNAIL_HEIGHT_PIXELS)

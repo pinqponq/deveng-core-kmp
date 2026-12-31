@@ -53,7 +53,7 @@ internal fun VideoTrimEditor(
             onClick = controller::togglePlayback,
         )
 
-        Column {
+        Column(verticalArrangement = Arrangement.spacedBy(theme.textSpacing)) {
             Text(
                 text = texts.selectionDuration(uiState.selection.durationMillis),
                 style = theme.selectionDurationTextStyle,

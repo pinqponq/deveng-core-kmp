@@ -16,6 +16,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -161,7 +162,7 @@ abstract class VideoTrimmerPlatformTest {
     @Test
     fun loadThumbnail_afterACancelledOne_stillReadsAPicture() = runBlocking {
         val loader = createThumbnailLoader(sourcePath)
-        launch(Dispatchers.Default) { loader.load(0) }.cancelAndJoin()
+        launch(start = CoroutineStart.UNDISPATCHED) { loader.load(0) }.cancelAndJoin()
 
         assertNotNull(loader.load(1_500))
         loader.release()
