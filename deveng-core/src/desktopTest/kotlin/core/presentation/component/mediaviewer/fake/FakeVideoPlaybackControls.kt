@@ -1,12 +1,12 @@
 package core.presentation.component.mediaviewer.fake
 
-import chaintech.videoplayer.host.MediaPlayerEvent
 import core.presentation.component.mediaviewer.VideoPlaybackControls
+import core.presentation.component.mediaviewer.VideoPlaybackEvent
 
 internal class FakeVideoPlaybackControls : VideoPlaybackControls {
     val calls = mutableListOf<String>()
     val seekedSeconds = mutableListOf<Float>()
-    var eventListener: ((MediaPlayerEvent) -> Unit)? = null
+    var eventListener: ((VideoPlaybackEvent) -> Unit)? = null
 
     override fun play() {
         calls += PLAY
@@ -20,11 +20,11 @@ internal class FakeVideoPlaybackControls : VideoPlaybackControls {
         seekedSeconds += seconds
     }
 
-    override fun setOnEvent(onEvent: ((MediaPlayerEvent) -> Unit)?) {
+    override fun setOnEvent(onEvent: ((VideoPlaybackEvent) -> Unit)?) {
         eventListener = onEvent
     }
 
-    fun send(event: MediaPlayerEvent) {
+    fun send(event: VideoPlaybackEvent) {
         eventListener?.invoke(event)
     }
 

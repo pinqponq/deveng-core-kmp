@@ -1,0 +1,60 @@
+package core.presentation.component.videoplayer.fake
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.kdroidfilter.composemediaplayer.PreviewableVideoPlayerState
+import io.github.kdroidfilter.composemediaplayer.VideoPlayerError
+import io.github.kdroidfilter.composemediaplayer.VideoPlayerState
+
+/** Ignores a pause while nothing plays, as the real players do. */
+internal class FakeVideoPlayerState : VideoPlayerState by PreviewableVideoPlayerState() {
+    val calls = mutableListOf<String>()
+    val seekedPositions = mutableListOf<Float>()
+
+    override var hasMedia by mutableStateOf(false)
+    override var isLoading by mutableStateOf(true)
+    override var isPlaying by mutableStateOf(false)
+    override var error by mutableStateOf<VideoPlayerError?>(null)
+    override var currentTime by mutableStateOf(0.0)
+    override var duration by mutableStateOf(0.0)
+    override var volume by mutableStateOf(1f)
+    override var loop by mutableStateOf(false)
+    override var onPlaybackEnded: (() -> Unit)? = null
+
+    override fun play() {
+        calls += PLAY
+        isPlaying = true
+    }
+
+    override fun pause() {
+        if (!isPlaying) return
+        calls += PAUSE
+        isPlaying = false
+    }
+
+    override fun seekTo(value: Float) {
+        seekedPositions += value
+    }
+
+    fun showFirstFrame(durationSeconds: Double = DEFAULT_DURATION_SECONDS) {
+        duration = durationSeconds
+        isPlaying = true
+        hasMedia = true
+        isLoading = false
+        currentTime = FIRST_FRAME_SECONDS
+    }
+
+    fun reachEnd() {
+        isPlaying = false
+        currentTime = duration
+        onPlaybackEnded?.invoke()
+    }
+
+    companion object {
+        const val DEFAULT_DURATION_SECONDS = 8.0
+        const val FIRST_FRAME_SECONDS = 0.04
+        const val PLAY = "play"
+        const val PAUSE = "pause"
+    }
+}

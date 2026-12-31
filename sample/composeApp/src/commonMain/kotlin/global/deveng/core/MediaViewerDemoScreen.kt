@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import core.presentation.component.CustomIconButton
 import core.presentation.component.mediaviewer.MediaViewer
+import core.presentation.component.mediaviewer.MediaViewerVideoPage
 import core.presentation.component.mediaviewer.rememberMediaViewerState
 import core.presentation.theme.CoreMediumTextStyle
 import core.presentation.theme.CoreRegularTextStyle
@@ -28,10 +29,13 @@ import core.presentation.theme.CoreSemiBoldTextStyle
 import deveng_core_kmp.sample.composeapp.generated.resources.Res
 import deveng_core_kmp.sample.composeapp.generated.resources.ic_arrow_left
 
-/** One color + label per demo page, standing in for a reels-style feed's items (e.g. video URLs). */
-private data class ReelDemoPage(val label: String, val color: Color)
+private const val REEL_DEMO_VIDEO_URL = "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"
+
+/** A demo page: a video, or a color + label standing in for one. */
+private data class ReelDemoPage(val label: String, val color: Color, val videoUrl: String? = null)
 
 private val REEL_DEMO_PAGES = listOf(
+    ReelDemoPage("Video", Color.Black, videoUrl = REEL_DEMO_VIDEO_URL),
     ReelDemoPage("Page 1", Color(0xFF7C3AED)),
     ReelDemoPage("Page 2", Color(0xFF0EA5E9)),
     ReelDemoPage("Page 3", Color(0xFFEF4444)),
@@ -41,7 +45,7 @@ private val REEL_DEMO_PAGES = listOf(
 
 /**
  * Playground for [MediaViewer]'s vertical (reels-style) mode: swipe up/down to page, swipe right
- * to dismiss. Each page reports whether it's the one settled on screen — the same
+ * to dismiss. The first page is a [MediaViewerVideoPage]. Every other page reports whether it's the one settled on screen — the same
  * [core.presentation.component.mediaviewer.MediaViewerState.settledPage] a real video page would
  * use to decide whether to play or pause.
  */
@@ -71,6 +75,15 @@ internal fun MediaViewerDemoScreen(onBack: () -> Unit) {
             content = { page, item ->
                 val reelPage = item as ReelDemoPage
                 val isSettled = page == state.settledPage
+                if (reelPage.videoUrl != null) {
+                    MediaViewerVideoPage(
+                        mediaId = page,
+                        videoUrl = reelPage.videoUrl,
+                        videoContentDescription = reelPage.label,
+                        isActive = isSettled,
+                    )
+                    return@MediaViewer
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

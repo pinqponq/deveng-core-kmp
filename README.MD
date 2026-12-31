@@ -347,7 +347,9 @@ InlineVideoPlayer(
 )
 ```
 
-The sample's **Inline video and framed camera** screen shows it in a list next to `CameraFramePreview`.
+The sample's **Inline video and framed camera** screen shows it in a list next to `CameraFramePreview`, and the first page of its **Media Viewer** screen is a full-screen `MediaViewerVideoPage`.
+
+On desktop both players use the video decoder of the operating system, so no VLC is needed: AVPlayer on macOS, Media Foundation on Windows and GStreamer on Linux. macOS and Windows have it built in; on Linux GStreamer has to be installed. The app needs Java 17 or newer.
 
 ### NavigationMenu bar modes
 

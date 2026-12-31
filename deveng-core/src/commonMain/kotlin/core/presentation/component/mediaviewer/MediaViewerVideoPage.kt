@@ -1,8 +1,5 @@
 package core.presentation.component.mediaviewer
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -11,16 +8,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import chaintech.videoplayer.host.MediaPlayerEvent
-import chaintech.videoplayer.host.MediaPlayerHost
-import chaintech.videoplayer.model.ScreenResize
-import chaintech.videoplayer.model.VideoPlayerConfig
-import chaintech.videoplayer.ui.video.VideoPlayerComposable
 import core.presentation.component.mediaviewer.internal.VideoSeekPosition
 import kotlinx.coroutines.delay
 
@@ -31,8 +19,9 @@ private const val PLAYBACK_START_DELAY_MILLIS = 80L
  *
  * Platform-specific: web (wasmJs) renders a native HTML5 `<video>` element because the
  * bundled Shaka-based player cannot decode progressive MP4 files (it reports zero tracks).
- * Every other platform uses the shared Compose Multiplatform Media Player. The web controls are
- * drawn by Compose and styled by [core.presentation.theme.MediaViewerHeaderTheme].
+ * Desktop plays the video with the decoder of the operating system. Android and iOS use the shared
+ * Compose Multiplatform Media Player. The web and desktop controls are drawn by Compose and styled by
+ * [core.presentation.theme.MediaViewerHeaderTheme].
  *
  * Set [arePlayerControlsVisible] to false for surfaces that own the whole gesture surface themselves
  * (e.g. a story viewer that advances on tap): it hides the player's control layer and turns off its
@@ -92,91 +81,20 @@ data class MediaSeekRequest(
 )
 
 /**
- * Shared Compose Multiplatform Media Player implementation used by every non-web platform.
- */
-@Composable
-internal fun SharedPlayerMediaViewerVideoPage(
-    mediaId: Int,
-    videoUrl: String,
-    videoContentDescription: String,
-    modifier: Modifier,
-    arePlayerControlsVisible: Boolean,
-    isActive: Boolean,
-    isPlaybackPaused: Boolean,
-    seekRequest: MediaSeekRequest?,
-    onPlaybackProgress: (progress: Float) -> Unit,
-    onPlaybackEnded: () -> Unit,
-) {
-    val playerHost = remember(mediaId, videoUrl) {
-        MediaPlayerHost(
-            mediaUrl = videoUrl,
-            autoPlay = false,
-            isLooping = false,
-            initialVideoFitMode = ScreenResize.FIT,
-        )
-    }
-
-    val playbackControls = remember(playerHost) { MediaPlayerHostPlaybackControls(playerHost = playerHost) }
-    VideoPlaybackEffects(
-        playbackControls = playbackControls,
-        isActive = isActive,
-        isPlaybackPaused = isPlaybackPaused,
-        seekRequest = seekRequest,
-        onPlaybackProgress = onPlaybackProgress,
-        onPlaybackEnded = onPlaybackEnded,
-    )
-
-    val playerConfig = remember(arePlayerControlsVisible) {
-        VideoPlayerConfig(
-            showControls = arePlayerControlsVisible,
-            isSpeedControlEnabled = false,
-            isMuteControlEnabled = false,
-            enablePIPControl = false,
-            isScreenLockEnabled = false,
-            isFullScreenEnabled = false,
-            isScreenResizeEnabled = false,
-            isFastForwardBackwardEnabled = arePlayerControlsVisible,
-            isDurationVisible = arePlayerControlsVisible,
-            isZoomEnabled = arePlayerControlsVisible,
-            isGestureVolumeControlEnabled = false,
-        )
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(color = Color.Black)
-            .semantics { contentDescription = videoContentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        VideoPlayerComposable(
-            modifier = Modifier.fillMaxSize(),
-            playerHost = playerHost,
-            playerConfig = playerConfig,
-        )
-    }
-}
-
-/**
- * The player calls [SharedPlayerMediaViewerVideoPage] drives, kept behind an interface because
- * [MediaPlayerHost] keeps its playback state internal to the library.
+ * The player calls [VideoPlaybackEffects] drives, kept behind an interface because each platform's player library
+ * keeps its playback state internal or in a type of its own.
  */
 internal interface VideoPlaybackControls {
     fun play()
     fun pause()
     fun seekTo(seconds: Float)
-    fun setOnEvent(onEvent: ((MediaPlayerEvent) -> Unit)?)
+    fun setOnEvent(onEvent: ((VideoPlaybackEvent) -> Unit)?)
 }
 
-private class MediaPlayerHostPlaybackControls(
-    private val playerHost: MediaPlayerHost,
-) : VideoPlaybackControls {
-    override fun play() = playerHost.play()
-    override fun pause() = playerHost.pause()
-    override fun seekTo(seconds: Float) = playerHost.seekTo(seconds = seconds)
-    override fun setOnEvent(onEvent: ((MediaPlayerEvent) -> Unit)?) {
-        playerHost.onEvent = onEvent
-    }
+internal sealed interface VideoPlaybackEvent {
+    data class TotalTimeChange(val totalSeconds: Float) : VideoPlaybackEvent
+    data class CurrentTimeChange(val currentSeconds: Float) : VideoPlaybackEvent
+    data object MediaEnd : VideoPlaybackEvent
 }
 
 @Composable
@@ -199,26 +117,24 @@ internal fun VideoPlaybackEffects(
     DisposableEffect(playbackControls) {
         playbackControls.setOnEvent { event ->
             when (event) {
-                is MediaPlayerEvent.TotalTimeChange -> {
-                    totalSeconds = event.totalTime
+                is VideoPlaybackEvent.TotalTimeChange -> {
+                    totalSeconds = event.totalSeconds
                     seekPosition.takeSeekTime(durationSeconds = totalSeconds.toDouble())?.let { seekSeconds ->
                         playbackControls.seekTo(seconds = seekSeconds.toFloat())
                     }
                 }
 
-                is MediaPlayerEvent.CurrentTimeChange -> {
+                is VideoPlaybackEvent.CurrentTimeChange -> {
                     seekPosition.progress(
-                        currentTimeSeconds = event.currentTime.toDouble(),
+                        currentTimeSeconds = event.currentSeconds.toDouble(),
                         durationSeconds = totalSeconds.toDouble(),
                     )?.let { progress -> currentOnPlaybackProgress(progress) }
                 }
 
-                is MediaPlayerEvent.MediaEnd -> {
+                is VideoPlaybackEvent.MediaEnd -> {
                     currentOnPlaybackProgress(1f)
                     currentOnPlaybackEnded()
                 }
-
-                else -> Unit
             }
         }
         onDispose {

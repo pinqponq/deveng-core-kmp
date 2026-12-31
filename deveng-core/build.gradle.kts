@@ -1,4 +1,5 @@
 import org.jetbrains.compose.ExperimentalComposeLibrary
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpackConfig
 
@@ -61,6 +62,17 @@ kotlin {
         }
     }
 
+    // The mobile video page uses a player library that needs an installed VLC on desktop.
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("mobile") {
+                withAndroidTarget()
+                group("native")
+            }
+        }
+    }
+
     sourceSets {
         commonMain.dependencies {
             implementation(compose.runtime)
@@ -82,7 +94,12 @@ kotlin {
             implementation(libs.material3.adaptive)
             api(libs.ktor.client.core)
             api(libs.androidx.lifecycle.viewmodel)
-            implementation(libs.compose.media.player)
+        }
+
+        val mobileMain by getting {
+            dependencies {
+                implementation(libs.compose.media.player)
+            }
         }
 
         androidMain.dependencies {
@@ -120,6 +137,11 @@ kotlin {
         val desktopMain by getting {
             dependencies {
                 implementation(libs.javacv.platform)
+                implementation(libs.compose.media.player.desktop.get().toString()) {
+                    // Its runtime dependency on the test artifact would replace Dispatchers.Main in the app.
+                    exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-test")
+                    exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-test-jvm")
+                }
                 implementation(libs.kotlinx.coroutines.swing)
             }
         }
@@ -155,13 +177,6 @@ kotlin {
 tasks.withType<Test>().configureEach {
     systemProperty("user.language", "en")
     systemProperty("user.country", "US")
-}
-
-dependencies {
-    constraints {
-        add("desktopMainImplementation", libs.jogamp.gluegen.rt)
-        add("desktopMainImplementation", libs.jogamp.jogl.all)
-    }
 }
 
 android {
