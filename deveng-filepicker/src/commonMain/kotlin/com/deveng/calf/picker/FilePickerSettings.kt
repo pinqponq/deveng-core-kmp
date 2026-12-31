@@ -54,6 +54,16 @@ interface FilePickerSettings {
      */
     val maxFileSizeBytes: Long?
         get() = null
+
+    /**
+     * Whether a picked file over [maxFileSizeBytes] still gets a local copy, for a caller that makes it smaller instead of
+     * rejecting it, for example by trimming a video. The file system makes the copy, so the file is never loaded into memory.
+     * With `false` (default) the address of such a file stops working right after the pick.
+     *
+     * This setting only affects iOS; it is ignored on other platforms.
+     */
+    val isFileOverLimitCopied: Boolean
+        get() = false
 }
 
 /**
@@ -81,6 +91,7 @@ internal data class FilePickerSettingsImpl(
     override val initialDirectory: String? = null,
     override val imageRepresentationMode: ImageRepresentationMode = ImageRepresentationMode.Compatible,
     override val maxFileSizeBytes: Long? = null,
+    override val isFileOverLimitCopied: Boolean = false,
 ) : FilePickerSettings
 
 /**
@@ -90,7 +101,23 @@ internal data class FilePickerSettingsImpl(
  *
  * @param imageRepresentationMode Controls whether the iOS photo picker transcodes assets
  * to a compatible format (JPEG) or returns the original (HEIC). Ignored on other platforms.
+ * @param isFileOverLimitCopied See [FilePickerSettings.isFileOverLimitCopied].
  */
+fun FilePickerSettings(
+    title: String? = null,
+    initialDirectory: String? = null,
+    imageRepresentationMode: ImageRepresentationMode = ImageRepresentationMode.Compatible,
+    maxFileSizeBytes: Long? = null,
+    isFileOverLimitCopied: Boolean = false,
+): FilePickerSettings = FilePickerSettingsImpl(
+    title = title,
+    initialDirectory = initialDirectory,
+    imageRepresentationMode = imageRepresentationMode,
+    maxFileSizeBytes = maxFileSizeBytes,
+    isFileOverLimitCopied = isFileOverLimitCopied,
+)
+
+@Deprecated(message = "Binary compatibility with versions up to 1.7.152.", level = DeprecationLevel.HIDDEN)
 fun FilePickerSettings(
     title: String? = null,
     initialDirectory: String? = null,
@@ -109,7 +136,7 @@ fun FilePickerSettings(
 fun defaultFilePickerSettings(): FilePickerSettings = FilePickerSettings()
 
 /**
- * Remembers a [FilePickerSettings] instance that updates when [title] or [initialDirectory] change.
+ * Remembers a [FilePickerSettings] instance that updates when one of the parameters changes.
  *
  * On Desktop, use the overload that also accepts `parentWindow`.
  */
@@ -119,11 +146,30 @@ fun rememberFilePickerSettings(
     initialDirectory: String? = null,
     imageRepresentationMode: ImageRepresentationMode = ImageRepresentationMode.Compatible,
     maxFileSizeBytes: Long? = null,
-): FilePickerSettings = remember(title, initialDirectory, imageRepresentationMode, maxFileSizeBytes) {
+    isFileOverLimitCopied: Boolean = false,
+): FilePickerSettings = remember(title, initialDirectory, imageRepresentationMode, maxFileSizeBytes, isFileOverLimitCopied) {
     FilePickerSettings(
         title = title,
         initialDirectory = initialDirectory,
         imageRepresentationMode = imageRepresentationMode,
         maxFileSizeBytes = maxFileSizeBytes,
+        isFileOverLimitCopied = isFileOverLimitCopied,
     )
 }
+
+@Deprecated(message = "Binary compatibility with versions up to 1.7.152.", level = DeprecationLevel.HIDDEN)
+@Composable
+fun rememberFilePickerSettings(
+    title: String? = null,
+    initialDirectory: String? = null,
+    imageRepresentationMode: ImageRepresentationMode = ImageRepresentationMode.Compatible,
+    maxFileSizeBytes: Long? = null,
+): FilePickerSettings = rememberFilePickerSettings(
+    title = title,
+    initialDirectory = initialDirectory,
+    imageRepresentationMode = imageRepresentationMode,
+    maxFileSizeBytes = maxFileSizeBytes,
+    isFileOverLimitCopied = false,
+)
+
+internal fun FilePickerSettings.sizeLimitForCopyBytes(): Long? = maxFileSizeBytes.takeUnless { isFileOverLimitCopied }

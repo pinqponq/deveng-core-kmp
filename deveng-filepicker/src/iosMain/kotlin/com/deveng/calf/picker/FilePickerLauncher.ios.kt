@@ -206,7 +206,7 @@ private fun rememberImageVideoPickerLauncher(
                                     result.itemProvider.loadFileRepresentationForTypeIdentifierSuspend(
                                         type = currentType,
                                         assetIdentifier = result.assetIdentifier,
-                                        maxFileSizeBytes = currentSettings.maxFileSizeBytes,
+                                        sizeLimitForCopyBytes = currentSettings.sizeLimitForCopyBytes(),
                                     )
                                 }
                             }
@@ -273,7 +273,7 @@ private fun rememberImageVideoPickerLauncher(
 private suspend fun NSItemProvider.loadFileRepresentationForTypeIdentifierSuspend(
     type: FilePickerFileType,
     assetIdentifier: String?,
-    maxFileSizeBytes: Long?,
+    sizeLimitForCopyBytes: Long?,
 ): KmpFile? = withContext(Dispatchers.IO) {
     suspendCancellableCoroutine { continuation ->
         val identifier = when (type) {
@@ -291,7 +291,7 @@ private suspend fun NSItemProvider.loadFileRepresentationForTypeIdentifierSuspen
             }
 
             val fileSize = url.fileSizeBytes()
-            if (maxFileSizeBytes != null && fileSize != null && fileSize > maxFileSizeBytes) {
+            if (sizeLimitForCopyBytes != null && fileSize != null && fileSize > sizeLimitForCopyBytes) {
                 continuation.resume(KmpFile(originalUrl = url, url = url, size = fileSize))
                 return@loadFileRepresentationForTypeIdentifier
             }
