@@ -117,7 +117,7 @@ fun FilePickerSettings(
     isFileOverLimitCopied = isFileOverLimitCopied,
 )
 
-@Deprecated(message = "Binary compatibility with versions up to 1.7.151.", level = DeprecationLevel.HIDDEN)
+@Deprecated(message = "Binary compatibility with versions up to 1.7.152.", level = DeprecationLevel.HIDDEN)
 fun FilePickerSettings(
     title: String? = null,
     initialDirectory: String? = null,
@@ -157,7 +157,7 @@ fun rememberFilePickerSettings(
     )
 }
 
-@Deprecated(message = "Binary compatibility with versions up to 1.7.151.", level = DeprecationLevel.HIDDEN)
+@Deprecated(message = "Binary compatibility with versions up to 1.7.152.", level = DeprecationLevel.HIDDEN)
 @Composable
 fun rememberFilePickerSettings(
     title: String? = null,
