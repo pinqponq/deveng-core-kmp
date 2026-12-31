@@ -2,6 +2,7 @@ package core.presentation.effect
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeImageBitmap
+import androidx.compose.ui.graphics.skiaImageFilter
 import androidx.compose.ui.graphics.toPixelMap
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
@@ -32,7 +33,7 @@ class RuntimeShaderProgramWasmJsTest {
         val canvas = Canvas(bitmap)
         val area = Rect.makeWH(SIDE.toFloat(), SIDE.toFloat())
 
-        canvas.saveLayer(area, Paint().apply { imageFilter = program.toFillEffect().asSkiaImageFilter() })
+        canvas.saveLayer(area, Paint().apply { imageFilter = program.toFillEffect().skiaImageFilter })
         canvas.drawRect(area, Paint())
         canvas.restore()
 
