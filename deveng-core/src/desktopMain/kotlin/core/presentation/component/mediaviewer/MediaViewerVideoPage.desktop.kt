@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import core.presentation.component.mediaviewer.internal.VideoControls
 import core.presentation.component.videoplayer.DesktopVideoPlayerEffects
-import core.presentation.component.videoplayer.DesktopVideoPlayerReports
 import core.presentation.component.videoplayer.rememberDesktopVideoPlayerState
 import core.util.CustomLogger
 import io.github.kdroidfilter.composemediaplayer.VideoPlayerSurface
@@ -47,11 +46,8 @@ actual fun MediaViewerVideoPage(
         playerState = playerState,
         isPlaying = playbackControls.isPlayRequested,
         isMuted = playbackControls.isMuted,
-        isLooping = false,
-    )
-    DesktopVideoPlayerReports(
-        playerState = playerState,
-        onFirstFrameShown = {},
+        isLooping = true,
+        onFirstFrameShown = playbackControls::startReporting,
         onPlaybackFailed = { error -> CustomLogger.log("[MediaViewerVideoPage] mediaId=$mediaId ${error.message}") },
     )
 

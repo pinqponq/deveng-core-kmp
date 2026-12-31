@@ -16,9 +16,6 @@ import chaintech.videoplayer.model.ScreenResize
 import chaintech.videoplayer.model.VideoPlayerConfig
 import chaintech.videoplayer.ui.video.VideoPlayerComposable
 
-/**
- * Shared Compose Multiplatform Media Player implementation used on Android and iOS.
- */
 @Composable
 internal fun SharedPlayerMediaViewerVideoPage(
     mediaId: Int,

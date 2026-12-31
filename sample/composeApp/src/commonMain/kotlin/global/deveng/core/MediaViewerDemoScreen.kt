@@ -31,7 +31,6 @@ import deveng_core_kmp.sample.composeapp.generated.resources.ic_arrow_left
 
 private const val REEL_DEMO_VIDEO_URL = "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"
 
-/** A demo page: a video, or a color + label standing in for one. */
 private data class ReelDemoPage(val label: String, val color: Color, val videoUrl: String? = null)
 
 private val REEL_DEMO_PAGES = listOf(

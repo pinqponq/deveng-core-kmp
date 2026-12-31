@@ -20,6 +20,7 @@ import io.github.kdroidfilter.composemediaplayer.VideoPlayerSurface
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -59,7 +60,14 @@ class MediaViewerVideoPageDesktopTest {
         setContent {
             playerState = rememberDesktopVideoPlayerState(mediaKey = 1, videoUrl = video.path)
             playbackControls = remember(playerState) { DesktopVideoPlaybackControls(playerState = playerState) }
-            DesktopVideoPlayerEffects(playerState = playerState, isPlaying = false, isMuted = true, isLooping = false)
+            DesktopVideoPlayerEffects(
+                playerState = playerState,
+                isPlaying = false,
+                isMuted = true,
+                isLooping = true,
+                onFirstFrameShown = playbackControls::startReporting,
+                onPlaybackFailed = { error -> throw error },
+            )
             VideoPlayerSurface(
                 playerState = playerState,
                 modifier = Modifier
@@ -79,6 +87,28 @@ class MediaViewerVideoPageDesktopTest {
         } finally {
             realTimeScope.cancel()
         }
+    }
+
+    @Test
+    fun playVideo_untilItsEnd_goesBackToTheFirstPictureAndStops() = runComposeUiTest {
+        var endCount = 0
+        val progress = mutableListOf<Float>()
+        setContent {
+            MediaViewerVideoPage(
+                mediaId = 1,
+                videoUrl = video.path,
+                videoContentDescription = DESCRIPTION,
+                modifier = Modifier.size(width = PAGE_WIDTH.dp, height = PAGE_HEIGHT.dp),
+                arePlayerControlsVisible = false,
+                onPlaybackProgress = { progress += it },
+                onPlaybackEnded = { endCount++ },
+            )
+        }
+
+        waitUntil(timeoutMillis = LOAD_TIMEOUT_MILLIS) { isLeftHalfBlue() }
+        waitUntil(timeoutMillis = LOAD_TIMEOUT_MILLIS) { endCount == 1 && isLeftHalfRed() }
+
+        assertEquals(1f, progress.last())
     }
 
     private fun ComposeUiTest.leftHalfColor() = onNodeWithContentDescription(DESCRIPTION).captureToImage().toPixelMap()

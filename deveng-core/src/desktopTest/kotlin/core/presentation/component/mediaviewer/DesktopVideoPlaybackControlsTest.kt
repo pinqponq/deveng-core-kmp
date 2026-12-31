@@ -22,11 +22,12 @@ class DesktopVideoPlaybackControlsTest {
     private val events = mutableListOf<VideoPlaybackEvent>()
 
     @Test
-    fun loadVideo_reportsDurationAndPosition() = runTest {
+    fun playVideo_reportsDurationAndPosition() = runTest {
         collectEvents()
+        showFirstFrame()
+        controls.play()
 
-        playerState.showFirstFrame(durationSeconds = DURATION_SECONDS)
-        playerState.currentTime = POSITION_SECONDS
+        playerState.moveTo(seconds = POSITION_SECONDS)
         Snapshot.sendApplyNotifications()
 
         assertContains(events, VideoPlaybackEvent.TotalTimeChange(totalSeconds = DURATION_SECONDS.toFloat()))
@@ -34,56 +35,63 @@ class DesktopVideoPlaybackControlsTest {
     }
 
     @Test
-    fun reachEnd_reportsTheEndAndStopsAskingForPlayback() = runTest {
+    fun loadVideo_beforeItIsPlayed_reportsNoPosition() = runTest {
         collectEvents()
-        playerState.showFirstFrame(durationSeconds = DURATION_SECONDS)
+        showFirstFrame()
+
+        playerState.moveTo(seconds = POSITION_SECONDS)
+        Snapshot.sendApplyNotifications()
+
+        assertTrue(events.none { it is VideoPlaybackEvent.CurrentTimeChange })
+    }
+
+    @Test
+    fun reachEnd_reportsTheEndOnceAndStaysAtTheStart() = runTest {
+        collectEvents()
+        showFirstFrame()
         controls.play()
+        Snapshot.sendApplyNotifications()
 
         playerState.reachEnd()
         Snapshot.sendApplyNotifications()
 
+        assertEquals(VideoPlaybackEvent.MediaEnd, events.last())
         assertEquals(1, events.count { it == VideoPlaybackEvent.MediaEnd })
         assertFalse(controls.isPlayRequested)
+        assertEquals(0f, controls.playbackState.positionSeconds)
+        assertEquals(0f, playerState.volume)
     }
 
     @Test
-    fun playVideo_afterItsEnd_startsFromTheBeginning() {
-        playerState.showFirstFrame(durationSeconds = DURATION_SECONDS)
-        playerState.reachEnd()
+    fun reachEnd_afterAReplay_reportsTheEndAgain() = runTest {
+        collectEvents()
+        showFirstFrame()
 
-        controls.togglePlayback()
+        repeat(times = 2) {
+            controls.togglePlayback()
+            Snapshot.sendApplyNotifications()
+            playerState.reachEnd()
+            Snapshot.sendApplyNotifications()
+        }
 
-        assertEquals(listOf(0f), playerState.seekedPositions)
-        assertTrue(controls.isPlayRequested)
+        assertEquals(2, events.count { it == VideoPlaybackEvent.MediaEnd })
     }
 
     @Test
-    fun playVideo_afterAPause_continuesFromTheSamePlace() {
-        playerState.showFirstFrame(durationSeconds = DURATION_SECONDS)
+    fun togglePlayback_switchesBetweenPlayingAndPaused() {
+        showFirstFrame()
+
         controls.togglePlayback()
-        assertFalse(controls.isPlayRequested)
+        assertTrue(controls.playbackState.isPlaying)
 
-        playerState.isPlaying = false
         controls.togglePlayback()
-
-        assertTrue(playerState.seekedPositions.isEmpty())
-        assertTrue(controls.isPlayRequested)
-    }
-
-    @Test
-    fun seekToFraction_withKnownDuration_usesThePlayersRange() {
-        playerState.showFirstFrame(durationSeconds = DURATION_SECONDS)
-
-        controls.seekToFraction(fraction = 0.25f)
-
-        assertEquals(listOf(250f), playerState.seekedPositions)
+        assertFalse(controls.playbackState.isPlaying)
     }
 
     @Test
     fun seekToFraction_whilePaused_repeatsUntilThePictureIsThere() = runTest {
         collectEvents()
-        playerState.showFirstFrame(durationSeconds = DURATION_SECONDS)
-        playerState.isPlaying = false
+        showFirstFrame()
 
         controls.seekToFraction(fraction = 0.25f)
         Snapshot.sendApplyNotifications()
@@ -100,7 +108,8 @@ class DesktopVideoPlaybackControlsTest {
     @Test
     fun seekToFraction_whilePlaying_seeksOnce() = runTest {
         collectEvents()
-        playerState.showFirstFrame(durationSeconds = DURATION_SECONDS)
+        showFirstFrame()
+        controls.play()
 
         controls.seekToFraction(fraction = 0.25f)
         Snapshot.sendApplyNotifications()
@@ -110,8 +119,10 @@ class DesktopVideoPlaybackControlsTest {
     }
 
     @Test
-    fun seekTo_beforeTheDurationIsKnown_doesNothing() {
-        controls.seekTo(seconds = 1f)
+    fun seekToFraction_beforeTheFirstPicture_doesNothing() {
+        playerState.duration = DURATION_SECONDS
+
+        controls.seekToFraction(fraction = 0.25f)
 
         assertTrue(playerState.seekedPositions.isEmpty())
         assertNull(controls.playbackState.durationSeconds)
@@ -122,6 +133,13 @@ class DesktopVideoPlaybackControlsTest {
         controls.toggleMute()
 
         assertTrue(controls.playbackState.isMuted)
+    }
+
+    private fun showFirstFrame() {
+        playerState.loop = true
+        playerState.showFirstFrame(durationSeconds = DURATION_SECONDS)
+        controls.startReporting()
+        Snapshot.sendApplyNotifications()
     }
 
     private fun TestScope.collectEvents() {

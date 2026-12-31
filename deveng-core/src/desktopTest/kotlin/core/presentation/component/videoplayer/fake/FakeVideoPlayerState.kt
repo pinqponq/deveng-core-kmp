@@ -20,7 +20,8 @@ internal class FakeVideoPlayerState : VideoPlayerState by PreviewableVideoPlayer
     override var duration by mutableStateOf(0.0)
     override var volume by mutableStateOf(1f)
     override var loop by mutableStateOf(false)
-    override var onPlaybackEnded: (() -> Unit)? = null
+    override var sliderPos by mutableStateOf(0f)
+    override var onRestart: (() -> Unit)? = null
 
     override fun play() {
         calls += PLAY
@@ -42,18 +43,28 @@ internal class FakeVideoPlayerState : VideoPlayerState by PreviewableVideoPlayer
         isPlaying = true
         hasMedia = true
         isLoading = false
-        currentTime = FIRST_FRAME_SECONDS
+        moveTo(seconds = FIRST_FRAME_SECONDS)
+    }
+
+    fun moveTo(seconds: Double) {
+        currentTime = seconds
+        sliderPos = (seconds / duration * POSITION_RANGE).toFloat()
     }
 
     fun reachEnd() {
-        isPlaying = false
-        currentTime = duration
-        onPlaybackEnded?.invoke()
+        if (loop) {
+            moveTo(seconds = 0.0)
+            onRestart?.invoke()
+        } else {
+            moveTo(seconds = duration)
+            isPlaying = false
+        }
     }
 
     companion object {
         const val DEFAULT_DURATION_SECONDS = 8.0
         const val FIRST_FRAME_SECONDS = 0.04
+        private const val POSITION_RANGE = 1000.0
         const val PLAY = "play"
         const val PAUSE = "pause"
     }

@@ -27,9 +27,6 @@ actual fun InlineVideoPlayer(
         isPlaying = isPlaying,
         isMuted = isMuted,
         isLooping = isLooping,
-    )
-    DesktopVideoPlayerReports(
-        playerState = playerState,
         onFirstFrameShown = onFirstFrameShown,
         onPlaybackFailed = onPlaybackFailed,
     )

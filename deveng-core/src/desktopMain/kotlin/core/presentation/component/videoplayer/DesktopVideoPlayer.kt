@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 
-private const val MUTED_VOLUME = 0f
+internal const val MUTED_VOLUME = 0f
 private const val FULL_VOLUME = 1f
 
 /**
@@ -50,37 +50,18 @@ internal fun DesktopVideoPlayerEffects(
     isPlaying: Boolean,
     isMuted: Boolean,
     isLooping: Boolean,
+    onFirstFrameShown: () -> Unit,
+    onPlaybackFailed: (error: Throwable) -> Unit,
 ) {
+    val currentIsPlaying by rememberUpdatedState(isPlaying)
+    val currentOnFirstFrameShown by rememberUpdatedState(onFirstFrameShown)
+    val currentOnPlaybackFailed by rememberUpdatedState(onPlaybackFailed)
     var isFirstFrameShown by remember(playerState) { mutableStateOf(false) }
 
     LaunchedEffect(playerState) {
         playerState.awaitFirstFrame()
+        if (!currentIsPlaying) playerState.seekTo(0f)
         isFirstFrameShown = true
-    }
-    LaunchedEffect(playerState, isPlaying, isFirstFrameShown) {
-        when {
-            !isFirstFrameShown -> Unit
-            isPlaying -> playerState.play()
-            else -> playerState.pause()
-        }
-    }
-    LaunchedEffect(playerState, isMuted, isPlaying, isFirstFrameShown) {
-        playerState.volume = if (isMuted || (!isPlaying && !isFirstFrameShown)) MUTED_VOLUME else FULL_VOLUME
-    }
-    LaunchedEffect(playerState, isLooping) { playerState.loop = isLooping }
-}
-
-@Composable
-internal fun DesktopVideoPlayerReports(
-    playerState: VideoPlayerState,
-    onFirstFrameShown: () -> Unit,
-    onPlaybackFailed: (error: Throwable) -> Unit,
-) {
-    val currentOnFirstFrameShown by rememberUpdatedState(onFirstFrameShown)
-    val currentOnPlaybackFailed by rememberUpdatedState(onPlaybackFailed)
-
-    LaunchedEffect(playerState) {
-        playerState.awaitFirstFrame()
         currentOnFirstFrameShown()
     }
     LaunchedEffect(playerState) {
@@ -88,6 +69,17 @@ internal fun DesktopVideoPlayerReports(
             currentOnPlaybackFailed(IllegalStateException("The desktop player cannot play the video: $error"))
         }
     }
+    LaunchedEffect(playerState, isPlaying, isFirstFrameShown) {
+        if (isPlaying && isFirstFrameShown) playerState.play()
+    }
+    // The player ignores a pause while an earlier play still waits for it, so its own state is followed too.
+    LaunchedEffect(playerState, isPlaying, isFirstFrameShown, playerState.isPlaying) {
+        if (!isPlaying && isFirstFrameShown && playerState.isPlaying) playerState.pause()
+    }
+    LaunchedEffect(playerState, isMuted, isPlaying) {
+        playerState.volume = if (isMuted || !isPlaying) MUTED_VOLUME else FULL_VOLUME
+    }
+    LaunchedEffect(playerState, isLooping) { playerState.loop = isLooping }
 }
 
 /**
@@ -109,7 +101,11 @@ internal fun Modifier.coverWithVideo(videoAspectRatio: Float): Modifier = layout
     }
 }
 
-/** The player also stops loading when no picture arrives for some seconds, so the video has to move as well. */
+/**
+ * The player also stops loading when no picture arrives for some seconds, so the video has to move as well.
+ * On Linux only the position from 0 to 1000 is a Compose state; the time in seconds is not.
+ */
 private suspend fun VideoPlayerState.awaitFirstFrame() {
-    snapshotFlow { hasMedia && !isLoading && currentTime > 0.0 }.first { isFirstFrameShown -> isFirstFrameShown }
+    snapshotFlow { hasMedia && !isLoading && (sliderPos > 0f || currentTime > 0.0) }
+        .first { isFirstFrameShown -> isFirstFrameShown }
 }

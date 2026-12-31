@@ -35,17 +35,49 @@ class DesktopVideoPlayerTest {
     }
 
     @Test
-    fun startPaused_isSilentUntilTheFirstPicture() = runComposeUiTest {
+    fun startPaused_loadsSilentlyAndWaitsAtTheStart() = runComposeUiTest {
         val playerState = FakeVideoPlayerState()
-        setContent { Player(playerState = playerState, isPlaying = false, isMuted = false) }
-        waitForIdle()
-        assertEquals(0f, playerState.volume)
+        var isPlaying by mutableStateOf(false)
+        setContent { Player(playerState = playerState, isPlaying = isPlaying, isMuted = false) }
 
         playerState.showFirstFrame()
         waitForIdle()
+        assertEquals(listOf(PAUSE), playerState.calls)
+        assertEquals(listOf(0f), playerState.seekedPositions)
+        assertEquals(0f, playerState.volume)
+
+        isPlaying = true
+        waitForIdle()
+        assertEquals(1f, playerState.volume)
+    }
+
+    @Test
+    fun pauseVideo_whileAnEarlierPlayStillWaits_pausesOnceItPlays() = runComposeUiTest {
+        val playerState = FakeVideoPlayerState()
+        setContent { Player(playerState = playerState, isPlaying = false) }
+        playerState.showFirstFrame()
+        waitForIdle()
+        playerState.calls.clear()
+
+        playerState.isPlaying = true
+        waitForIdle()
 
         assertEquals(listOf(PAUSE), playerState.calls)
-        assertEquals(1f, playerState.volume)
+    }
+
+    @Test
+    fun showFirstFrame_whenOnlyThePositionIsObservable_isReported() = runComposeUiTest {
+        val playerState = FakeVideoPlayerState()
+        var shownCount = 0
+        setContent { Player(playerState = playerState, onFirstFrameShown = { shownCount++ }) }
+        playerState.hasMedia = true
+        playerState.isLoading = false
+        waitForIdle()
+
+        playerState.sliderPos = 1f
+        waitForIdle()
+
+        assertEquals(1, shownCount)
     }
 
     @Test
@@ -161,19 +193,14 @@ class DesktopVideoPlayerTest {
         isLooping: Boolean = true,
         onFirstFrameShown: () -> Unit = {},
         onPlaybackFailed: (Throwable) -> Unit = {},
-    ) {
-        DesktopVideoPlayerEffects(
-            playerState = playerState,
-            isPlaying = isPlaying,
-            isMuted = isMuted,
-            isLooping = isLooping,
-        )
-        DesktopVideoPlayerReports(
-            playerState = playerState,
-            onFirstFrameShown = onFirstFrameShown,
-            onPlaybackFailed = onPlaybackFailed,
-        )
-    }
+    ) = DesktopVideoPlayerEffects(
+        playerState = playerState,
+        isPlaying = isPlaying,
+        isMuted = isMuted,
+        isLooping = isLooping,
+        onFirstFrameShown = onFirstFrameShown,
+        onPlaybackFailed = onPlaybackFailed,
+    )
 
     private companion object {
         const val FAILURE_MESSAGE = "no such file"
