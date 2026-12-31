@@ -3,6 +3,8 @@ package core.presentation.component.videoplayer.fake
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import io.github.kdroidfilter.composemediaplayer.InitialPlayerState
 import io.github.kdroidfilter.composemediaplayer.PreviewableVideoPlayerState
 import io.github.kdroidfilter.composemediaplayer.VideoPlayerError
 import io.github.kdroidfilter.composemediaplayer.VideoPlayerState
@@ -22,6 +24,19 @@ internal class FakeVideoPlayerState : VideoPlayerState by PreviewableVideoPlayer
     override var loop by mutableStateOf(false)
     override var sliderPos by mutableStateOf(0f)
     override var onRestart: (() -> Unit)? = null
+
+    var volumeSeenByPlayerThreadOnOpen: Float? = null
+        private set
+    var isDisposed = false
+        private set
+
+    override fun openUri(uri: String, initializeplayerState: InitialPlayerState) {
+        volumeSeenByPlayerThreadOnOpen = Snapshot.global { volume }
+    }
+
+    override fun dispose() {
+        isDisposed = true
+    }
 
     override fun play() {
         calls += PLAY

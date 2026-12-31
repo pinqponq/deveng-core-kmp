@@ -29,15 +29,14 @@ private const val FULL_VOLUME = 1f
 internal fun rememberDesktopVideoPlayerState(
     mediaKey: Any,
     videoUrl: String,
+    createPlayerState: () -> VideoPlayerState = ::createVideoPlayerState,
 ): VideoPlayerState {
-    val playerState = remember(mediaKey, videoUrl) {
-        createVideoPlayerState().apply {
-            volume = MUTED_VOLUME
-            // On macOS a video opened paused shows no picture, so [DesktopVideoPlayerEffects] pauses it after its first one.
-            openUri(uri = videoUrl, initializeplayerState = InitialPlayerState.PLAY)
-        }
-    }
+    val playerState = remember(mediaKey, videoUrl) { createPlayerState() }
     DisposableEffect(playerState) {
+        // Set after the composition: the threads of the player do not see a state that is written during it.
+        playerState.volume = MUTED_VOLUME
+        // On macOS a video opened paused shows no picture, so [DesktopVideoPlayerEffects] pauses it after its first one.
+        playerState.openUri(uri = videoUrl, initializeplayerState = InitialPlayerState.PLAY)
         onDispose { playerState.dispose() }
     }
     return playerState

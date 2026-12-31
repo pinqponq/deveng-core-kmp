@@ -20,6 +20,32 @@ import kotlin.test.assertTrue
 class DesktopVideoPlayerTest {
 
     @Test
+    fun openVideo_isSilentForThePlayerThreads() = runComposeUiTest {
+        val playerState = FakeVideoPlayerState()
+        setContent { rememberDesktopVideoPlayerState(mediaKey = 1, videoUrl = VIDEO_URL, createPlayerState = { playerState }) }
+        waitForIdle()
+
+        assertEquals(0f, playerState.volumeSeenByPlayerThreadOnOpen)
+    }
+
+    @Test
+    fun leaveComposition_disposesThePlayer() = runComposeUiTest {
+        val playerState = FakeVideoPlayerState()
+        var isShown by mutableStateOf(true)
+        setContent {
+            if (isShown) {
+                rememberDesktopVideoPlayerState(mediaKey = 1, videoUrl = VIDEO_URL, createPlayerState = { playerState })
+            }
+        }
+        waitForIdle()
+
+        isShown = false
+        waitForIdle()
+
+        assertTrue(playerState.isDisposed)
+    }
+
+    @Test
     fun pauseVideo_whileLoading_pausesAfterTheFirstPicture() = runComposeUiTest {
         val playerState = FakeVideoPlayerState()
         var isPlaying by mutableStateOf(true)
@@ -203,6 +229,7 @@ class DesktopVideoPlayerTest {
     )
 
     private companion object {
+        const val VIDEO_URL = "video.mp4"
         const val FAILURE_MESSAGE = "no such file"
     }
 }
