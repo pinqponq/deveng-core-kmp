@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 
 private const val POSITION_INTERVAL_MILLIS = 33L
 
-/** Holds what the trim screen shows, and drives the player and the trimmer. Used on the main thread only. */
+/** Used on the main thread only. */
 @Stable
 internal class VideoTrimController(
     private val sourcePath: String,

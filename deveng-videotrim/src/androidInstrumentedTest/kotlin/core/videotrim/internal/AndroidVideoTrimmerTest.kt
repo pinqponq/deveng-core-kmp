@@ -15,6 +15,9 @@ class AndroidVideoTrimmerTest : VideoTrimmerPlatformTest() {
 
     override fun createPartEncoder(): VideoPartEncoder = AndroidVideoPartEncoder(context)
 
+    override fun createThumbnailLoader(path: String): VideoThumbnailLoader =
+        AndroidVideoThumbnailLoader(context, path.toVideoUri(), TEST_THUMBNAIL_HEIGHT_PIXELS)
+
     override fun writeFile(name: String, bytes: ByteArray): String =
         File(context.cacheDir, name).apply { writeBytes(bytes) }.absolutePath
 

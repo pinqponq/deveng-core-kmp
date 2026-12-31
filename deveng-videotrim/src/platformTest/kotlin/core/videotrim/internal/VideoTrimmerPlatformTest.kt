@@ -1,5 +1,6 @@
 package core.videotrim.internal
 
+import androidx.compose.ui.graphics.toPixelMap
 import core.videotrim.VideoLocation
 import core.videotrim.VideoTrimRequest
 import core.videotrim.VideoTrimResult
@@ -20,9 +21,9 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
+internal const val TEST_THUMBNAIL_HEIGHT_PIXELS = 60
 private const val DURATION_TOLERANCE_MILLIS = 100L
 
-/** Cuts a small video with the real encoder of the platform. */
 abstract class VideoTrimmerPlatformTest {
     private val outputPaths = mutableListOf<String>()
     private lateinit var sourcePath: String
@@ -31,6 +32,8 @@ abstract class VideoTrimmerPlatformTest {
     internal abstract fun createFileReader(): VideoFileReader
 
     internal abstract fun createPartEncoder(): VideoPartEncoder
+
+    internal abstract fun createThumbnailLoader(path: String): VideoThumbnailLoader
 
     abstract fun writeFile(name: String, bytes: ByteArray): String
 
@@ -141,6 +144,35 @@ abstract class VideoTrimmerPlatformTest {
         job.cancelAndJoin()
 
         assertNoOutputLeft()
+    }
+
+    @Test
+    fun loadThumbnail_readsASmallPictureInTheShapeOfTheVideo() = runBlocking {
+        val loader = createThumbnailLoader(sourcePath)
+
+        val thumbnail = assertNotNull(loader.load(0))
+
+        assertEquals(160f / 120, thumbnail.width.toFloat() / thumbnail.height, absoluteTolerance = 0.05f)
+        val color = thumbnail.toPixelMap()[thumbnail.width / 2, thumbnail.height / 2]
+        assertTrue(color.red > color.green, "The first picture is red, not $color")
+        loader.release()
+    }
+
+    @Test
+    fun loadThumbnail_afterACancelledOne_stillReadsAPicture() = runBlocking {
+        val loader = createThumbnailLoader(sourcePath)
+        launch(Dispatchers.Default) { loader.load(0) }.cancelAndJoin()
+
+        assertNotNull(loader.load(1_500))
+        loader.release()
+    }
+
+    @Test
+    fun loadThumbnail_ofABrokenFile_isNull() = runBlocking {
+        val loader = createThumbnailLoader(writeFile("broken.mov", testVideoBytes().copyOf(newSize = 200)))
+
+        assertNull(loader.load(0))
+        loader.release()
     }
 
     private suspend fun trim(request: VideoTrimRequest): VideoTrimResult = trimmer.trim(request)

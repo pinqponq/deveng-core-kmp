@@ -57,6 +57,9 @@ class IosVideoTrimmerTest : VideoTrimmerPlatformTest() {
 
     override fun createPartEncoder(): VideoPartEncoder = IosVideoPartEncoder()
 
+    override fun createThumbnailLoader(path: String): VideoThumbnailLoader =
+        IosVideoThumbnailLoader(createVideoAsset(path), TEST_THUMBNAIL_HEIGHT_PIXELS)
+
     override fun writeFile(name: String, bytes: ByteArray): String {
         val path = NSTemporaryDirectory().removeSuffix("/") + "/$name"
         val data = bytes.usePinned { NSData.create(bytes = it.addressOf(0), length = bytes.size.toULong()) }

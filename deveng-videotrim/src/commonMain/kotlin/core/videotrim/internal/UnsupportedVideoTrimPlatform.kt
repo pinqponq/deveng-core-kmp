@@ -5,7 +5,6 @@ import core.videotrim.VideoTrimRequest
 import core.videotrim.VideoTrimResult
 import core.videotrim.VideoTrimmer
 
-/** For platforms without a video encoder: the web and desktop. */
 internal object UnsupportedVideoTrimPlatform : VideoTrimPlatform {
     override val trimmer: VideoTrimmer = UnsupportedVideoTrimmer
 

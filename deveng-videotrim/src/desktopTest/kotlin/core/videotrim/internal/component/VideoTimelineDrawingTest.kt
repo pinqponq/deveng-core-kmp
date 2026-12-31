@@ -16,15 +16,14 @@ import core.videotrim.internal.VideoTimeRange
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-private const val WIDTH = 240
+private const val WIDTH = TEST_TIMELINE_WIDTH_PIXELS
 private const val HEIGHT = 40
 private const val MIDDLE = 20
 
-/** The handles are 20 px wide, which leaves 200 px for the 200 seconds of the video: one second is one pixel. */
 class VideoTimelineDrawingTest {
     private val wholeVideo = VideoTimeRange(0, 200_000)
     private val middlePart = VideoTimeRange(60_000, 140_000)
-    private val geometry = VideoTimelineGeometry(widthPixels = WIDTH.toFloat(), handleWidthPixels = 20f)
+    private val geometry = testTimelineGeometry()
 
     @Test
     fun thumbnails_fillTheirPartsBetweenTheHandles() {

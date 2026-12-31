@@ -41,7 +41,6 @@ import core.videotrim.internal.excludeFromSystemGestures
 import kotlin.math.abs
 
 internal val HandleTouchWidth = 48.dp
-private val TimeTextSpacing = 4.dp
 
 @Composable
 internal fun VideoTimeline(
@@ -63,7 +62,7 @@ internal fun VideoTimeline(
 
     // Time runs from left to right in every language, like in the drawing and the touch handling.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(verticalArrangement = Arrangement.spacedBy(TimeTextSpacing)) {
+        Column(verticalArrangement = Arrangement.spacedBy(theme.timelineTimeSpacing)) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(theme.timelineHeight)) {
                 val geometry = with(LocalDensity.current) {
                     VideoTimelineGeometry(widthPixels = maxWidth.toPx(), handleWidthPixels = theme.handleWidth.toPx())

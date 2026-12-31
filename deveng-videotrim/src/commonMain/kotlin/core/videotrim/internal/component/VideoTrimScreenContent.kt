@@ -77,7 +77,7 @@ internal fun VideoTrimScreenContent(
                         .semantics { contentDescription = texts.videoDescription },
                     contentAlignment = Alignment.Center,
                 ) {
-                    controller.player?.Picture(modifier = Modifier.fillMaxSize())
+                    controller.player?.Picture(backgroundColor = theme.videoBackgroundColor, modifier = Modifier.fillMaxSize())
                     if (!controller.uiState.isPictureVisible) CircularProgressIndicator(color = theme.playheadColor)
                 }
                 Column(

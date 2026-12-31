@@ -2,11 +2,11 @@ package core.videotrim.internal
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import core.videotrim.VideoMetadata
 import core.videotrim.VideoTrimmer
 
-/** What [core.videotrim.VideoTrimScreen] needs from the platform. */
 internal interface VideoTrimPlatform {
     val trimmer: VideoTrimmer
 
@@ -33,9 +33,9 @@ internal interface VideoTrimPlayer {
 
     fun release()
 
-    /** Shows the whole picture, upright and in its own shape. */
+    /** Shows the whole picture, upright and in its own shape. [backgroundColor] is visible until the first picture is there. */
     @Composable
-    fun Picture(modifier: Modifier)
+    fun Picture(backgroundColor: Color, modifier: Modifier)
 }
 
 internal interface VideoThumbnailLoader {

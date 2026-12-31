@@ -3,6 +3,7 @@ package core.videotrim.internal
 import android.content.Context
 import android.net.Uri
 import android.view.TextureView
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.AudioAttributes
@@ -94,7 +96,7 @@ internal class AndroidVideoTrimPlayer(context: Context, uri: Uri) : VideoTrimPla
     override fun release() = player.release()
 
     @Composable
-    override fun Picture(modifier: Modifier) {
+    override fun Picture(backgroundColor: Color, modifier: Modifier) {
         val context = LocalContext.current
         val textureView = remember { TextureView(context) }
 
@@ -103,7 +105,7 @@ internal class AndroidVideoTrimPlayer(context: Context, uri: Uri) : VideoTrimPla
             onDispose { player.clearVideoTextureView(textureView) }
         }
 
-        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Box(modifier = modifier.background(backgroundColor), contentAlignment = Alignment.Center) {
             AndroidView(
                 factory = { textureView },
                 modifier = Modifier.aspectRatio(pictureAspectRatio),

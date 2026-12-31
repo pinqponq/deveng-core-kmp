@@ -6,9 +6,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** The handles are 20 px wide, which leaves 200 px for the 200 seconds of the video: one second is one pixel. */
 class VideoTimelineGeometryTest {
-    private val geometry = VideoTimelineGeometry(widthPixels = 240f, handleWidthPixels = 20f)
+    private val geometry = testTimelineGeometry()
     private val wholeVideo = VideoTimeRange(0, 200_000)
     private val selection = VideoTimeRange(50_000, 100_000)
 

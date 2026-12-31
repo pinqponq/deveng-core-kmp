@@ -2,8 +2,11 @@ package core.videotrim.internal.component.preview
 
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import core.presentation.theme.AppTheme
 import core.videotrim.VideoTrimDefaults
+import core.videotrim.VideoTrimLimits
+import core.videotrim.VideoTrimScreen
 import core.videotrim.VideoTrimTexts
 import core.videotrim.VideoTrimTheme
 import core.videotrim.formatVideoTrimDuration
@@ -59,6 +62,21 @@ private fun VideoTrimProgressPreview() = PreviewContent { theme ->
         texts = PreviewTexts,
         theme = theme,
         onCancelButtonClick = {},
+    )
+}
+
+@Preview
+@Composable
+private fun VideoTrimEditingPreview() = AppTheme {
+    VideoTrimScreen(
+        platform = PreviewVideoTrimPlatform,
+        sourcePath = "",
+        limits = VideoTrimLimits(maxDurationMillis = 60_000),
+        texts = PreviewTexts,
+        onTrimmed = {},
+        onClose = {},
+        modifier = Modifier,
+        theme = VideoTrimDefaults.theme(),
     )
 }
 

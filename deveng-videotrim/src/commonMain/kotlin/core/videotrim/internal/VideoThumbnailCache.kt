@@ -10,7 +10,6 @@ import kotlinx.coroutines.launch
 
 private const val MAX_KEPT_THUMBNAILS = 80
 
-/** Loads the thumbnails of the visible times only, and forgets the ones farthest from them. */
 @Stable
 internal class VideoThumbnailCache(
     private val loader: VideoThumbnailLoader,

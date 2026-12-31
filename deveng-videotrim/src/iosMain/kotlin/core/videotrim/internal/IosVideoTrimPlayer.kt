@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import core.presentation.component.videoplayer.InlineVideoAudioSession
@@ -101,8 +103,11 @@ internal class IosVideoTrimPlayer(
     }
 
     @Composable
-    override fun Picture(modifier: Modifier) {
+    override fun Picture(backgroundColor: Color, modifier: Modifier) {
         val pictureView = remember { VideoPictureView() }
+
+        // Without a color Compose shows the white window through the view until the first picture is there.
+        SideEffect { pictureView.backgroundColor = backgroundColor.toUIColor() }
 
         DisposableEffect(pictureView) {
             pictureView.playerLayer.player = player
@@ -126,12 +131,13 @@ internal fun createStandardColorItem(asset: AVAsset): AVPlayerItem = AVPlayerIte
     }
 }
 
+private fun Color.toUIColor(): UIColor =
+    UIColor(red = red.toDouble(), green = green.toDouble(), blue = blue.toDouble(), alpha = alpha.toDouble())
+
 private class VideoPictureView : UIView(frame = CGRectZero.readValue()) {
     val playerLayer = AVPlayerLayer()
 
-    // Compose shows the white window through the view until the first picture is there.
     init {
-        backgroundColor = UIColor.blackColor
         playerLayer.videoGravity = AVLayerVideoGravityResize
         layer.addSublayer(playerLayer)
     }

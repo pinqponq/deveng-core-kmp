@@ -101,6 +101,7 @@ internal data class FilePickerSettingsImpl(
  *
  * @param imageRepresentationMode Controls whether the iOS photo picker transcodes assets
  * to a compatible format (JPEG) or returns the original (HEIC). Ignored on other platforms.
+ * @param isFileOverLimitCopied See [FilePickerSettings.isFileOverLimitCopied].
  */
 fun FilePickerSettings(
     title: String? = null,
@@ -116,7 +117,7 @@ fun FilePickerSettings(
     isFileOverLimitCopied = isFileOverLimitCopied,
 )
 
-@Deprecated(message = "Binary compatibility with version 1.7.143.", level = DeprecationLevel.HIDDEN)
+@Deprecated(message = "Binary compatibility with versions up to 1.7.151.", level = DeprecationLevel.HIDDEN)
 fun FilePickerSettings(
     title: String? = null,
     initialDirectory: String? = null,
@@ -135,7 +136,7 @@ fun FilePickerSettings(
 fun defaultFilePickerSettings(): FilePickerSettings = FilePickerSettings()
 
 /**
- * Remembers a [FilePickerSettings] instance that updates when [title] or [initialDirectory] change.
+ * Remembers a [FilePickerSettings] instance that updates when one of the parameters changes.
  *
  * On Desktop, use the overload that also accepts `parentWindow`.
  */
@@ -156,7 +157,7 @@ fun rememberFilePickerSettings(
     )
 }
 
-@Deprecated(message = "Binary compatibility with version 1.7.143.", level = DeprecationLevel.HIDDEN)
+@Deprecated(message = "Binary compatibility with versions up to 1.7.151.", level = DeprecationLevel.HIDDEN)
 @Composable
 fun rememberFilePickerSettings(
     title: String? = null,

@@ -94,12 +94,14 @@ internal class FakeVideoTrimPlayer : VideoTrimPlayer {
     }
 
     @Composable
-    override fun Picture(modifier: Modifier) {
+    override fun Picture(backgroundColor: Color, modifier: Modifier) {
         Box(modifier = modifier.background(Brush.linearGradient(listOf(Color(0xFF26547C), Color(0xFFEF8354)))))
     }
 }
 
-internal class FakeVideoThumbnailLoader : VideoThumbnailLoader {
+internal class FakeVideoThumbnailLoader(
+    private val createThumbnail: (number: Int) -> ImageBitmap = ::createTestThumbnail,
+) : VideoThumbnailLoader {
     val loadedTimesMillis = mutableListOf<Long>()
     val unreadableTimesMillis = mutableSetOf<Long>()
     var isReleased = false
@@ -108,7 +110,7 @@ internal class FakeVideoThumbnailLoader : VideoThumbnailLoader {
     override suspend fun load(timeMillis: Long): ImageBitmap? {
         loadedTimesMillis += timeMillis
 
-        return if (timeMillis in unreadableTimesMillis) null else createTestThumbnail(loadedTimesMillis.size)
+        return if (timeMillis in unreadableTimesMillis) null else createThumbnail(loadedTimesMillis.size)
     }
 
     override fun release() {

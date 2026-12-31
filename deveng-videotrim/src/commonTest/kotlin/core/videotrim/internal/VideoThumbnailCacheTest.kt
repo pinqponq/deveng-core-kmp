@@ -1,5 +1,6 @@
 package core.videotrim.internal
 
+import core.videotrim.fake.FakeImageBitmap
 import core.videotrim.fake.FakeVideoThumbnailLoader
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,7 +12,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 
 class VideoThumbnailCacheTest {
-    private val loader = FakeVideoThumbnailLoader()
+    private val loader = FakeVideoThumbnailLoader(createThumbnail = { FakeImageBitmap() })
 
     @Test
     fun showTimes_loadsOnlyThoseTimesAndEachOnce() = runTest {
