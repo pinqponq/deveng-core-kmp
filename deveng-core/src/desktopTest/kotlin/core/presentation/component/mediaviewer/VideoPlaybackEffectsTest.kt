@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
-import chaintech.videoplayer.host.MediaPlayerEvent
 import core.presentation.component.mediaviewer.fake.FakeVideoPlaybackControls
 import core.presentation.component.mediaviewer.fake.FakeVideoPlaybackControls.Companion.PAUSE
 import core.presentation.component.mediaviewer.fake.FakeVideoPlaybackControls.Companion.PLAY
@@ -98,8 +97,8 @@ class VideoPlaybackEffectsTest {
         waitForIdle()
 
         runOnIdle {
-            controls.send(MediaPlayerEvent.TotalTimeChange(totalTime = TOTAL_SECONDS))
-            controls.send(MediaPlayerEvent.CurrentTimeChange(currentTime = CURRENT_SECONDS))
+            controls.send(VideoPlaybackEvent.TotalTimeChange(totalSeconds = TOTAL_SECONDS))
+            controls.send(VideoPlaybackEvent.CurrentTimeChange(currentSeconds = CURRENT_SECONDS))
         }
 
         assertEquals(listOf(ELAPSED_FRACTION), progress)
@@ -112,7 +111,7 @@ class VideoPlaybackEffectsTest {
         setContent { PlaybackEffects(controls = controls, onPlaybackProgress = { progress += it }) }
         waitForIdle()
 
-        runOnIdle { controls.send(MediaPlayerEvent.CurrentTimeChange(currentTime = CURRENT_SECONDS)) }
+        runOnIdle { controls.send(VideoPlaybackEvent.CurrentTimeChange(currentSeconds = CURRENT_SECONDS)) }
 
         assertTrue(progress.isEmpty())
     }
@@ -125,8 +124,8 @@ class VideoPlaybackEffectsTest {
         waitForIdle()
 
         runOnIdle {
-            controls.send(MediaPlayerEvent.TotalTimeChange(totalTime = TOTAL_SECONDS))
-            controls.send(MediaPlayerEvent.CurrentTimeChange(currentTime = PAST_END_SECONDS))
+            controls.send(VideoPlaybackEvent.TotalTimeChange(totalSeconds = TOTAL_SECONDS))
+            controls.send(VideoPlaybackEvent.CurrentTimeChange(currentSeconds = PAST_END_SECONDS))
         }
 
         assertEquals(listOf(1f), progress)
@@ -146,7 +145,7 @@ class VideoPlaybackEffectsTest {
         }
         waitForIdle()
 
-        runOnIdle { controls.send(MediaPlayerEvent.MediaEnd) }
+        runOnIdle { controls.send(VideoPlaybackEvent.MediaEnd) }
 
         assertEquals(listOf(1f), progress)
         assertEquals(1, endCount)
@@ -158,7 +157,7 @@ class VideoPlaybackEffectsTest {
         var seekRequest by mutableStateOf<MediaSeekRequest?>(null)
         setContent { PlaybackEffects(controls = controls, seekRequest = seekRequest) }
         waitForIdle()
-        runOnIdle { controls.send(MediaPlayerEvent.TotalTimeChange(totalTime = TOTAL_SECONDS)) }
+        runOnIdle { controls.send(VideoPlaybackEvent.TotalTimeChange(totalSeconds = TOTAL_SECONDS)) }
         waitForIdle()
 
         seekRequest = MediaSeekRequest(fraction = QUARTER, requestId = SEEK_REQUEST_ID)
@@ -176,7 +175,7 @@ class VideoPlaybackEffectsTest {
         waitForIdle()
         assertTrue(controls.seekedSeconds.isEmpty())
 
-        runOnIdle { controls.send(MediaPlayerEvent.TotalTimeChange(totalTime = TOTAL_SECONDS)) }
+        runOnIdle { controls.send(VideoPlaybackEvent.TotalTimeChange(totalSeconds = TOTAL_SECONDS)) }
         waitForIdle()
 
         assertEquals(listOf(TOTAL_SECONDS * HALF), controls.seekedSeconds)
@@ -191,12 +190,12 @@ class VideoPlaybackEffectsTest {
             PlaybackEffects(controls = controls, seekRequest = MediaSeekRequest(fraction = HALF, requestId = SEEK_REQUEST_ID))
         }
         waitForIdle()
-        runOnIdle { firstControls.send(MediaPlayerEvent.TotalTimeChange(totalTime = TOTAL_SECONDS)) }
+        runOnIdle { firstControls.send(VideoPlaybackEvent.TotalTimeChange(totalSeconds = TOTAL_SECONDS)) }
         waitForIdle()
 
         controls = secondControls
         waitForIdle()
-        runOnIdle { secondControls.send(MediaPlayerEvent.TotalTimeChange(totalTime = TOTAL_SECONDS)) }
+        runOnIdle { secondControls.send(VideoPlaybackEvent.TotalTimeChange(totalSeconds = TOTAL_SECONDS)) }
         waitForIdle()
 
         assertEquals(listOf(TOTAL_SECONDS * HALF), firstControls.seekedSeconds)
