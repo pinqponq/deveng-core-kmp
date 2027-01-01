@@ -18,7 +18,7 @@ import core.presentation.theme.LocalComponentTheme
  * A switch component with an associated label.
  * The label can be positioned at the start or end of the switch.
  *
- * @param label Text label displayed next to the switch.
+ * @param label Text label displayed next to the switch. It wraps when it does not fit in the width the switch leaves.
  * @param isChecked Current checked state of the switch.
  * @param modifier Modifier to be applied to the container row.
  * @param isLabelAtStart Whether the label is positioned at the start (true) or end (false) of the switch. Default is true.
@@ -72,6 +72,7 @@ fun LabeledSwitch(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
+            modifier = Modifier.weight(weight = 1f, fill = false),
             text = label,
             style = finalLabelTextStyle
         )
